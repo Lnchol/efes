@@ -24,11 +24,11 @@ Keep hooks fast; push the slow checks to CI.
 - **Placeholder guard:** after the Efes interview, enable the commented
   "No placeholders left" CI step so a half-filled `{{...}}` can't survive
   silently.
-- **Model routing:** where the tool allows it, run trivial vibe-lane tasks
-  (renames, small fixes, doc edits) on a cheaper/faster model and keep the
-  strong model for architecture, debugging, and spec-lane work.
-- **Fan out broad read-only searches** to sub-agents (`AGENTS.md` §10) instead
-  of filling the main context with file dumps. A code-navigation MCP (e.g.
+- **Model routing:** assess actual scope, uncertainty and consequence before
+  selecting a verified model/effort pair (`AGENTS.md` §10 and
+  `model-routing.md`). The workflow lane does not determine the settings.
+- **Fan out useful independent work** with clear ownership; keep trivial or
+  coupled tasks in the main chat. A code-navigation MCP (e.g.
   Serena) reads at symbol level — prefer it over whole-file reads once the
   codebase grows.
 - **Prompt-cache stability:** see `ai-session-protocol.md` — keep `AGENTS.md`

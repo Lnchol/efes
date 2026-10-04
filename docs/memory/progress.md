@@ -2,6 +2,36 @@
 
 > Newest entry on top. Each entry: what changed + the **Next step**.
 
+## 2026-10-04 — Adaptive task model, effort and delegation policy
+
+Implemented the user-requested portable policy in AGENTS.md section 10 and
+`docs/process/model-routing.md`. The lead assesses intent, scope, complexity,
+uncertainty, consequence and independent ownership before selecting verified
+worker settings. Personal Codex defaults use Sol/Astra with adaptive effort;
+explicit settings win, unknown support/capacity blocks dispatch, and main-chat
+settings remain user controlled. Removed model/effort pins and mandatory relay
+wording from both four-role sets; Codex now registers their config_file paths.
+Updated both EFES generation modes, specialization, usage docs, Unreleased
+changelog, spec and ADR-0009. No Modus/Laya service or weights were copied in.
+
+Validation: five Codex TOMLs and four Claude frontmatters parsed; registration
+paths, access, project orientation, matching descriptions, relative links and
+both bootstrap-mode instructions passed structural checks. Normal Git diff
+whitespace check passed. The corresponding CMM implementation passed 83 tests,
+lint/format/types and 16 fresh offline MCP route scenarios plus feature endpoint;
+those are integration evidence for that implementation, not live Efes dispatch.
+Root reviewed the exact Efes diff against the spec and repository invariants.
+Independent post-implementation review and live worker dispatch were unavailable
+after the subagent account limit. No accuracy, optimality or savings claim is made.
+Template placeholders remain intentional; no project interview/scaffold ran.
+The implementation pass made no install, hosted inference or remote mutation.
+The user explicitly authorized committing and pushing Efes on 2026-10-04;
+the publication task verifies the exact staged scope and remote commit in chat.
+
+Next step: exercise one fresh and one copied bootstrap with
+the intended tool/version and verified model inventory; document observed worker
+settings before making routing-quality or cost claims.
+
 ## 2026-07-21 — Made the repo public and safe to share
 
 - Made the GitHub repo public. Tried two copy mechanisms before landing on

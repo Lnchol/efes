@@ -81,7 +81,7 @@ Efes bakes these non-negotiable standards into every project it bootstraps:
 - **Provider independence** — external vendors sit behind adapters; nothing is hardcoded to one vendor.
 - **Module boundaries** — domains don't import each other; shared contracts live in one place.
 - **Definition of Done is a gate** — lint, typecheck, tests, format, docs, and a memory update every time.
-- **Fixed 4-agent delegation roster** — explore → fast/hard build → validate, vendored for Claude Code and Codex CLI, specialized (not recreated) per project.
+- **Four reusable roles with adaptive routing** — assess each task, choose a supported model/effort pair, and delegate useful independent work. Roles define access and responsibility; main-chat settings remain yours. See [the routing procedure](docs/process/model-routing.md).
 - **Commit only when asked** — never auto-commit.
 
 ## What's in the box
@@ -99,7 +99,7 @@ GEMINI.md                   # thin wrapper → points to AGENTS.md (Gemini CLI)
 .claude/agents/              # 4-role delegation roster: code-explorer, fast-task-executor,
                             #   hard-task-specialist, validation-runner (Claude Code format)
 .codex/agents/                # same 4-role roster, Codex TOML format
-.codex/config.toml            # general-manager model: optional, commented out by default
+.codex/config.toml            # registers roles; main-chat model and effort remain unset
 .claude/skills/              # skill wiring for Claude Code (symlinks into skills/)
 README.txt                  # NFO-style entry point for humans & agents
 SECURITY.md                 # reporting channel + pointer to the full policy

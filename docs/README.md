@@ -21,6 +21,7 @@ Who writes what:
 | `process/definition-of-done.md` | Quality gates.                            |
 | `process/automation.md`  | CI + hooks that enforce the gate.                |
 | `process/ai-session-protocol.md` | Start/end-of-session ritual.             |
+| `process/model-routing.md` | Applying task-assessed model/effort and delegation policy. |
 | `features/_template.md`  | Spec-before-code template.                       |
 | `memory/`                | Living state: progress · context · decisions.    |
 | `../skills/`             | Portable, tool-agnostic `SKILL.md` capabilities. |

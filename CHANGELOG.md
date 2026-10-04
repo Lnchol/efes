@@ -4,6 +4,15 @@ Versions of the **skeleton itself**, so a forked project knows what it diverged
 from and can cherry-pick upstream improvements. Forks: keep this file as-is (or
 delete it); your own history lives in `docs/memory/progress.md`.
 
+## Unreleased
+
+- Replaced fixed worker model/effort tiers and the strongest-manager
+  recommendation with task assessment, verified adaptive selection, explicit
+  overrides, proportionate delegation and reassessment.
+- Removed pins from both four-role templates and registered Codex role files.
+- Updated both bootstrap modes and specialization to preserve the policy;
+  documented tool-control limitations and the absence of measured savings.
+
 ## v0.7.0 — 2026-07-21
 
 - Made the repo public. One command drops the files straight into whatever

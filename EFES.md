@@ -37,8 +37,8 @@ You are the bootstrapping agent. Before writing **any** project file, you MUST:
 - **Mode A — fresh repo.** No skeleton present. Generate the full tree from §1.
 - **Mode B — forked skeleton.** The repo already contains `AGENTS.md`, the
   `docs/` tree, the memory bank, `ADR-0001`, the `.claude/agents/` +
-  `.codex/agents/` 4-role roster, and `.claude/settings.json` /
-  `.codex/config.toml`, with `{{...}}` placeholders and `EFES:FILL` /
+  `.codex/agents/` 4-role roster, and `.codex/config.toml`, with
+  `{{...}}` placeholders and `EFES:FILL` /
   `EFES:FILL` markers. **Do not recreate these files.** Instead, after
   the interview: (1) replace every `{{...}}` placeholder and resolve every
   fill-block in place, (2) generate only the genuinely
@@ -50,7 +50,8 @@ You are the bootstrapping agent. Before writing **any** project file, you MUST:
   the 4 vendored agent files** (`.claude/agents/*.md` and
   `.codex/agents/*.toml`) — fill each one's `{{...}}` project-orientation
   block with this project's key paths, entry points, and test/validation
-  commands, and set a concrete fast-vs-hard complexity heuristic, (4) remove
+  commands, and preserve task-assessed model/effort routing without role pins,
+  (4) remove
   the Efes banner from `AGENTS.md`, replace the meta
   `README.md`/`README.txt` placeholders with the real project identity, and
   rewrite `LICENSE` with the project's chosen license + owner (§2A). Mark
@@ -94,9 +95,8 @@ GEMINI.md                          # thin wrapper → points to AGENTS.md (Gemin
                                     # Codex CLI reads AGENTS.md directly — no wrapper file
 .claude/agents/                    # 4-role delegation roster (ships pre-vendored, generic)
   code-explorer.md fast-task-executor.md hard-task-specialist.md validation-runner.md
-.claude/settings.json              # default model for the top-level ("general manager") session
 .codex/agents/                     # same 4-role roster, Codex TOML format (ships pre-vendored, generic)
-.codex/config.toml                 # default model for the top-level Codex session
+.codex/config.toml                 # role registration; main-chat model remains unset
 docs/
   README.md                        # docs index / map
   product/
@@ -254,12 +254,19 @@ them pick. Possible layers (not a checklist to force):
   manager (no 5th orchestrator agent — see `AGENTS.md` §10). The interview
   does **not** decide whether to create these; it gathers what's needed to
   **specialize** them for this project: key paths/entry points, the actual
-  test/validation commands (`validation-runner`'s job), and a concrete
-  fast-vs-hard complexity split. Ask which model the user wants to drive the
-  general-manager session on — recommend the most capable one they have
-  access to, and optionally pin it in `.claude/settings.json` /
-  `.codex/config.toml` if they want it to stick (not required; not everyone
-  forking this has access to the same models).
+  test/validation commands (`validation-runner`'s job), and concrete
+  examples of bounded versus genuinely deep work. Ask which verified models
+  and efforts are available in each tool, any explicit worker overrides, and
+  which settings the user wants for the main chat. Do not recommend the most
+  capable manager by default or pin main-chat settings without their request.
+  Efes's personal Codex worker profile permits only `gpt-6.1-sol` and
+  `gpt-6-astra`; record verified availability and supported efforts. Other
+  tools need a confirmed standard/deep mapping, not invented equivalent models.
+  Explain that the lead assesses each task and selects settings at dispatch;
+  roles provide responsibility/access without model or effort pins. Keep
+  trivial/coupled work in the main chat and normally cap useful parallel work
+  at three workers. Explicit worker settings win when supported; tool controls
+  that cannot apply them must be reported rather than silently inherited.
 - **Slash commands** — optional, **tool-specific** wrappers (`/wrap`,
   `/adr`, `/feature`, lane-switch), one set per agent in use, mapping to the
   `skills/`. **Do not pre-generate them.** Based on the tool the user is
@@ -361,6 +368,28 @@ Create the tree from §1. Guidance per file:
   - `definition-of-done.md` — the quality-gate checklist (code, contracts, design,
     security, docs/memory, UX).
   - `ai-session-protocol.md` — the start/during/end ritual in detail.
+  - `model-routing.md` — task assessment and dispatch procedure. In both modes,
+    ensure `AGENTS.md` section 10 records intent/scope, complexity, uncertainty,
+    consequence, real risks and independent ownership before worker selection.
+    For Codex, use Sol/low for risk-free mechanical work; Sol/medium for bounded
+    implementation/research/ordinary planning/review; Sol/high for complex,
+    uncertain or consequential behavior; Astra/high for deep architecture,
+    geometry interpretation or unknown-cause diagnosis; use xhigh for
+    complex/deep work only when both uncertainty and consequence are high.
+    Never auto-select max/ultra. Verify model availability, supported effort
+    and required context together; explicit user worker settings win exactly.
+    Do not convert inherited main-chat effort into a worker override. Missing
+    required metadata or per-worker controls blocks that dispatch. Deep work
+    may fall back to eligible Sol if Astra is unavailable, with the reason
+    recorded. Keep main-chat settings user-controlled, avoid trivial relays,
+    route parallel responsibilities separately, and reroute remaining scope
+    when evidence changes difficulty. Generate role templates without fixed
+    model/effort settings, register Codex config_file paths, preserve access,
+    and keep other tool mappings conditional on verified support. Include
+    examples and limits: this is an orchestrator protocol, not a dispatch hook
+    or measured routing-quality/cost claim; no local weights or service install
+    is needed. Mode A must generate this policy without requiring upstream
+    companion files; Mode B preserves it while specializing orientation.
 
 - **`docs/features/_template.md`.** Spec-before-code template: status, problem,
   scope, **input contract** (if applicable), flow, acceptance criteria, out-of-scope.

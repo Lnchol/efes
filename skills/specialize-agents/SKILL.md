@@ -22,6 +22,9 @@ assumptions (new stack layer, renamed entry points, changed test commands).
 3. Update all 4 files in **both** `.claude/agents/` and `.codex/agents/`
    together — they must stay in sync; one CLI's roster shouldn't know
    things the other's doesn't.
+   Preserve access and the shared instruction to follow `AGENTS.md` section 10.
+   Do not add fixed model or effort fields: the lead assesses each scoped task
+   and selects supported settings at dispatch. Do not modify main-chat defaults.
 4. Note the refresh in `docs/memory/progress.md` if it's a meaningful
    update, not for trivial wording tweaks.
 

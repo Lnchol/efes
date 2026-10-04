@@ -12,8 +12,9 @@
   confirm whether to keep that or pick its own (`EFES.md` §2A).
 - **Assets on hand:** the full governance skeleton (rules, docs, memory
   bank) + a vendored, generic 4-role agent roster (`.claude/agents/`,
-  `.codex/agents/`) + general-manager model defaults
-  (`.claude/settings.json`, `.codex/config.toml`).
+  `.codex/agents/`) + adaptive task routing (`AGENTS.md` section 10,
+  `docs/process/model-routing.md`). Codex role registrations have no worker
+  model/effort pins; main-chat settings remain unset in this skeleton.
 - **Open questions:** identity, vision, stack, architecture, and roadmap are
   still `{{...}}` placeholders — deliberately deferred until a real project
   forks this repo. The 4 agent files' `{{...}}` project-orientation blocks

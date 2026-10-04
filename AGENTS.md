@@ -135,33 +135,76 @@ the default tools (§7), added on demand for any other tool. Per-tool mechanism:
 
 ## 10. Agent orchestration
 
-This fork vendors a fixed 4-role delegation roster, available in both Claude
-Code (`.claude/agents/`) and Codex CLI (`.codex/agents/`) formats. The
-**general manager is the top-level session itself** — no 5th orchestrator
-agent — since it's the one deciding which of the 4 to call. **Recommended:**
-run it on the most capable model you have access to (e.g. Fable 5 or Opus
-for Claude Code). Not enforced via a config default, since not everyone
-sharing/forking this repo has access to the same models — set it yourself
-per session, or pin one in `.claude/settings.json` (`{"model": "..."}`) /
-`.codex/config.toml` (`model = "..."`) if you want it to stick.
+The top-level session is the general manager. It analyzes the user's request
+before selecting workers; there is no separate orchestrator agent and no
+recommendation to use the strongest model for every session. Main-chat model
+and effort remain the user's choice. Explicit worker model/effort instructions
+take precedence over automatic recommendations.
 
-| Role | Claude Code | Codex | Model / effort | Access | Job |
-| --- | --- | --- | --- | --- | --- |
-| Explore | `code-explorer` | `code-explorer` | haiku / low | read-only | recon — find files/symbols/context before dispatching work |
-| Fast build | `fast-task-executor` | `fast-task-executor` | sonnet / medium | read-write | routine, boilerplate, well-scoped edits |
-| Hard build | `hard-task-specialist` | `hard-task-specialist` | opus / high | read-write | complex algorithms, deep debugging, architecturally significant changes |
-| Validate | `validation-runner` | `validation-runner` | sonnet / low | read-only | runs the project's test/validation commands, reports pass/fail — never edits code |
+The four roles define responsibility and access, not model or effort:
 
-- **When to fan out:** broad read-only search (→ explore) or independent
-  parallel subtasks (→ fast/hard build, split by complexity).
-- **Boundaries:** sub-agents obey the same invariants (§3); results are merged
-  by the lead session, which owns the memory-bank update. `validation-runner`
-  never edits code — findings go back to whichever build lane owns the file.
-- **Specializing per project:** the 4 agent files ship generic (a `{{...}}`
-  project-orientation block per file). When this skeleton is forked for a
-  real project, the Efes interview (`EFES.md`) fills that block with the
-  project's key paths, test/validation commands, and a fast-vs-hard
-  complexity heuristic — see `EFES.md` §0.1/§4.
+| Role | Agent name in both tools | Access | Responsibility |
+| --- | --- | --- | --- |
+| Explore | `code-explorer` | read-only | targeted repository facts and ownership |
+| Fast build | `fast-task-executor` | read-write | bounded implementation against established contracts |
+| Hard build | `hard-task-specialist` | read-write | deep reasoning, unresolved design or diagnosis |
+| Validate | `validation-runner` | read-only | run checks and report evidence; never fix code |
+
+### Assess, select, then dispatch
+
+1. Identify intent, deliverable, constraints, explicit overrides and authorization.
+   Read enough of the affected contract to assess the actual scoped operation.
+2. Assess complexity, uncertainty, consequences of a mistake, and useful
+   independent responsibilities. Prompt length, file count, a role name and
+   background domain words are not difficulty measures. Record real risks;
+   do not invent architecture/geometry risks for ordinary research or hide
+   safety/security/data-loss risks to lower effort.
+3. Select a verified available model and supported effort together. Efes's
+   personal Codex profile uses only `gpt-6.1-sol` and `gpt-6-astra`; other tools
+   get a confirmed standard/deep model mapping during the interview. Never
+   assume availability, context capacity, effort support or equivalent tiers
+   across providers. If no eligible pair exists, keep work in the main chat
+   and state the limitation. Do not dispatch an unavailable or older Codex model.
+
+| Actual scoped work | Codex model | Automatic effort |
+| --- | --- | --- |
+| Risk-free text, formatting, mechanical edit | 6.1 Sol | low |
+| Bounded implementation, research, ordinary plan/review | 6.1 Sol | medium |
+| Complex work, substantial uncertainty or consequential behavior | 6.1 Sol | high |
+| Deep architecture, geometry interpretation, unknown-cause diagnosis | Astra | high |
+| Complex/deep work with high uncertainty and high consequence | Sol/Astra by scope | xhigh |
+
+Automatic selection never chooses max/ultra. Explicit user worker effort wins
+and must be supported exactly; inherited main-chat effort is not an explicit
+worker instruction. Automatic effort can rise to the nearest supported level
+through xhigh. Deep work can fall back to eligible Sol if Astra is unavailable;
+record the fallback. Missing required context capacity or effort support cannot
+authorize dispatch. Verify actual tool controls before claiming a setting was
+applied; if controls are absent, state the limitation and use the main chat.
+
+Keep trivial or tightly coupled work in the main chat. Use one worker for a
+substantial isolated responsibility, or normally at most three parallel workers
+for independent work with separate ownership. Independent review is useful for
+consequential changes; a mandatory explore/build/validate relay for every small
+task wastes context. Do not duplicate a running investigation or create repeated
+planning/review cycles without new evidence. More workers or higher effort do
+not establish better results or lower cost.
+
+Before dispatch, name the worker's files/responsibility, evidence and acceptance
+check, then explicitly pass the selected model and effort where supported. Role
+templates have no fixed model or effort settings. If a native role conflicts,
+use a generic worker with the role instructions and selected settings; do not
+silently inherit a different model. Workers preserve other edits and follow §3.
+The lead integrates results and owns the memory-bank update. When new evidence
+changes difficulty, stop the worker, record why, reroute remaining work and
+dispatch a replacement with a concise handoff. If workers are unavailable,
+continue useful authorized work in the main chat and report that limit.
+
+Detailed assessment examples and tool limitations are in
+`docs/process/model-routing.md`. The bootstrap fills the existing four roles'
+project orientation without reintroducing model/effort pins. This is an
+orchestrator protocol, not a hook that changes the active chat or intercepts
+dispatch; no routing accuracy or cost savings has been measured.
 
 ## 11. Non-obvious patterns / gotchas
 

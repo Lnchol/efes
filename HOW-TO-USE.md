@@ -82,3 +82,12 @@ what you want, and the right one gets used.
   `gh auth refresh -h github.com -s workflow`, then try again.
 - **See a file you don't recognize in the project?** Don't delete it —
   check first, it might belong to something else running on your machine.
+
+## Worker settings
+
+The lead analyzes each request before selecting a worker model and supported
+effort. Trivial or coupled work stays in the main chat; substantial independent
+work can use a small parallel team. Explicit worker settings override automatic
+defaults. Your main-chat model and effort remain your choice. The four role
+templates have no fixed worker settings. Details and tool limitations:
+[model routing](docs/process/model-routing.md).

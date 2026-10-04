@@ -2,6 +2,11 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Assess each scoped task before selecting a verified worker model/effort pair;
+  roles define responsibility/access, explicit settings win, and delegation
+  depends on useful independent ownership ->
+  [ADR-0009](../architecture/adr/0009-adaptive-worker-routing.md)
+
 - Hardened for sharing: permissive-use license clause (anyone with repo
   access may use/copy/modify for their own projects), removed the enforced
   general-manager model default in favor of a documented recommendation →
