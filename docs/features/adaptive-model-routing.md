@@ -2,6 +2,8 @@
 
 ## Status
 
+Historical implementation. [Current subagent routing](./current-subagent-routing.md) replaces the model-generation defaults.
+
 Implemented under the user's 2026-10-04 request; the user explicitly authorized
 committing and pushing Efes on the same date. Structural validation passed;
 live bootstrap/worker dispatch was not run because the subagent account limit

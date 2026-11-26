@@ -27,11 +27,14 @@ try {
     }
     $context = Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw
     Assert-True ($context.Contains('Plot a CSV with spaces.')) 'The handoff must record the goal.'
-    foreach ($name in @('grilling', 'ponytail', 'using-superpowers', 'brainstorming', 'efes-code-map')) {
+    foreach ($name in @('grilling', 'ponytail', 'using-superpowers', 'brainstorming', 'efes-code-map', 'smart-routing', 'starter-check', 'wrap-session')) {
         $agentCopy = Join-Path $fresh ".agents/skills/$name/SKILL.md"
         $claudeCopy = Join-Path $fresh ".claude/skills/$name/SKILL.md"
         Assert-True ((Get-FileHash -LiteralPath $agentCopy).Hash -eq (Get-FileHash -LiteralPath $claudeCopy).Hash) "Skill copies differ for $name."
     }
+    $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
+    Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
+    Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
     $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
@@ -47,13 +50,18 @@ try {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
         [IO.File]::WriteAllText($file, "Project-owned $file")
     }
-    $before = Get-FileHash -LiteralPath @($ownRule, $ownSkill, $ownMemory)
+    $ownRouting = Join-Path $existing '.claude/skills/smart-routing/SKILL.md'
+    $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $ownRouting))
+    [IO.File]::WriteAllText($ownRouting, 'Project-defined routing.')
+    $before = Get-FileHash -LiteralPath @($ownRule, $ownSkill, $ownMemory, $ownRouting)
     $adopt = & $apply -Path $existing -Goal 'Work on this project.'
     foreach ($item in $before) {
         Assert-True ((Get-FileHash -LiteralPath $item.Path).Hash -eq $item.Hash) "Project content changed at $($item.Path)."
     }
     Assert-True ($adopt.Conflicts -contains '.agents/skills/ponytail') 'Expected the conflicting skill in the summary.'
     Assert-True (Test-Path -LiteralPath (Join-Path $existing '.agents/skills/grilling/SKILL.md')) 'A collision stopped a compatible skill.'
+    Assert-True ($adopt.Conflicts -contains '.claude/skills/smart-routing') 'Custom routing must be preserved and reported.'
+    Assert-True (Test-Path -LiteralPath (Join-Path $existing '.agents/skills/smart-routing/SKILL.md')) 'Compatible routing was not added.'
     Write-Output 'PASS existing project rules, skill, and handoff preserved'
 
     $outside = (New-Item -ItemType Directory -Path (Join-Path $root 'outside')).FullName
@@ -86,8 +94,41 @@ try {
     }
     Write-Output 'PASS nested skill link is preserved and reported'
 
+    $env:PATH = $originalPath
+    $withPath = (New-Item -ItemType Directory -Path (Join-Path $root 'normal PATH')).FullName
+    $normal = & $apply -Path $withPath
+    Assert-True ($normal.Added -contains 'AGENTS.md') 'A normal PATH must not break setup outside a Git repo.'
+    Write-Output 'PASS fresh non-Git project with normal PATH'
+
+    if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
+        $renamed = (New-Item -ItemType Directory -Path (Join-Path $root 'renamed')).FullName
+        & git -C $renamed init -q
+        $oldRule = Join-Path $renamed 'AGENTS.md'
+        [IO.File]::WriteAllText($oldRule, 'Project rules.')
+        & git -C $renamed add -- AGENTS.md
+        & git -C $renamed -c user.name='Efes Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -q -m 'Seed project rules'
+        Assert-True ($LASTEXITCODE -eq 0) 'Could not seed the rename fixture.'
+        & git -C $renamed mv -- AGENTS.md PROJECT-RULES.md
+        Assert-True ($LASTEXITCODE -eq 0) 'Could not stage the rename fixture.'
+        $renamedResult = & $apply -Path $renamed
+        Assert-True (-not (Test-Path -LiteralPath $oldRule)) 'Setup recreated the original file after a staged rename.'
+        Assert-True ($renamedResult.Conflicts -contains 'AGENTS.md') 'The renamed path should be reported as preserved.'
+        Assert-True ((Get-Content -LiteralPath (Join-Path $renamed 'PROJECT-RULES.md') -Raw) -eq 'Project rules.') 'Setup changed the renamed file.'
+        Write-Output 'PASS staged rename stays intact'
+    }
+
     if ($WithGraphify) {
         $env:PATH = $originalPath
+        $broken = (New-Item -ItemType Directory -Path (Join-Path $root 'malformed map')).FullName
+        $output = Join-Path $broken 'graphify-out'
+        $null = [IO.Directory]::CreateDirectory($output)
+        $badGraph = Join-Path $output 'graph.json'
+        [IO.File]::WriteAllText($badGraph, '{"nodes":"invalid"}')
+        $badHash = (Get-FileHash -LiteralPath $badGraph).Hash
+        $badMap = & $apply -Path $broken
+        Assert-True ($badMap.Map.Status -eq 'pending') 'Malformed Graphify nodes should leave the map pending.'
+        Assert-True ((Get-FileHash -LiteralPath $badGraph).Hash -eq $badHash) 'Setup overwrote an existing malformed map.'
+        Write-Output 'PASS malformed existing map preserved and reported pending'
         $mapRoot = (New-Item -ItemType Directory -Path (Join-Path $root 'map')).FullName
         $emptyMap = & $apply -Path $mapRoot
         Assert-True ($emptyMap.Map.Status -eq 'pending') 'A project with only starter files should have a pending map.'

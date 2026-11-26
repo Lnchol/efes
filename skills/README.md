@@ -20,10 +20,9 @@ skills/
 
 ## Built-in (general, project-agnostic)
 
-These are available in the Efes checkout for projects that use its governance kit. The starter installs Ponytail, Grilling, the Graphify skill, and Superpowers by default.
+These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Grilling, Wrap Session, Starter Check, Ponytail, Graphify, and Superpowers.
 
-- **`wrap-session`** — the end-of-session ritual: update the memory bank, run the
-  Definition of Done. The rot-guard for the vibe lane.
+- **`wrap-session`** — record the verified result, any blocker, and the next action.
 - **`write-adr`** — scaffold a numbered ADR from the template.
 - **`review-own-diff`** — self-review a change against the Definition of Done
   before declaring it done.
@@ -55,7 +54,9 @@ These are available in the Efes checkout for projects that use its governance ki
 
 Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It preserves a project's installed version if the contents differ. Review and reconcile those differences before updating a customized project.
 
-- **`grilling`** — ask one consequential question and recommend an answer.
+- **smart-routing** — choose a current verified worker and effort for a scoped assignment.
+- **starter-check** — check setup and report the first blocker.
+- **grilling** — ask one consequential question and recommend an answer.
 - **`efes-code-map`** — build, refresh, and query the local Graphify code map.
 - **Superpowers** — complete skill bundles from v7.0.2, commit `22f0b463e7a5e579904dd6211a520321035526f7`. Keep upstream source unchanged. Put Efes-specific behavior in project rules and Efes-owned skills. See the [upstream repository](https://github.com/obra/superpowers/tree/v7.0.2/skills) and the [MIT license](./superpowers/LICENSE).
 - **`specialize-agents`** — use when a project chooses the optional agent templates. Those templates are independent of first-run setup.

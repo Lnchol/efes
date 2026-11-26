@@ -1,6 +1,6 @@
 # Efes
 
-Efes is a project starter for Codex, Antigravity, and Claude Code. It works in new folders and active repositories. It keeps the first run small, then asks one focused question when an answer affects the next step.
+Efes helps Codex, Antigravity, and Claude Code decide when to delegate and pick a current worker model and effort for the assignment. It works as a starter in new folders and active repositories.
 
 ## Start
 
@@ -12,6 +12,7 @@ The assistant follows [EFES.md](./EFES.md) and uses the Windows PowerShell helpe
 
 ## What you get
 
+- [Smart Routing](./skills/smart-routing/SKILL.md) checks current worker settings before each assignment and keeps small or coupled work in the lead session.
 - Project rules and native skill folders for all three tools.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).
 - A shared Markdown handoff with the goal, progress, decisions, blockers, and next action.

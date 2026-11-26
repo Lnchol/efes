@@ -2,6 +2,8 @@
 
 ## Status
 
+[ADR-0011](./0011-session-verified-routing.md) supersedes this decision's model-generation defaults.
+
 Accepted. Refines ADR-0007's fixed role pipeline and ADR-0008's unset manager
 default; the four responsibilities and commit-on-demand rule remain.
 

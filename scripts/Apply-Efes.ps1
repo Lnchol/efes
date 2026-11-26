@@ -17,11 +17,18 @@ $preserved = [System.Collections.Generic.List[string]]::new()
 $conflicts = [System.Collections.Generic.List[string]]::new()
 
 $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-$gitWorktree = $git -and ((& $git.Source -C $root rev-parse --is-inside-work-tree 2>$null) -eq 'true')
+$gitWorktree = $false
+if ($git) {
+    $gitWorktree = & {
+        # Windows PowerShell reports a native stderr message as an error record.
+        $ErrorActionPreference = 'SilentlyContinue'
+        (& $git.Source -C $root rev-parse --is-inside-work-tree 2>$null) -eq 'true'
+    }
+}
 $deleted = @()
 if ($gitWorktree) {
     $deleted += @(& $git.Source -C $root ls-files --deleted)
-    $deleted += @(& $git.Source -C $root diff --cached --name-only --diff-filter=D --relative -- .)
+    $deleted += @(& $git.Source -C $root diff --cached --no-renames --name-only --diff-filter=D --relative -- .)
 }
 
 function Get-ProjectItem([string] $Relative) {
@@ -116,6 +123,11 @@ function Remove-StagingFolder([string] $Stage) {
     }
 }
 
+function Test-GraphNodes([string] $GraphFile) {
+    $nodes = (Get-Content -LiteralPath $GraphFile -Raw | ConvertFrom-Json).nodes
+    return ($nodes -is [array] -and $nodes.Length -gt 0)
+}
+
 function Initialize-CodeMap {
     $pending = { param($Reason, $Next) [pscustomobject]@{ Status = 'pending'; Reason = $Reason; NextAction = $Next } }
     $graphify = Get-Command graphify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -128,7 +140,7 @@ function Initialize-CodeMap {
         if ($output) {
             $graph = Get-ProjectItem 'graphify-out/graph.json'
             Assert-RegularItem $graph $false
-            if ($graph -and ((Get-Content -LiteralPath $graph.FullName -Raw | ConvertFrom-Json).nodes.Count -gt 0)) {
+            if ($graph -and (Test-GraphNodes $graph.FullName)) {
                 return [pscustomobject]@{ Status = 'existing'; Reason = 'Project map preserved.'; NextAction = 'Refresh the map before use if its freshness is unknown.' }
             }
             return & $pending 'An existing Graphify output folder has no usable map.' 'Inspect the project output and retry the map build.'
@@ -156,7 +168,7 @@ function Initialize-CodeMap {
             } finally { Pop-Location }
             $stagedGraph = Join-Path $stage 'graphify-out/graph.json'
             if ($exitCode -ne 0 -or -not (Test-Path -LiteralPath $stagedGraph -PathType Leaf) -or
-                (Get-Content -LiteralPath $stagedGraph -Raw | ConvertFrom-Json).nodes.Count -eq 0) {
+                -not (Test-GraphNodes $stagedGraph)) {
                 return & $pending 'Graphify produced no usable graph.' 'Check for supported source files and retry setup when code is available.'
             }
             [IO.Directory]::Move((Join-Path $stage 'graphify-out'), (Join-Path $root 'graphify-out'))
@@ -187,7 +199,10 @@ $skillRoot = Join-Path $source 'skills'
 $skills = @(Get-Item -LiteralPath @(
     (Join-Path $skillRoot 'grilling'),
     (Join-Path $skillRoot 'ponytail'),
-    (Join-Path $skillRoot 'efes-code-map')
+    (Join-Path $skillRoot 'efes-code-map'),
+    (Join-Path $skillRoot 'smart-routing'),
+    (Join-Path $skillRoot 'starter-check'),
+    (Join-Path $skillRoot 'wrap-session')
 ))
 $skills += @(Get-ChildItem -LiteralPath (Join-Path $skillRoot 'superpowers') -Directory)
 foreach ($skill in $skills) {

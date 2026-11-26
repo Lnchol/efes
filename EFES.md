@@ -17,6 +17,7 @@ The helper creates missing rules, the handoff, and native skill folders. It pres
 ## 2. Give the user a next action
 
 - For an existing project, honor its current rules. Keep its notes and skill versions. Flag any important conflict and continue with compatible work.
+- Use smart-routing before assigning workers and wrap-session at handoff. In existing projects, respect local guidance about skill use.
 - Open a fresh session in the target project if the current session has cached its skill list. Use the project-local skills and read the handoff in `docs/memory/`.
 - If `Map.Status` is `pending`, report the reason and its one next action. Use `efes-code-map` to build or refresh it later. Keep `graphify-out/` out of commits.
 - State the first useful action toward the user's goal. Ask one direct question with a recommendation only if a decision changes that action.

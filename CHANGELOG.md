@@ -6,6 +6,10 @@ delete it); your own history lives in `docs/memory/progress.md`.
 
 ## Unreleased
 
+- Made current, task-appropriate subagent routing part of the default starter.
+- Shortened Grilling, handoff, Graphify, and setup-check guidance.
+- Fixed non-Git startup in Windows PowerShell, staged-rename preservation, and malformed map status.
+
 - Added prompt-driven, project-local setup for Codex, Antigravity, and Claude Code.
 - Added Grilling, Superpowers, and a local Graphify code map with a pending fallback.
 

@@ -2,6 +2,14 @@
 
 > Newest entry on top. Each entry: what changed + the **Next step**.
 
+## 2026-11-26 — Current subagent routing and starter fixes
+
+Made Smart Routing the default for new projects and the Efes lead. It checks the actual role and context mode, current model availability, supported effort, and required access before delegation. Updated Grilling, Wrap Session, and Code Map. Added a short Starter Check that reuses the existing suite.
+
+A current Codex worker accepted an explicit `gpt-6.2-sol` / `high` request for a read-only bug audit. Fixed the non-Git probe on Windows PowerShell 5.1, staged-rename protection, and malformed Graphify node status. Nine regression scenarios passed on PowerShell 5.1 and 7 with installed Graphify. Codex listed the five changed skills in repo scope. Reapplying Efes to this checkout preserved the existing map and reported no conflicts.
+
+Next step: verify another client's live worker controls when available. See [ADR-0011](../architecture/adr/0011-session-verified-routing.md).
+
 ## 2026-11-26 — Prompt-driven project starter
 
 Implemented project-local setup for new and existing folders. EFES.md starts

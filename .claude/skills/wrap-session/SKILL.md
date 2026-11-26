@@ -1,24 +1,10 @@
 ---
 name: wrap-session
-description: Close out a work session cleanly. Use at the end of ANY session in either lane (vibe or spec) to update the memory bank, rotate an overgrown progress log, re-sync thin wrappers if rules changed, and run the Definition of Done so the next agent inherits an accurate, un-rotted state.
+description: Use at the end of project work to record the verified result, any blocker, and the next useful action in the project handoff.
 ---
 
 # Wrap session
 
-## When to use
+Run the relevant final checks. In `docs/memory/progress.md`, add a short dated entry for the goal, what changed and how it was verified, any unresolved blocker, and one next action. Leave an explicit pending item when a check could not run. Keep settled decisions and current project context in their own notes when they changed.
 
-At the end of every session, before stopping — especially in the vibe lane,
-where it is the main guard against the memory bank drifting out of sync with the
-code.
-
-## Steps
-
-Run the **End of session** checklist in
-`docs/process/ai-session-protocol.md` — that file is the canonical copy of the
-ritual (memory-bank update, progress rotation, wrapper re-sync, DoD gate,
-no auto-commit). Don't work from memory; open it.
-
-## Notes
-
-This is the trailing-discipline invariant from `docs/process/workflow.md`: it
-runs in every lane. See also `review-own-diff` and `write-adr`.
+If `docs/process/ai-session-protocol.md` exists, follow its end-of-session checklist and rotation rules. Otherwise keep the latest handoff easy to scan. Preserve existing notes and project rules. Commit or push only when asked.

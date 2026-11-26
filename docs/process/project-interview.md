@@ -103,26 +103,7 @@ them pick. Possible layers (not a checklist to force):
   the skeleton — keep in sync when skills are added/removed. Other tools —
   their native skill/rule location, pointing at `skills/`, generated on
   demand for tools actually in use.
-- **Agent roster (already vendored)** — this fork ships a fixed 4-role
-  delegation roster (`code-explorer` → `fast-task-executor` /
-  `hard-task-specialist` → `validation-runner`) in both `.claude/agents/`
-  and `.codex/agents/`, with the top-level session itself acting as general
-  manager (no 5th orchestrator agent — see `AGENTS.md` §10). The interview
-  does **not** decide whether to create these; it gathers what's needed to
-  **specialize** them for this project: key paths/entry points, the actual
-  test/validation commands (`validation-runner`'s job), and concrete
-  examples of bounded versus genuinely deep work. Ask which verified models
-  and efforts are available in each tool, any explicit worker overrides, and
-  which settings the user wants for the main chat. Do not recommend the most
-  capable manager by default or pin main-chat settings without their request.
-  Efes's personal Codex worker profile permits only `gpt-6.1-sol` and
-  `gpt-6-astra`; record verified availability and supported efforts. Other
-  tools need a confirmed standard/deep mapping, not invented equivalent models.
-  Explain that the lead assesses each task and selects settings at dispatch;
-  roles provide responsibility/access without model or effort pins. Keep
-  trivial/coupled work in the main chat and normally cap useful parallel work
-  at three workers. Explicit worker settings win when supported; tool controls
-  that cannot apply them must be reported rather than silently inherited.
+- **Agent roles** — the Efes checkout includes optional role templates for Codex and Claude Code. If the project adopts them, specialize their paths and checks. Use the starter's `smart-routing` skill to choose and verify current model and effort at dispatch.
 - **Slash commands** — optional, **tool-specific** wrappers (`/wrap`,
   `/adr`, `/feature`, lane-switch), one set per agent in use, mapping to the
   `skills/`. **Do not pre-generate them.** Based on the tool the user is

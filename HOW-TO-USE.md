@@ -8,6 +8,12 @@
 
 For an existing project, Efes adds compatible pieces and reports conflicts. The project's current files take priority. Reuse the same prompt to fill missing pieces after an interrupted setup.
 
+## Assign work
+
+Use [Smart Routing](./skills/smart-routing/SKILL.md) before assigning a subagent. Efes checks the actual assignment, available current models, and supported effort. Existing projects can reference the installed skill from their own instructions.
+
+Use `starter-check` if setup or skill discovery is unclear.
+
 ## Resume work
 
 Say, “Read the project handoff and continue with the next action.” The handoff is in `docs/memory/`. Record what changed, the decisions that matter, and the next action at the end of the session.

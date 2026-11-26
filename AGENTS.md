@@ -11,7 +11,7 @@ Use English in this repository. Conversation with the user may be in any languag
 
 ## 1. Project in one sentence
 
-Efes is a prompt-driven project starter for Codex, Antigravity, and Claude Code.
+Efes helps Codex, Antigravity, and Claude Code decide what to delegate and choose current, task-appropriate workers. It ships as a project starter.
 
 ## 2. Session protocol
 
@@ -98,76 +98,18 @@ Graphify builds the local code map. See skills/efes-code-map/SKILL.md for the pe
 
 ## 10. Agent orchestration
 
-The top-level session is the general manager. It analyzes the user's request
-before selecting workers; there is no separate orchestrator agent and no
-recommendation to use the strongest model for every session. Main-chat model
-and effort remain the user's choice. Explicit worker model/effort instructions
-take precedence over automatic recommendations.
+The lead owns the work and uses [Smart Routing](./skills/smart-routing/SKILL.md) before assigning, replacing, or resuming a worker. Verify that the active client can apply a current eligible model and effort. If the settings cannot be verified, keep the work in the lead session. Leave main-chat settings to the user.
 
-The four roles define responsibility and access, not model or effort:
+The four roles define responsibility and access.
 
-| Role | Agent name in both tools | Access | Responsibility |
+| Role | Agent name | Access | Responsibility |
 | --- | --- | --- | --- |
-| Explore | `code-explorer` | read-only | targeted repository facts and ownership |
-| Fast build | `fast-task-executor` | read-write | bounded implementation against established contracts |
-| Hard build | `hard-task-specialist` | read-write | deep reasoning, unresolved design or diagnosis |
-| Validate | `validation-runner` | read-only | run checks and report evidence; never fix code |
+| Explore | `code-explorer` | Read | Targeted repository facts and ownership |
+| Fast build | `fast-task-executor` | Read and write | Bounded implementation against established contracts |
+| Hard build | `hard-task-specialist` | Read and write | Unresolved design or diagnosis |
+| Validate | `validation-runner` | Read | Run checks and report evidence |
 
-### Assess, select, then dispatch
-
-1. Identify intent, deliverable, constraints, explicit overrides and authorization.
-   Read enough of the affected contract to assess the actual scoped operation.
-2. Assess complexity, uncertainty, consequences of a mistake, and useful
-   independent responsibilities. Prompt length, file count, a role name and
-   background domain words are not difficulty measures. Record real risks;
-   do not invent architecture/geometry risks for ordinary research or hide
-   safety/security/data-loss risks to lower effort.
-3. Select a verified available model and supported effort together. Efes's
-   personal Codex profile uses only `gpt-6.1-sol` and `gpt-6-astra`; other tools
-   get a confirmed standard/deep model mapping during the interview. Never
-   assume availability, context capacity, effort support or equivalent tiers
-   across providers. If no eligible pair exists, keep work in the main chat
-   and state the limitation. Do not dispatch an unavailable or older Codex model.
-
-| Actual scoped work | Codex model | Automatic effort |
-| --- | --- | --- |
-| Risk-free text, formatting, mechanical edit | 6.1 Sol | low |
-| Bounded implementation, research, ordinary plan/review | 6.1 Sol | medium |
-| Complex work, substantial uncertainty or consequential behavior | 6.1 Sol | high |
-| Deep architecture, geometry interpretation, unknown-cause diagnosis | Astra | high |
-| Complex/deep work with high uncertainty and high consequence | Sol/Astra by scope | xhigh |
-
-Automatic selection never chooses max/ultra. Explicit user worker effort wins
-and must be supported exactly; inherited main-chat effort is not an explicit
-worker instruction. Automatic effort can rise to the nearest supported level
-through xhigh. Deep work can fall back to eligible Sol if Astra is unavailable;
-record the fallback. Missing required context capacity or effort support cannot
-authorize dispatch. Verify actual tool controls before claiming a setting was
-applied; if controls are absent, state the limitation and use the main chat.
-
-Keep trivial or tightly coupled work in the main chat. Use one worker for a
-substantial isolated responsibility, or normally at most three parallel workers
-for independent work with separate ownership. Independent review is useful for
-consequential changes; a mandatory explore/build/validate relay for every small
-task wastes context. Do not duplicate a running investigation or create repeated
-planning/review cycles without new evidence. More workers or higher effort do
-not establish better results or lower cost.
-
-Before dispatch, name the worker's files/responsibility, evidence and acceptance
-check, then explicitly pass the selected model and effort where supported. Role
-templates have no fixed model or effort settings. If a native role conflicts,
-use a generic worker with the role instructions and selected settings; do not
-silently inherit a different model. Workers preserve other edits and follow §3.
-The lead integrates results and owns the memory-bank update. When new evidence
-changes difficulty, stop the worker, record why, reroute remaining work and
-dispatch a replacement with a concise handoff. If workers are unavailable,
-continue useful authorized work in the main chat and report that limit.
-
-Detailed assessment examples and tool limitations are in
-`docs/process/model-routing.md`. The bootstrap fills the existing four roles'
-project orientation without reintroducing model/effort pins. This is an
-orchestrator protocol, not a hook that changes the active chat or intercepts
-dispatch; no routing accuracy or cost savings has been measured.
+Give workers separate ownership and use only as many as the work warrants. The lead integrates the results and owns the handoff. See [routing examples and client checks](./docs/process/model-routing.md).
 
 ## 11. Setup gotchas
 

@@ -2,6 +2,9 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Verify a current worker model and effort for the actual assignment and client. Keep work inline when the required settings cannot be verified.
+  [ADR-0011](../architecture/adr/0011-session-verified-routing.md)
+
 - Apply Efes from the target assistant. Preserve existing project files and keep a Markdown handoff plus a local Graphify map with a pending fallback.
   [ADR-0010](../architecture/adr/0010-project-local-starter.md)
 

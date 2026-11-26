@@ -1,10 +1,10 @@
 ---
 name: grilling
-description: Use when the user asks to be grilled or when spending time on the wrong design would be costly. Ask one focused decision question at a time.
+description: Use when the user asks to be grilled or when a consequential decision changes the next action. Ask one direct question at a time.
 ---
 
 # Grilling
 
-Read the project and check facts you can verify. Find the choice that most changes the next useful action. Give your recommendation and one concrete reason, then wait for the answer. Challenge a weak option directly and explain its likely cost.
+Read the project and check the facts you can verify. Pick the one decision that most changes the next useful action. State your recommendation, why it fits, and the concrete cost of the weaker option. If the idea is bad, say so plainly and explain what would work better.
 
-Record settled decisions in project memory. Continue through consequential dependencies one at a time. When a routine choice is reversible and the goal is clear, make it and keep going. Stop the interview once the remaining choices can be made during the work.
+Ask one short question and wait when its answer is needed. Keep choices skimmable. Make and disclose routine, reversible assumptions so work can continue. Record settled decisions in project memory. Stop the interview when the remaining decisions can be made during the work.
