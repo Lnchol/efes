@@ -35,3 +35,10 @@ Thumbs.db
 coverage/
 .cache/
 .tmp/
+
+# Project-local starter output in this source checkout
+/.agents/skills/
+/.claude/skills/
+/graphify-out/
+/docs/efes/superpowers-LICENSE.txt
+/docs/efes/ponytail-LICENSE.txt

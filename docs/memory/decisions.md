@@ -2,6 +2,9 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Apply Efes from the target assistant. Preserve existing project files and keep a Markdown handoff plus a local Graphify map with a pending fallback.
+  [ADR-0010](../architecture/adr/0010-project-local-starter.md)
+
 - Assess each scoped task before selecting a verified worker model/effort pair;
   roles define responsibility/access, explicit settings win, and delegation
   depends on useful independent ownership ->

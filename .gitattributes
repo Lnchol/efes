@@ -1,0 +1,2 @@
+skills/superpowers/**/scripts/* text eol=lf
+skills/superpowers/**/*.sh text eol=lf

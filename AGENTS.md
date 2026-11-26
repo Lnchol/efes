@@ -4,21 +4,14 @@
 > entry file (`CLAUDE.md`, `.cursor/rules/*`, etc.) is a thin pointer to this
 > one. **If a rule changes, change it here** — others reference it, never
 > duplicate.
->
-> Scaffolded from [Efes](./EFES.md), a personal bootstrap protocol.
-> Fields written as `{{...}}` and blocks marked `<!-- EFES:FILL -->`
-> are completed during the Efes interview (see `EFES.md`). Remove this
-> banner once the project is set up.
 
-## 0. Language policy (mandatory)
+## 0. Language policy
 
-The repository is written in **{{REPO_LANGUAGE}}** _(default: English)_. All
-code, comments, docs, commit messages, and UI copy use this single language.
-Conversation with the user may be in any language.
+Use English in this repository. Conversation with the user may be in any language.
 
 ## 1. Project in one sentence
 
-{{ONE_SENTENCE_PITCH}}
+Efes is a prompt-driven project starter for Codex, Antigravity, and Claude Code.
 
 ## 2. Session protocol
 
@@ -53,7 +46,7 @@ Conversation with the user may be in any language.
 
 ### NEVER
 
-- Write a language other than {{REPO_LANGUAGE}} into the repo.
+- Write a language other than English into the repo.
 - Commit secrets (`.env`, keys) or large binaries / build artifacts.
 - Hardcode a single external vendor.
 - Build a contract-dependent part before its contract exists.
@@ -63,40 +56,27 @@ Conversation with the user may be in any language.
 
 ## 4. Tech stack
 
-<!-- EFES:FILL — from the interview. Detailed companion: docs/architecture/stack.md -->
-
-| Layer              | Choice    | Notes |
-| ------------------ | --------- | ----- |
-| Language / runtime | `{{...}}` |       |
-| Frontend / UI      | `{{...}}` |       |
-| Backend / services | `{{...}}` |       |
-| Data layer         | `{{...}}` |       |
+PowerShell runs the project-local setup and its tests. Markdown holds rules, skills, and handoff notes. Graphify provides the code index when available.
 
 ## 5. Repo map
 
-<!-- EFES:FILL — target structure once the code scaffold lands (Phase 1) -->
+- `EFES.md` documents the assistant's setup procedure.
+- `scripts/Apply-Efes.ps1` adds missing project files.
+- `templates/project/` and `skills/` contain the source files copied during setup.
+- `tests/Test-Efes.ps1` covers the starter's file and conflict behavior.
 
 ## 6. Commands
 
-<!-- EFES:FILL — fill once the scaffold exists -->
-
-| Command     | What it does |
-| ----------- | ------------ |
-| `{{...}}`   | install      |
-| `{{...}}`   | dev / run    |
-| `{{...}}`   | test         |
-| `{{...}}`   | lint         |
-| `{{...}}`   | build        |
+- Test the starter with `./tests/Test-Efes.ps1`.
+- Apply it from the target assistant using the prompt in `README.md`.
 
 ## 7. Tool-specific entry files & commands
 
 - `CLAUDE.md` → points here (Claude Code; ships by default).
 - `GEMINI.md` → points here (Gemini CLI; ships by default).
-- Codex CLI reads this file (`AGENTS.md`) directly — no wrapper needed.
+- Codex and Antigravity read this file (`AGENTS.md`) directly.
 - Cursor is not wired in this fork; add `.cursor/rules/000-start-here.mdc` on
   demand if it comes into use.
-
-<!-- EFES:FILL — add Copilot or other entries as used -->
 
 **Slash commands** are optional, **tool-specific** wrappers (Claude Code:
 `.claude/commands/`, Cursor: its own format, etc.) that user-trigger a ritual —
@@ -108,30 +88,13 @@ any tool at any time later.
 
 ## 8. Skills
 
-Portable, tool-agnostic capabilities live in `skills/` (see `skills/README.md`).
-Built-in general skills: `wrap-session`, `write-adr`, `review-own-diff`,
-`clean-code`, `write-tests`, `ponytail` (minimal code — always on), `caveman`
-(terse chat output — always on), `spec-feature`, `provider-audit`,
-`module-boundary-check`, `commit-msg`, `specialize-agents`. Project-specific
-skills are researched and added after the interview based on the stack/project type.
+The canonical skill bundles live under `skills/`. Setup copies them into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. See [the skill catalog](./skills/README.md).
 
-Skills are also **wired natively per tool in use** so descriptions load lazily
-instead of depending on this section being read — pre-wired in the skeleton for
-the default tools (§7), added on demand for any other tool. Per-tool mechanism:
-`skills/README.md` §Wiring.
+Use Ponytail for minimal implementation and Caveman for concise chat. Use Grilling for decisions that materially change the next action. Load the relevant Superpowers skill for structured work. If a Superpowers reference uses a plugin namespace, resolve it to the equivalent project-local skill.
 
-## 9. MCP & external tools
+## 9. External tools
 
-<!-- EFES:FILL — which MCP servers / external tools this repo wires up -->
-
-| Tool / MCP server | Purpose | Notes |
-| ----------------- | ------- | ----- |
-| `{{...}}`         |         |       |
-
-> The same MCP server serves every agent, but **each tool reads its own config
-> file** (Claude Code: root `.mcp.json` · Cursor: `.cursor/mcp.json` · others:
-> their own) — wire it per tool in use, and keep this table as the one place
-> that lists them.
+Graphify builds the local code map. See skills/efes-code-map/SKILL.md for the pending, refresh, and query workflow.
 
 ## 10. Agent orchestration
 
@@ -206,11 +169,6 @@ project orientation without reintroducing model/effort pins. This is an
 orchestrator protocol, not a hook that changes the active chat or intercepts
 dispatch; no routing accuracy or cost savings has been measured.
 
-## 11. Non-obvious patterns / gotchas
+## 11. Setup gotchas
 
-<!-- EFES:FILL — the highest-signal section. Capture the things an agent would
-get wrong without being told: surprising constraints, footguns, "always do X
-before Y", load-bearing files, things that look unused but aren't. Add to this
-list whenever you discover one. -->
-
-- {{...}}
+The setup helper preserves an existing project's files. Do not merge conflicting rules or skill versions without understanding the change. The Git-tracked handoff remains the source for progress and decisions. Treat Graphify as generated project state.

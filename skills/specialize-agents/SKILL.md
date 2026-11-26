@@ -1,13 +1,13 @@
 ---
 name: specialize-agents
-description: Fill or refresh the 4 vendored agent files' project-orientation blocks (.claude/agents/*.md, .codex/agents/*.toml) with this project's real paths, commands, and complexity heuristic. Use once at bootstrap, and again whenever the project has changed enough that the agents' orientation has gone stale.
+description: Fill or refresh the 4 vendored agent files' project-orientation blocks (.claude/agents/*.md, .codex/agents/*.toml) with this project's real paths, commands, and complexity heuristic. Use after opting into the agent templates, and again whenever the project has changed enough that the agents' orientation has gone stale.
 ---
 
 # Specialize the agent roster
 
 ## When to use
 
-Once during the `EFES.md` bootstrap interview, and again whenever the
+After adopting the optional agent templates, and again whenever the
 project's structure drifts enough that `code-explorer`, `fast-task-executor`,
 `hard-task-specialist`, or `validation-runner` are working off stale
 assumptions (new stack layer, renamed entry points, changed test commands).
@@ -30,6 +30,4 @@ assumptions (new stack layer, renamed entry points, changed test commands).
 
 ## Notes
 
-A generic orientation block left unfilled is an unfinished bootstrap
-(`EFES.md` §6 checks for this). This skill is what makes finishing it — or
-re-finishing it later — a repeatable ritual instead of relying on memory.
+Fill each selected agent role's orientation before relying on it.

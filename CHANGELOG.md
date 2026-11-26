@@ -6,6 +6,9 @@ delete it); your own history lives in `docs/memory/progress.md`.
 
 ## Unreleased
 
+- Added prompt-driven, project-local setup for Codex, Antigravity, and Claude Code.
+- Added Grilling, Superpowers, and a local Graphify code map with a pending fallback.
+
 - Replaced fixed worker model/effort tiers and the strongest-manager
   recommendation with task assessment, verified adaptive selection, explicit
   overrides, proportionate delegation and reassessment.

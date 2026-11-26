@@ -20,7 +20,7 @@ skills/
 
 ## Built-in (general, project-agnostic)
 
-These ship with the Efes skeleton and apply to any project:
+These are available in the Efes checkout for projects that use its governance kit. The starter installs Ponytail, Grilling, the Graphify skill, and Superpowers by default.
 
 - **`wrap-session`** — the end-of-session ritual: update the memory bank, run the
   Definition of Done. The rot-guard for the vibe lane.
@@ -32,7 +32,7 @@ These ship with the Efes skeleton and apply to any project:
 - **`write-tests`** — drive a change with tests: turn acceptance criteria into a
   failing test first, pin behavior/contracts, keep the suite green.
 - **`ponytail`** — minimal-code discipline (vendored from
-  [upstream](https://github.com/DietrichGebert/ponytail), MIT): the "does this
+  [upstream](https://github.com/DietrichGebert/ponytail), [MIT](./licenses/ponytail.txt)): the "does this
   need to exist" ladder — YAGNI → reuse → stdlib → native → installed dep →
   one line → minimum code. Governs *how much* code exists; `clean-code` governs
   its shape.
@@ -51,21 +51,16 @@ These ship with the Efes skeleton and apply to any project:
 - **`specialize-agents`** — fill or refresh the 4 vendored agent files'
   project-orientation blocks with this project's real paths and commands.
 
-## Wiring (per tool in use)
+## Wiring and edits
 
-This folder is the **single source**; no skill content is ever duplicated into
-a tool's format. But each tool discovers skills natively so that only the
-frontmatter `description` is loaded until a skill is actually needed
-(progressive disclosure — cheaper than reading every body every session):
+Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It preserves a project's installed version if the contents differ. Review and reconcile those differences before updating a customized project.
 
-- **Claude Code** — symlink each skill folder into `.claude/skills/`:
-  `ln -s ../../skills/<name> .claude/skills/<name>`. **Ships pre-wired** in the
-  skeleton for every built-in skill.
-- **Other tools** (Cursor, Codex, Gemini, …) — their native skill/rule
-  location, pointing back here; generated on demand for tools actually in
-  use (`AGENTS.md` §7). Not pre-wired in this fork — only Claude Code is.
+- **`grilling`** — ask one consequential question and recommend an answer.
+- **`efes-code-map`** — build, refresh, and query the local Graphify code map.
+- **Superpowers** — complete skill bundles from v7.0.2, commit `22f0b463e7a5e579904dd6211a520321035526f7`. Keep upstream source unchanged. Put Efes-specific behavior in project rules and Efes-owned skills. See the [upstream repository](https://github.com/obra/superpowers/tree/v7.0.2/skills) and the [MIT license](./superpowers/LICENSE).
+- **`specialize-agents`** — use when a project chooses the optional agent templates. Those templates are independent of first-run setup.
 
-Re-run/update the wiring whenever a skill is added or removed.
+Project-local skills can be opened by plain name or read from their local path. A new session may be needed after applying Efes.
 
 ## Project-specific (added after the interview)
 

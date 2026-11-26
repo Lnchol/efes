@@ -1,93 +1,21 @@
-# How to Use Efes
+# How to use Efes
 
-Efes is a starter kit. You copy it, answer some questions, and it sets up
-your new project for you.
+## Set up a project
 
-## 1. Start a new project
+1. Keep one checkout of Efes. Open the target folder in Codex, Antigravity, or Claude Code.
+2. Say, “Apply Efes to this project using `<Efes folder>`. My goal is `<one sentence>`.”
+3. Read the result and the next action. Open a fresh session if your current session loaded before the skill files existed.
 
-`cd` into your project's folder (whatever you've already named it — empty
-or not, doesn't matter), then run:
+For an existing project, Efes adds compatible pieces and reports conflicts. The project's current files take priority. Reuse the same prompt to fill missing pieces after an interrupted setup.
 
-```bash
-curl -sL https://github.com/Lnchol/efes/tarball/main | tar xz --strip-components=1
-```
+## Resume work
 
-That drops all the bootstrap files straight into the folder you're
-already in — no GitHub account, no new repo, no `.git`, no placeholder
-folder name to rename. Anything already in the folder is left alone. Only
-needs `curl` and `tar` — both already on Mac, Linux, and modern Windows.
+Say, “Read the project handoff and continue with the next action.” The handoff is in `docs/memory/`. Record what changed, the decisions that matter, and the next action at the end of the session.
 
-Then:
+Grilling asks one question at a time. Ponytail keeps changes small. Superpowers provides workflows for work that needs more structure. Use the skill's plain name or its project-local file if the client does not recognize a plugin-qualified name. See [skill wiring](./skills/README.md).
 
-1. Open the folder in Claude Code (or Codex, or Gemini) and type:
-   `Follow EFES.md`
-2. It will ask you questions about your project — name, what it does, what
-   language/tools you want. Not sure? Just say "use the default."
-3. When it shows you a summary, say yes to confirm.
-4. It fills in all the files and sets up 4 helper agents for your project.
-   `EFES.md` deletes itself when done — you don't need it anymore.
+## Build or refresh the code map
 
-## 2. Using it day to day
+Efes uses the installed Graphify CLI. See the [Graphify skill](./skills/efes-code-map/SKILL.md) for the build, refresh, and query commands. If the map is pending, follow the next action from setup. Keep the generated graph local.
 
-You don't need to do anything special. Just talk to Claude Code or Codex
-like normal, and it automatically uses 4 helper agents behind the scenes:
-
-- **code-explorer** — looks around the codebase first
-- **fast-task-executor** — handles quick, simple changes
-- **hard-task-specialist** — handles hard or complex changes
-- **validation-runner** — runs tests to check the work
-
-You can switch between Claude Code and Codex any time — both know about
-these 4 agents, and both read the same project notes, so nothing is lost.
-
-**Where the project "remembers" things:** the `docs/memory/` folder. Every
-session reads it at the start and updates it at the end. That's how it
-picks up where it left off, even days later.
-
-**Nothing gets committed to git unless you ask for it.**
-
-## 3. What are "skills"?
-
-Skills are small instruction files that tell the AI how to do a specific
-task well (like writing a commit message, or reviewing code). They live in
-the `skills/` folder. You don't need to call them by name — just ask for
-what you want, and the right one gets used.
-
-| Skill | Use it for |
-|---|---|
-| `wrap-session` | Wrapping up a work session |
-| `write-adr` | Writing down an important decision and why you made it |
-| `review-own-diff` | Double-checking your own change before calling it done |
-| `clean-code` | General code quality while writing/editing |
-| `write-tests` | Adding tests for new or changed behavior |
-| `ponytail` | Keeps solutions simple (always on) |
-| `caveman` | Keeps chat replies short (always on) |
-| `spec-feature` | Writing up a plan before building a new feature |
-| `provider-audit` | Checking a 3rd-party service isn't hardcoded in |
-| `module-boundary-check` | Checking parts of the code aren't tangled together |
-| `commit-msg` | Writing a proper commit message |
-| `specialize-agents` | Updating the 4 helper agents if the project changed a lot |
-
-## 4. Adding your own skill
-
-1. Copy `skills/_template/SKILL.md` to a new folder under `skills/`.
-2. Fill in what it does and when to use it.
-3. Link it so Claude Code can see it:
-   `ln -s ../../skills/<name> .claude/skills/<name>`
-
-## 5. If something goes wrong
-
-- **New agent isn't showing up?** Restart the session.
-- **Can't push `.github/workflows/ci.yml` to GitHub?** Run:
-  `gh auth refresh -h github.com -s workflow`, then try again.
-- **See a file you don't recognize in the project?** Don't delete it —
-  check first, it might belong to something else running on your machine.
-
-## Worker settings
-
-The lead analyzes each request before selecting a worker model and supported
-effort. Trivial or coupled work stays in the main chat; substantial independent
-work can use a small parallel team. Explicit worker settings override automatic
-defaults. Your main-chat model and effort remain your choice. The four role
-templates have no fixed worker settings. Details and tool limitations:
-[model routing](docs/process/model-routing.md).
+More design and governance questions are available in the [optional project interview](./docs/process/project-interview.md).

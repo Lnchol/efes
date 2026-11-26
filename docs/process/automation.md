@@ -5,12 +5,8 @@ stack solidifies (Phase 1+), so the gate doesn't depend on anyone remembering.
 
 ## CI
 
-`.github/workflows/ci.yml` defines the quality gate (install · lint · typecheck ·
-test · build). It **ships as a templated no-op triggered only by
-`workflow_dispatch`** — safe to keep while the commands are placeholders. Once the
-`{{...}}` commands are real (Phase 1), fill them **and** switch the trigger to
-`push` / `pull_request` so the gate runs automatically. Replace with your
-platform's CI if not GitHub.
+Efes runs the PowerShell starter tests on Windows for pull requests, pushes to main, and manual dispatches. Run `./tests/Test-Efes.ps1` locally. Add `-WithGraphify` when the installed CLI is available. Projects adopting Efes keep their own CI configuration.
+
 
 ## Local / pre-commit (optional)
 
@@ -21,9 +17,6 @@ Keep hooks fast; push the slow checks to CI.
 
 ## Cost hygiene (agent sessions)
 
-- **Placeholder guard:** after the Efes interview, enable the commented
-  "No placeholders left" CI step so a half-filled `{{...}}` can't survive
-  silently.
 - **Model routing:** assess actual scope, uncertainty and consequence before
   selecting a verified model/effort pair (`AGENTS.md` §10 and
   `model-routing.md`). The workflow lane does not determine the settings.
