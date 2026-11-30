@@ -1,27 +1,28 @@
 # Apply Efes
 
-Start in the target project. Read its current rules and inspect its files. If the goal is unclear, ask one question about the intended outcome. If the goal is already clear, go straight to setup.
+Start in the target project. Read its current rules and inspect its files. If the goal is unclear, ask one question about the intended outcome.
 
 ## 1. Set up the project
 
-Run the helper from this Efes checkout, passing the target folder and the user's goal as data. On Windows, use PowerShell.
+Run the helper from a reviewed [Efes checkout](https://github.com/Lnchol/efes). Pass the folder the user opened and their goal as data. For each custom `AGENTS.md` or `CLAUDE.md` that can accept the Graphify rule or import without conflict, pass the file name in `-AdoptRules`. If an equivalent rule already works, keep it. When a custom policy conflicts or its intent is unclear, leave it in place and report the conflict.
 
 ```powershell
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<target project folder>' -Goal '<project goal>'
+# If both existing instructions are compatible, append -AdoptRules AGENTS.md,CLAUDE.md.
 ```
 
-Apply Efes to the target the user opened. If the source checkout is unavailable, ask for its path or use the official [Efes repository](https://github.com/Lnchol/efes). Work from a reviewed checkout of the source. Do not run setup in a guessed project folder.
+The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Graphify`, and `Map`. It activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills.
 
-The helper creates missing rules, the handoff, and native skill folders. It preserves existing versions and reports incompatible paths. It tries to build the local Graphify code map using the installed executable. It returns `Added`, `Preserved`, `Conflicts`, and `Map`. Recheck the result, including any project-local instructions that differ from Efes.
+## 2. Offer Graphify when needed
 
-## 2. Give the user a next action
+If `Graphify.Status` is `missing`, offer to install the standalone `graphifyy` CLI using an available `uv` or `pipx`. `uv` can download a compatible Python runtime. Explain what will be installed. If the user accepts, repeat the same command with `-InstallGraphify`. Keep setup complete and the map pending if they decline, a package manager is unavailable, or verification fails. Follow the next action in the setup result.
 
-- For an existing project, honor its current rules. Keep its notes and skill versions. Flag any important conflict and continue with compatible work.
-- Use smart-routing before assigning workers and wrap-session at handoff. In existing projects, respect local guidance about skill use.
-- Open a fresh session in the target project if the current session has cached its skill list. Use the project-local skills and read the handoff in `docs/memory/`.
-- If `Map.Status` is `pending`, report the reason and its one next action. Use `efes-code-map` to build or refresh it later. Keep `graphify-out/` out of commits.
-- State the first useful action toward the user's goal. Ask one direct question with a recommendation only if a decision changes that action.
+`Map.Status` is separate from CLI availability. A project without indexable code can have a verified CLI and a pending map. Keep `graphify-out/` local and refresh it after relevant source changes. [Graphify installation](https://docs.graphify.com/open-source/installation)
 
-For local Superpowers references such as `superpowers:systematic-debugging`, load the corresponding project skill by its plain name or read its local `SKILL.md`. Use workflows the client supports. Keep all setup changes in the project folder.
+## 3. Start coding with the map
 
-The [project interview](./docs/process/project-interview.md) is a reference for choices that arise. The repository also includes optional [process and architecture guidance](./docs/README.md).
+- Open a fresh client session if the current one cached project rules or skills. Start each coding task with the bounded `efes-code-map` query when the map covers the checkout. Use targeted search when Graphify is unavailable or unhelpful.
+- Use `smart-routing` before assigning workers. Pass source-confirmed file and symbol references. Use `wrap-session` at handoff.
+- For local Superpowers references, load the project skill by name or read its local `SKILL.md`. Use the workflows your client supports.
+
+The [project interview](./docs/process/project-interview.md) is a reference for choices that arise. See the [Graphify-first spec](./docs/features/graphify-first.md) for the rollout checks.

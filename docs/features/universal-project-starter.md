@@ -13,7 +13,7 @@ Apply Efes from a prompt in Codex, Antigravity, or Claude Code. Set up the open 
 
 ## Acceptance
 
-1. A new folder gains the rules, skill bundles and handoff. A second run leaves installed files intact.
-2. An existing repo with conflicting rules or skill bundles keeps those files byte-for-byte and still receives compatible additions. Setup never follows a linked directory outside the project.
-3. With Graphify available, a small code project produces an index that reflects a subsequent code change. When Graphify is unavailable or has nothing to index, all other setup still works.
+1. A new folder gains the rules, skill bundles and handoff. A second run leaves installed files intact. Markdown bundles with equivalent Windows and Linux line endings count as the same version.
+2. An existing repo with conflicting rules or skill bundles keeps those files byte-for-byte and still receives compatible additions. Setup never follows a linked directory outside the project. It preserves removed tracked paths and stops before writing when Git cannot verify the worktree.
+3. With Graphify available, a small code project produces an index that reflects a subsequent code change. A ready map has the project root marker and manifest used by the query helper. When Graphify is unavailable or has nothing to index, all other setup still works. Activate the startup query rule after a compatible native bundle is available.
 4. Confirm what each of the three clients discovers in a fresh session and which workflow behaviors can be exercised. Record unavailable capabilities and installation or account blockers.

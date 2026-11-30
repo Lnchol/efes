@@ -20,7 +20,7 @@ Efes helps Codex, Antigravity, and Claude Code decide what to delegate and choos
 1. This file (`AGENTS.md`)
 2. `docs/memory/context.md` — current working state
 3. `docs/memory/progress.md` — done / in progress / next
-4. `docs/memory/decisions.md` — the "why" log
+Read `docs/memory/decisions.md` when a decision affects the task. Retrieve older sessions from `docs/memory/progress-archive.md` when needed.
 
 **At the end of every session**, update `docs/memory/progress.md` (and
 `context.md` / `decisions.md` when relevant). Full ritual in
@@ -94,7 +94,7 @@ Use Ponytail for minimal implementation and Caveman for concise chat. Use Grilli
 
 ## 9. External tools
 
-Graphify builds the local code map. See skills/efes-code-map/SKILL.md for the pending, refresh, and query workflow.
+At the start of every coding task, attempt one query with `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` from the project root before reading source. Use the `.claude/skills` copy if needed. For a known path or exact text, combine the query and a bounded source lookup in one tool call. Verify important references in source. Load the code-map skill for setup or recovery. Use targeted source search if the query is unavailable or unhelpful. If the client denies the query, use targeted search for the rest of that session.
 
 ## 10. Agent orchestration
 

@@ -1,6 +1,6 @@
 # Project instructions
 
-Read the existing project guidance, then the context, progress, and decisions in `docs/memory/`. Use the current goal and next action to resume. Use the project-local `wrap-session` skill when handing off work.
+Read `docs/memory/context.md` and `docs/memory/progress.md` to resume. Read `docs/memory/decisions.md` when a decision affects the task. Retrieve previous sessions from the progress archive when needed. Use `wrap-session` at handoff.
 
 Give direct feedback and recommend the simplest approach that meets the goal. Make routine, reversible choices and keep going. Ask one focused question with a reason and a recommendation when its answer changes the next useful action.
 
@@ -8,6 +8,6 @@ Use Ponytail for minimal implementation, Grilling for consequential decisions, a
 
 Use the project-local `smart-routing` skill before delegating. Size the role, model, and effort to the assignment and verify the current worker settings in this client. Keep work in the main session if you cannot verify an eligible worker.
 
-Use the Efes code map skill for Graphify. Keep the map local and refresh it after relevant code changes before relying on it. Continue available work when the map is pending.
+At the start of every coding task, attempt one query with `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` from the project root before reading source. Use the `.claude/skills` copy if needed. For a known path or exact text, combine the query and a bounded source lookup in one tool call. Verify important references in source. Load the code-map skill for setup or recovery. Use targeted source search if the query is unavailable or unhelpful. If the client denies the query, use targeted search for the rest of that session.
 
 Preserve existing files and local changes. Keep secrets and generated outputs out of commits. Commit or push only when asked.

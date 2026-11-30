@@ -22,6 +22,6 @@ Grilling asks one question at a time. Ponytail keeps changes small. Superpowers 
 
 ## Build or refresh the code map
 
-Efes uses the installed Graphify CLI. See the [Graphify skill](./skills/efes-code-map/SKILL.md) for the build, refresh, and query commands. If the map is pending, follow the next action from setup. Keep the generated graph local.
+Efes offers the standalone Graphify CLI if it is missing. Start each coding task with the [Graphify skill](./skills/efes-code-map/SKILL.md) when the local map is usable. Follow the next action from setup for a pending map and use targeted source search in the meantime.
 
 More design and governance questions are available in the [optional project interview](./docs/process/project-interview.md).

@@ -16,7 +16,7 @@ The assistant follows [EFES.md](./EFES.md) and uses the Windows PowerShell helpe
 - Project rules and native skill folders for all three tools.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).
 - A shared Markdown handoff with the goal, progress, decisions, blockers, and next action.
-- A local Graphify code map when Graphify and code are available. If the map is pending, project setup continues.
+- A local Graphify map and one bounded query at the start of every coding task. Efes offers to install the CLI when needed and uses targeted search while the map is pending.
 
 ## Maintain Efes
 

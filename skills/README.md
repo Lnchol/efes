@@ -52,7 +52,7 @@ These are available in the Efes checkout for projects that use its governance ki
 
 ## Wiring and edits
 
-Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It preserves a project's installed version if the contents differ. Review and reconcile those differences before updating a customized project.
+Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It upgrades recognized Efes code-map, routing, and handoff bundles and preserves customized versions. Review other conflicts before updating a project.
 
 - **smart-routing** — choose a current verified worker and effort for a scoped assignment.
 - **starter-check** — check setup and report the first blocker.

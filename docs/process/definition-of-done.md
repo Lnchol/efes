@@ -1,7 +1,7 @@
 # Definition of Done
 
 A change is **not done** until every applicable box is checked. This is a gate,
-not a wish list.
+not a wish list. Use command output and exit status for applicable checks. Record incomplete checks with the reason and their effect on readiness.
 
 - [ ] **Spec** — the feature has an up-to-date `docs/features/<name>.md`.
 - [ ] **Code** — within module boundaries; comments explain "why"; repo language.

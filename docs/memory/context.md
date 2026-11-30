@@ -4,6 +4,7 @@ Efes is a starter for new and existing projects with task-based routing to curre
 
 - Use skills/smart-routing/SKILL.md before worker calls. Verify model, effort, role and context mode in the current client.
 - Project skill sources live under `skills/`. Superpowers is pinned to v7.0.2. Apply the helper to generate native copies.
-- Git-tracked notes hold project goals, decisions and next actions. Graphify provides the generated local code map when possible.
-- Run `./tests/Test-Efes.ps1` for the Windows setup tests. Add `-WithGraphify` to check build, refresh, query and pending recovery with Graphify installed.
+- Git-tracked notes hold project goals, decisions and next actions. When the local Graphify map is usable, start coding tasks with the bounded query in `AGENTS.md`. Reuse verified references in Smart Routing.
+- Run `./tests/Test-Efes.ps1` for setup, compatible rules, and install states. Add `-WithGraphify` to check real build, refresh, query, stale fallback, and Git output protection.
 - Codex CLI and Antigravity CLI have live discovery evidence. Claude Code bundles were verified on disk. The Claude CLI session needs authentication to finish the live check.
+- The Graphify-first rollout is pending measured savings. See the [benchmark](../features/graphify-first-benchmark.md).

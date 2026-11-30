@@ -1,12 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $Path,
-    [string] $Goal
+    [string] $Goal,
+    [ValidateSet('AGENTS.md', 'CLAUDE.md')][string[]] $AdoptRules = @(),
+    [switch] $InstallGraphify
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $source = Split-Path -Parent $PSScriptRoot
+. (Join-Path $source 'skills/efes-code-map/GraphifyCli.ps1')
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
 $project = Get-Item -LiteralPath $Path -Force
 if (-not $project.PSIsContainer -or ($project.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Choose a real project folder.'
@@ -14,6 +18,7 @@ if (-not $project.PSIsContainer -or ($project.Attributes -band [IO.FileAttribute
 $root = $project.FullName
 $added = [System.Collections.Generic.List[string]]::new()
 $preserved = [System.Collections.Generic.List[string]]::new()
+$updated = [System.Collections.Generic.List[string]]::new()
 $conflicts = [System.Collections.Generic.List[string]]::new()
 
 $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -27,8 +32,22 @@ if ($git) {
 }
 $deleted = @()
 if ($gitWorktree) {
-    $deleted += @(& $git.Source -C $root ls-files --deleted)
-    $deleted += @(& $git.Source -C $root diff --cached --no-renames --name-only --diff-filter=D --relative -- .)
+    $deleted = @(& {
+        $ErrorActionPreference = 'SilentlyContinue'
+        $unstaged = & $git.Source -C $root ls-files --deleted 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Git index state could not be read. Fix the index before applying Efes.' }
+        $staged = & $git.Source -C $root diff --cached --no-renames --name-only --diff-filter=D --relative -- . 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Git staged state could not be read. Fix the index before applying Efes.' }
+        $unstaged
+        $staged
+    })
+} else {
+    for ($folder = $project; $folder; $folder = $folder.Parent) {
+        $marker = Join-Path $folder.FullName '.git'
+        if ([IO.File]::Exists($marker) -or [IO.Directory]::Exists($marker)) {
+            throw 'Git worktree state could not be read. Make Git and the project metadata available before applying Efes.'
+        }
+    }
 }
 
 function Get-ProjectItem([string] $Relative) {
@@ -53,6 +72,7 @@ function Resolve-ProjectPath([string] $Relative, [switch] $CreateParents) {
         Assert-RegularItem $item $true
         if (-not $item) {
             if (-not $CreateParents) { return }
+            if ($deleted -contains ($parts[0..$index] -join '/')) { throw "Tracked parent was removed: $parent" }
             $null = [IO.Directory]::CreateDirectory($parent)
         }
     }
@@ -75,22 +95,146 @@ function Add-ProjectFile([string] $Relative, [string] $Text) {
     } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Relative) }
 }
 
+
+function Update-ProjectText([string] $Destination, [string] $Before, [string] $After) {
+    $temp = Join-Path (Split-Path -Parent $Destination) ('.efes-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        [IO.File]::WriteAllText($temp, $After, $utf8)
+        Assert-RegularItem (Get-Item -LiteralPath $Destination -Force) $false
+        if ($utf8.GetString([IO.File]::ReadAllBytes($Destination)) -cne $Before) {
+            throw 'The file changed during setup.'
+        }
+        [IO.File]::Replace($temp, $Destination, [NullString]::Value)
+    } finally {
+        if (Test-Path -LiteralPath $temp -PathType Leaf) { [IO.File]::Delete($temp) }
+    }
+}
+
+function Get-NormalizedTextHash([string] $Text) {
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try {
+        $lf = $Text -replace '\r\n', [char] 10
+        [BitConverter]::ToString($algorithm.ComputeHash($utf8.GetBytes($lf))).Replace('-', '')
+    } finally { $algorithm.Dispose() }
+}
+
+function Set-ProjectInstructions([string] $Name) {
+    $template = [IO.File]::ReadAllText((Join-Path $source "templates/project/$Name"))
+    $item = Get-ProjectItem $Name
+    if ($Name -eq 'AGENTS.md') {
+        $rule = $template -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
+        $withoutQuery = $template.Replace($rule, '').TrimEnd() + [Environment]::NewLine
+        if (-not $queryReady) {
+            if ($item) { $preserved.Add($Name) } else { Add-ProjectFile $Name $withoutQuery }
+            return
+        }
+    } else {
+        $shared = Get-ProjectItem 'AGENTS.md'
+        if (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            $conflicts.Add($Name)
+            return
+        }
+    }
+    if (-not $item) { Add-ProjectFile $Name $template; return }
+    if ($deleted -contains $Name) { $conflicts.Add($Name); return }
+    try {
+        Assert-RegularItem $item $false
+        $before = $utf8.GetString([IO.File]::ReadAllBytes($item.FullName))
+        $trimmed = $before.Trim().TrimStart([char] 0xFEFF)
+        if ($Name -eq 'AGENTS.md') {
+            if (($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
+            $known = (Get-NormalizedTextHash $trimmed) -in @(
+                '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
+                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A'
+            )
+            if ($trimmed -ceq $withoutQuery.Trim()) { $known = $true }
+            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
+                $conflicts.Add($Name)
+                return
+            }
+        } else {
+            $rule = '@AGENTS.md'
+            if ($trimmed -cmatch '(?m)^@(?:\./)?AGENTS\.md[ \t]*\r?$') { $preserved.Add($Name); return }
+            $known = $trimmed -cmatch '\A# Project instructions\s+Read and follow \[AGENTS\.md\]\(\./AGENTS\.md\)\.\z'
+            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bAGENTS\.md\b|\bGraphify\b')) {
+                $conflicts.Add($Name)
+                return
+            }
+        }
+
+        if ($known) {
+            $after = if ($Name -eq 'AGENTS.md') { $template } else { $before.Replace('Read and follow [AGENTS.md](./AGENTS.md).', $rule) }
+        } else {
+            $newline = if ($before.Contains([string] [char] 10) -and -not $before.Contains([string] [char] 13)) { [string] [char] 10 } else { [Environment]::NewLine }
+            $after = $before + $newline + $newline + $rule + $newline
+        }
+        Update-ProjectText $item.FullName $before $after
+        $updated.Add($Name)
+    } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Name) }
+}
+
+function Test-SameSkillFile($Installed, $Original) {
+    if ((Get-FileHash -LiteralPath $Installed.FullName).Hash -eq (Get-FileHash -LiteralPath $Original.FullName).Hash) { return $true }
+    if ($Original.Extension -ne '.md') { return $false }
+    $installedHash = Get-NormalizedTextHash ($utf8.GetString([IO.File]::ReadAllBytes($Installed.FullName)))
+    $originalHash = Get-NormalizedTextHash ($utf8.GetString([IO.File]::ReadAllBytes($Original.FullName)))
+    $installedHash -eq $originalHash
+}
+
+function Update-EfesSkill($Skill, [string] $Relative, $Files) {
+    $legacyHashes = @{
+        'efes-code-map' = @(
+            '10794073FCAA9D100AA63198A3D70718C22F69F52C05595C361831B28CE8D828',
+            '13B036BA710FF893A1E485FE22465F788C9165C36639CA0ED7FE0971D7E79066'
+        )
+        'smart-routing' = 'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0'
+        'wrap-session' = @(
+            '07AF31B37CE4BC3F0A205DF45A2BEAD8E1200B20F1CBB1D930E2AEE2DC9A5C5E',
+            'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B'
+        )
+    }
+    if (-not $legacyHashes.ContainsKey($Skill.Name)) { return $false }
+    $folder = Get-ProjectItem $Relative
+    $installed = @(Get-ChildItem -LiteralPath $folder.FullName -Force)
+    $entry = $installed | Where-Object Name -ceq 'SKILL.md'
+    if (-not $entry) { return $false }
+    Assert-RegularItem $entry $false
+    $before = $utf8.GetString([IO.File]::ReadAllBytes($entry.FullName))
+    $digest = Get-NormalizedTextHash $before
+    if ($legacyHashes[$Skill.Name] -notcontains $digest) { return $false }
+
+    foreach ($item in $installed) {
+        if ($item.Name -ceq 'SKILL.md') { continue }
+        Assert-RegularItem $item $false
+        $expected = $Files | Where-Object Name -ceq $item.Name
+        if (-not $expected -or -not (Test-SameSkillFile $item $expected)) { return $false }
+    }
+    foreach ($file in $Files) {
+        if ($file.Name -ceq 'SKILL.md' -or ($installed.Name -ccontains $file.Name)) { continue }
+        $target = Join-Path $folder.FullName $file.Name
+        [IO.File]::Copy($file.FullName, $target, $false)
+    }
+    Update-ProjectText $entry.FullName $before ([IO.File]::ReadAllText((Join-Path $Skill.FullName 'SKILL.md')))
+    $updated.Add($Relative)
+    return $true
+}
+
 function Add-ProjectSkill($Skill, [string] $Relative) {
-    if ($deleted -like "$Relative/*") { $conflicts.Add($Relative); return }
+    if ($deleted -contains $Relative -or $deleted -like "$Relative/*") { $conflicts.Add($Relative); return }
     try {
         $destination = Resolve-ProjectPath $Relative -CreateParents
         $item = Get-ProjectItem $Relative
         Assert-RegularItem $item $true
         $files = Get-ChildItem -LiteralPath $Skill.FullName -File -Recurse -Force
         if ($item) {
+            if (Update-EfesSkill $Skill $Relative $files) { return }
             foreach ($file in $files) {
                 $suffix = $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/')
                 $installedPath = Resolve-ProjectPath "$Relative/$suffix"
                 $installed = if ($installedPath) { Get-Item -LiteralPath $installedPath -Force -ErrorAction SilentlyContinue }
                 Assert-RegularItem $installed $false
                 if (-not $installed -or
-                    (Get-FileHash -LiteralPath $installed.FullName).Hash -ne
-                    (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                    -not (Test-SameSkillFile $installed $file)) {
                     $conflicts.Add($Relative)
                     return
                 }
@@ -125,35 +269,59 @@ function Remove-StagingFolder([string] $Stage) {
 
 function Test-GraphNodes([string] $GraphFile) {
     $nodes = (Get-Content -LiteralPath $GraphFile -Raw | ConvertFrom-Json).nodes
-    return ($nodes -is [array] -and $nodes.Length -gt 0)
+    return ($nodes -is [array] -and $nodes.Length -gt 0 -and -not [string]::IsNullOrWhiteSpace([string] $nodes[0].id))
 }
 
-function Initialize-CodeMap {
-    $pending = { param($Reason, $Next) [pscustomobject]@{ Status = 'pending'; Reason = $Reason; NextAction = $Next } }
-    $graphify = Get-Command graphify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $graphify) {
-        return & $pending 'Graphify is missing.' 'Make the Graphify executable available, then build the map.'
-    }
-    try {
-        $output = Get-ProjectItem 'graphify-out'
-        Assert-RegularItem $output $true
-        if ($output) {
-            $graph = Get-ProjectItem 'graphify-out/graph.json'
-            Assert-RegularItem $graph $false
-            if ($graph -and (Test-GraphNodes $graph.FullName)) {
-                return [pscustomobject]@{ Status = 'existing'; Reason = 'Project map preserved.'; NextAction = 'Refresh the map before use if its freshness is unknown.' }
-            }
-            return & $pending 'An existing Graphify output folder has no usable map.' 'Inspect the project output and retry the map build.'
+
+function Initialize-Graphify {
+    $executable = Get-EfesGraphify
+    $status = 'available'
+    if (-not $executable) {
+        if (-not $InstallGraphify) {
+            return [pscustomobject]@{ Status = 'missing'; Reason = 'Graphify is missing.'; NextAction = 'Offer to install the standalone Graphify CLI.'; Executable = $null }
+        }
+        $manager = Get-EfesPackageManager
+        if (-not $manager) {
+            return [pscustomobject]@{ Status = 'unavailable'; Reason = 'No supported package manager is available.'; NextAction = 'Install uv or pipx, then retry with consent.'; Executable = $null }
         }
 
+        $ErrorActionPreference = 'SilentlyContinue'
+        $arguments = if ([IO.Path]::GetFileNameWithoutExtension($manager.Name) -eq 'uv') { @('tool', 'install', 'graphifyy') } else { @('install', 'graphifyy') }
+        try {
+            $null = & $manager.Source @arguments 2>&1
+            if ($LASTEXITCODE -eq 0) { $executable = Get-EfesGraphify }
+        } catch { Write-Verbose $_.Exception.Message }
+        $status = 'installed'
+    }
+
+    if ($executable -and (Invoke-EfesGraphify $executable @('--version')).ExitCode -eq 0) {
+        return [pscustomobject]@{ Status = $status; Reason = 'Graphify CLI verified.'; NextAction = $null; Executable = $executable }
+    }
+    [pscustomobject]@{ Status = 'failed'; Reason = 'Graphify CLI could not be verified.'; NextAction = 'Check the package manager result and Graphify executable.'; Executable = $null }
+}
+
+function Initialize-CodeMap($Cli) {
+    $pending = { param($Reason, $Next) [pscustomobject]@{ Status = 'pending'; Reason = $Reason; NextAction = $Next } }
+    if (-not $Cli.Executable) { return & $pending $Cli.Reason $Cli.NextAction }
+    try {
         if ($gitWorktree) {
-            if (($deleted -like 'graphify-out/*') -or (& $git.Source -C $root ls-files -- graphify-out/)) {
+            if ($deleted -contains 'graphify-out' -or ($deleted -like 'graphify-out/*') -or (& $git.Source -C $root ls-files -- graphify-out/)) {
                 return & $pending 'The generated output path contains tracked changes.' 'Review the tracked graphify-out files before building a map.'
             }
             & $git.Source -C $root check-ignore --quiet --no-index -- graphify-out/
             if ($LASTEXITCODE -ne 0) {
                 return & $pending 'Git can stage the generated map.' 'Exclude /graphify-out/ using the project ignore rules, then apply Efes again.'
             }
+        }
+
+        $output = Get-ProjectItem 'graphify-out'
+        Assert-RegularItem $output $true
+        if ($output) {
+            $existing = Get-EfesMapFiles $output.FullName $root
+            if ($existing -and (Test-GraphNodes $existing.Graph.FullName)) {
+                return [pscustomobject]@{ Status = 'existing'; Reason = 'Project map preserved.'; NextAction = 'Refresh the map before use if its freshness is unknown.' }
+            }
+            return & $pending 'An existing Graphify output folder has no usable map.' 'Inspect the project output and retry the map build.'
         }
 
         $stage = Join-Path $root ('.efes-map-' + [Guid]::NewGuid().ToString('N'))
@@ -163,12 +331,11 @@ function Initialize-CodeMap {
         try {
             Push-Location -LiteralPath $root
             try {
-                $null = & $graphify.Source extract . --code-only --out $stage 2>&1
-                $exitCode = $LASTEXITCODE
+                $build = Invoke-EfesGraphify $Cli.Executable @('extract', '.', '--code-only', '--out', $stage)
+                $exitCode = $build.ExitCode
             } finally { Pop-Location }
-            $stagedGraph = Join-Path $stage 'graphify-out/graph.json'
-            if ($exitCode -ne 0 -or -not (Test-Path -LiteralPath $stagedGraph -PathType Leaf) -or
-                -not (Test-GraphNodes $stagedGraph)) {
+            $stagedMap = Get-EfesMapFiles (Join-Path $stage 'graphify-out') $root
+            if ($exitCode -ne 0 -or -not $stagedMap -or -not (Test-GraphNodes $stagedMap.Graph.FullName)) {
                 return & $pending 'Graphify produced no usable graph.' 'Check for supported source files and retry setup when code is available.'
             }
             [IO.Directory]::Move((Join-Path $stage 'graphify-out'), (Join-Path $root 'graphify-out'))
@@ -183,9 +350,6 @@ function Initialize-CodeMap {
     }
 }
 
-foreach ($name in @('AGENTS.md', 'CLAUDE.md')) {
-    Add-ProjectFile $name ([IO.File]::ReadAllText((Join-Path $source "templates/project/$name")))
-}
 if ([string]::IsNullOrWhiteSpace($Goal)) { $Goal = 'Confirm the project goal with the user.' }
 Add-ProjectFile 'docs/memory/context.md' "# Context`n`n$Goal`n"
 Add-ProjectFile 'docs/memory/progress.md' "# Progress`n`nSetup started.`n`nNext action: Choose the first useful step toward the goal.`n"
@@ -211,9 +375,18 @@ foreach ($skill in $skills) {
     }
 }
 
+$queryReady = @('.agents/skills/efes-code-map', '.claude/skills/efes-code-map') |
+    Where-Object { $added.Contains($_) -or $updated.Contains($_) -or $preserved.Contains($_) }
+foreach ($name in @('AGENTS.md', 'CLAUDE.md')) {
+    Set-ProjectInstructions $name
+}
+
+$cli = Initialize-Graphify
 [pscustomobject]@{
     Added = $added.ToArray()
+    Updated = $updated.ToArray()
+    Graphify = $cli
     Preserved = $preserved.ToArray()
     Conflicts = $conflicts.ToArray()
-    Map = Initialize-CodeMap
+    Map = Initialize-CodeMap $cli
 }

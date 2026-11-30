@@ -2,6 +2,12 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Keep the startup handoff focused on current context and progress. Read decisions and archived sessions when relevant.
+  [ADR-0013](../architecture/adr/0013-short-startup-handoff.md)
+
+- Start coding tasks with a bounded local Graphify query and offer standalone installation when missing. Require measured savings at equal correctness before rollout.
+  [ADR-0012](../architecture/adr/0012-graphify-first-discovery.md)
+
 - Verify a current worker model and effort for the actual assignment and client. Keep work inline when the required settings cannot be verified.
   [ADR-0011](../architecture/adr/0011-session-verified-routing.md)
 

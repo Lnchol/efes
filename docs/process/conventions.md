@@ -64,6 +64,7 @@ is not.
   independence) is verified against the same interface test.
 - **Coverage is a floor, not a goal:** {{COVERAGE_TARGET — default ≥80% on
   changed code}}. Don't chase 100%; cover the behavior that matters.
+- **Preserve test intent.** When a regression test fails, investigate and fix the behavior. Update the test when evidence shows a test defect or an agreed requirement change. Keep the reason with the change.
 - **Keep the suite green and fast.** A red main branch blocks merges; no skipped
   or flaky tests left in.
 
