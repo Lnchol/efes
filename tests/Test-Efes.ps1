@@ -27,7 +27,7 @@ try {
     }
     $context = Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw
     Assert-True ($context.Contains('Plot a CSV with spaces.')) 'The handoff must record the goal.'
-    foreach ($name in @('grilling', 'ponytail', 'using-superpowers', 'brainstorming', 'efes-code-map', 'smart-routing', 'starter-check', 'wrap-session')) {
+    foreach ($name in @('grilling', 'ponytail', 'using-superpowers', 'brainstorming', 'efes-code-map', 'efficient-codebase-navigation', 'smart-routing', 'starter-check', 'wrap-session')) {
         $agentCopy = Join-Path $fresh ".agents/skills/$name/SKILL.md"
         $claudeCopy = Join-Path $fresh ".claude/skills/$name/SKILL.md"
         Assert-True ((Get-FileHash -LiteralPath $agentCopy).Hash -eq (Get-FileHash -LiteralPath $claudeCopy).Hash) "Skill copies differ for $name."
@@ -41,6 +41,8 @@ try {
     Assert-True ($routingText -match 'newest eligible model generation' -and $routingText -match 'Every delegated assignment requires at least high' -and $routingText -notmatch '\b(?:low|medium) effort\b') 'All delegated assignments must use the newest eligible generation at high effort or higher.'
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
+    $navText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/efficient-codebase-navigation/SKILL.md'))
+    Assert-True ($navText -match 'bounded line ranges' -and $navText -match 'stale' -and $navText -match 'node_modules/') 'Fresh efficient-codebase-navigation skill must cover bounded reads, stale fallback, and exclusions.'
     $freshIgnore = [IO.File]::ReadAllText((Join-Path $fresh '.gitignore'))
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
@@ -60,7 +62,8 @@ try {
     $ownChief = Join-Path $upgrade '.claude/skills/design-chief/SKILL.md'
     $oldWrap = Join-Path $upgrade '.agents/skills/wrap-session/SKILL.md'
     $ownWrap = Join-Path $upgrade '.claude/skills/wrap-session/SKILL.md'
-    foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief, $oldWrap, $ownWrap)) {
+    $ownNav = Join-Path $upgrade '.claude/skills/efficient-codebase-navigation/SKILL.md'
+    foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief, $oldWrap, $ownWrap, $ownNav)) {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-design-chief.md') -Destination $oldRouting
@@ -69,6 +72,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/wrap-session-before-checkpoints.md') -Destination $oldWrap
     [IO.File]::WriteAllText($ownChief, 'Project-defined design workflow.')
     [IO.File]::WriteAllText($ownWrap, 'Project-defined handoff workflow.')
+    [IO.File]::WriteAllText($ownNav, 'Project-defined navigation workflow.')
     $upgraded = & $apply -Path $upgrade
     Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore Graphify startup rules for a recognized starter that previously lacked the query helper.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
@@ -81,9 +85,11 @@ try {
     $currentWrapHash = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/wrap-session/SKILL.md')).Hash
     Assert-True ((Get-FileHash -LiteralPath $oldWrap).Hash -eq $currentWrapHash) 'The upgraded wrap-session skill must match a fresh install.'
     Assert-True ($upgraded.Added -contains '.agents/skills/design-chief') 'Upgrade must add the new skill to the compatible layout.'
+    Assert-True ($upgraded.Added -contains '.agents/skills/efficient-codebase-navigation') 'Upgrade must add efficient-codebase-navigation to the compatible layout.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/design-chief') -and [IO.File]::ReadAllText($ownChief) -ceq 'Project-defined design workflow.') 'Upgrade must report a custom Design Chief and preserve its content.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/wrap-session') -and [IO.File]::ReadAllText($ownWrap) -ceq 'Project-defined handoff workflow.') 'Upgrade must report a custom wrap-session and preserve its content.'
-    Write-Output 'PASS Design Chief and wrap-session upgrade preserves customized workflows'
+    Assert-True (($upgraded.Conflicts -contains '.claude/skills/efficient-codebase-navigation') -and [IO.File]::ReadAllText($ownNav) -ceq 'Project-defined navigation workflow.') 'Upgrade must report a custom navigation skill and preserve its content.'
+    Write-Output 'PASS Design Chief, navigation, and wrap-session upgrade preserves customized workflows'
 
     Assert-True ($first.Graphify.Status -eq 'missing') 'Report a missing CLI separately from the map.'
     Assert-True ($rules -match 'start of every coding task' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must query Graphify first.'

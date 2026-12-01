@@ -10,12 +10,12 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `EFES.md` | Assistant setup procedure | User guides: `README.md`, `HOW-TO-USE.md` |
 | `scripts/Apply-Efes.ps1` | Non-destructive starter installer | `Set-ProjectInstructions`, `Add-ProjectSkill`, `Update-EfesSkill`, `Initialize-Graphify`, `Initialize-CodeMap` |
 | `skills/efes-code-map/` | Local Graphify wrapper and helpers | `Query-CodeMap.ps1`, `GraphifyCli.ps1` (`Get-EfesPackageManager`, `Get-EfesGraphify`, `Get-EfesMapFiles`, `Invoke-EfesGraphify`) |
-| `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/design-chief/SKILL.md`, `skills/wrap-session/SKILL.md` |
+| `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/design-chief/SKILL.md`, `skills/efficient-codebase-navigation/SKILL.md`, `skills/wrap-session/SKILL.md` |
 | `templates/project/` | Starter payloads copied to target repos | `templates/project/AGENTS.md`, `templates/project/CLAUDE.md` |
 | `tests/Test-Efes.ps1` | Starter regression suite | CI matrix: `.github/workflows/ci.yml` (`pwsh` + `powershell`) |
 | `docs/memory/` | Living session handoff | `context.md`, `progress.md`, `progress-archive.md`, `decisions.md` |
 | `docs/process/` | Workflow, conventions, security, routing | `ai-session-protocol.md`, `workflow.md`, `conventions.md`, `definition-of-done.md`, `security.md`, `model-routing.md` |
-| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `graphify-first.md`, `design-chief.md` |
+| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `design-chief.md` |
 | `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0015` + `_template.md` |
 | `SECURITY.md` | Security reporting entry point | Full policy in `docs/process/security.md` |
 

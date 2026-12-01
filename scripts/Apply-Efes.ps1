@@ -370,6 +370,7 @@ $skills = @(Get-Item -LiteralPath @(
     (Join-Path $skillRoot 'grilling'),
     (Join-Path $skillRoot 'ponytail'),
     (Join-Path $skillRoot 'efes-code-map'),
+    (Join-Path $skillRoot 'efficient-codebase-navigation'),
     (Join-Path $skillRoot 'smart-routing'),
     (Join-Path $skillRoot 'design-chief'),
     (Join-Path $skillRoot 'starter-check'),

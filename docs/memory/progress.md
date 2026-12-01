@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-01 — Efficient codebase navigation skill
+
+Added the reusable, index-optional [efficient-codebase-navigation](../../skills/efficient-codebase-navigation/SKILL.md) skill (orient via repo map/checkpoint -> 1-shot index probe with immediate stale/denial fallback -> targeted search with exclusions -> bounded line-range reads -> narrow-then-full tests and reference reuse). Wired it into `scripts/Apply-Efes.ps1`, `tests/Test-Efes.ps1`, `skills/README.md`, and `docs/architecture/repo-map.md`, and documented installation, worked example, and comparison results in [efficient-codebase-navigation.md](../features/efficient-codebase-navigation.md).
+
+All 19 starter scenarios passed with `-WithGraphify` in both Windows PowerShell 5.1 (`powershell`) and PowerShell 7 (`pwsh`). A live paired A/B Codex pilot (`gpt-5.6-sol`, `low` effort) showed -22.8% total tokens (`146,080` vs `189,252`) and 1-shot stale-index fallback on `T2-StaleFallback` with 0 decoy reads, while `T1-LocateEdit` used +8.7% total tokens (`690,439` vs `634,958`) because the `nav-skill` arm also added a regression assertion in `tests/Test-Efes.ps1`.
+
+Next step: Run the multi-repo Token-Cost and Correctness Benchmark across unmapped and larger repositories.
+
 ## 2026-12-01 — General context management and handoff
 
 Extended `skills/wrap-session/SKILL.md` and `docs/process/ai-session-protocol.md` into a general-purpose handoff and task-checkpoint capability without adding a new skill slot or per-turn model calls. Added local, gitignored, versioned task checkpoints (`docs/memory/checkpoints/<task-slug>.md`, `schema_version: 1`, target <= 2,500 bytes) with a `git check-ignore` safety guard, 4-step stale-revision and path verification on resume, verified-vs-reported separation, and delete-on-completion cleanup. Updated `.gitignore`, `scripts/Apply-Efes.ps1` (`.gitignore` seed + `wrap-session` upgrade hash), `tests/Test-Efes.ps1` (+ `tests/fixtures/wrap-session-before-checkpoints.md`), `docs/architecture/repo-map.md`, `skills/README.md`, and `docs/features/context-handoff.md`.
