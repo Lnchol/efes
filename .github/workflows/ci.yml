@@ -13,7 +13,7 @@ jobs:
   starter-tests:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Test with PowerShell 7
         shell: pwsh
         run: ./tests/Test-Efes.ps1

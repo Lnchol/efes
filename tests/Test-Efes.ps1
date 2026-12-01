@@ -353,6 +353,8 @@ try {
         $blockedGit = $false
         try { $null = & $apply -Path $corrupt } catch { $blockedGit = $_.Exception.Message -match 'Git.+(state|index)' }
         Assert-True ($blockedGit -and -not (Test-Path -LiteralPath (Join-Path $corrupt 'AGENTS.md'))) 'A failed Git state check must stop setup before it writes.'
+        # GitHub Actions pwsh dot-sources scripts and exits with any lingering $LASTEXITCODE.
+        $global:LASTEXITCODE = 0
         Write-Output 'PASS corrupt Git index blocks setup before writes'
 
     }
@@ -450,6 +452,7 @@ try {
         Assert-True ($afterDeletion.Conflicts -contains 'AGENTS.md') 'Setup should report a protected deletion.'
         Write-Output 'PASS locally deleted tracked file stays deleted'
     }
+    $global:LASTEXITCODE = 0
 } finally {
     $env:PATH = $originalPath
     $resolved = (Resolve-Path -LiteralPath $root).ProviderPath

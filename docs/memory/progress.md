@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-01 — Fix CI exit code and Node 24 checkout action
+
+Fixed a CI failure in `tests/Test-Efes.ps1` where the expected corrupt-Git-index test left `$global:LASTEXITCODE = 128`, causing GitHub Actions' dot-sourced `pwsh` runner to exit non-zero after all 15 base tests passed. Reset `$global:LASTEXITCODE = 0` after the expected failure and before clean exit, and updated `.github/workflows/ci.yml` from `actions/checkout@v4` (deprecated Node 20) to `actions/checkout@v6` (`node24`).
+
+Verified dot-sourced CI simulation (`pwsh` and `powershell`, exit `0`, 15/15 PASS) and full `-WithGraphify` suite (`pwsh` and `powershell`, exit `0`, 19/19 PASS).
+
+Next step: Push to re-verify green GitHub Actions CI, then run the multi-repo Token-Cost and Correctness Benchmark.
+
 ## 2026-12-01 — Update vendored skills from GitHub
 
 Checked all EFES skills with GitHub upstream sources: updated `skills/ponytail/SKILL.md` to `DietrichGebert/ponytail` `v5.3.3` (`7801d061243d7b753bad0e0b3c057cd250b11755`) and `skills/caveman/SKILL.md` to `JuliusBrussee/caveman` `v5.1.0` (`35c0b3066f039a5e49f07faec2585270da15e37f`), preserving Efes customizations (`ADR-0003` test-first override, provider-independence exception, `AGENTS.md §0` repo-file boundary) with zero new permissions or dependencies. Skipped `skills/superpowers/` (already at latest `v7.0.2`, `22f0b463`), `skills/design-chief/` (upstream `pbakaus/impeccable` diff only touched out-of-scope `.impeccable/critique/` CLI persistence), and all 15 Efes-owned local skills.
