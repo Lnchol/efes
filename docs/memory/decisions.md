@@ -2,6 +2,12 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Use the newest eligible model generation for the assignment and at least high reasoning effort on every delegated role.
+  [ADR-0015](../architecture/adr/0015-high-worker-effort.md)
+
+- Ship an Impeccable-inspired Design Chief skill in the starter. Delegate it only when the client verifies a current worker at high effort or higher.
+  [ADR-0014](../architecture/adr/0014-impeccable-design-chief.md)
+
 - Keep the startup handoff focused on current context and progress. Read decisions and archived sessions when relevant.
   [ADR-0013](../architecture/adr/0013-short-startup-handoff.md)
 

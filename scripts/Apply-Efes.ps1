@@ -145,7 +145,8 @@ function Set-ProjectInstructions([string] $Name) {
             if (($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
             $known = (Get-NormalizedTextHash $trimmed) -in @(
                 '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
-                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A'
+                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A',
+                '1716B772F3F9B90A8F9381B231C68A990A315A550110F2CAF908B36666E90F83'
             )
             if ($trimmed -ceq $withoutQuery.Trim()) { $known = $true }
             if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
@@ -187,7 +188,11 @@ function Update-EfesSkill($Skill, [string] $Relative, $Files) {
             '10794073FCAA9D100AA63198A3D70718C22F69F52C05595C361831B28CE8D828',
             '13B036BA710FF893A1E485FE22465F788C9165C36639CA0ED7FE0971D7E79066'
         )
-        'smart-routing' = 'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0'
+        'smart-routing' = @(
+            'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0',
+            '32C4127EB099A5825E5AA5D6C44300B7AA758E1620E94106FF0CF8FD2983FC79',
+            '31BD2B3B5FFFB1A2289B734CD7A259938C2BAF5179744D2BD62CA5DFEB4A1112'
+        )
         'wrap-session' = @(
             '07AF31B37CE4BC3F0A205DF45A2BEAD8E1200B20F1CBB1D930E2AEE2DC9A5C5E',
             'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B'
@@ -365,6 +370,7 @@ $skills = @(Get-Item -LiteralPath @(
     (Join-Path $skillRoot 'ponytail'),
     (Join-Path $skillRoot 'efes-code-map'),
     (Join-Path $skillRoot 'smart-routing'),
+    (Join-Path $skillRoot 'design-chief'),
     (Join-Path $skillRoot 'starter-check'),
     (Join-Path $skillRoot 'wrap-session')
 ))

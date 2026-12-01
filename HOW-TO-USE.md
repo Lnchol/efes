@@ -10,7 +10,9 @@ For an existing project, Efes adds compatible pieces and reports conflicts. The 
 
 ## Assign work
 
-Use [Smart Routing](./skills/smart-routing/SKILL.md) before assigning a subagent. Efes checks the actual assignment, available current models, and supported effort. Existing projects can reference the installed skill from their own instructions.
+Use [Smart Routing](./skills/smart-routing/SKILL.md) before assigning a subagent. Efes checks the assignment, the newest eligible model generation for it, and support for high reasoning effort or higher. Existing projects can reference the installed skill from their own instructions.
+
+For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The lead can run the workflow inline or use Smart Routing to delegate an independent review to a current worker with at least high effort. Reapply Efes to add the skill to an existing project.
 
 Use `starter-check` if setup or skill discovery is unclear.
 

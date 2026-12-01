@@ -8,7 +8,7 @@ Apply Efes from a prompt in Codex, Antigravity, or Claude Code. Set up the open 
 
 - Use the project folder as the write boundary. Use coding tools already installed. Preserve existing rules, skills, project memory, and local edits. Report incompatible paths and continue with compatible additions.
 - Seed a short, shared handoff for the goal, progress, decisions, blockers, and next action. Add a project rule or pointer where the tool can load it. Reapplying the starter must preserve existing content and avoid duplicates.
-- Make Grilling, Ponytail, and complete Superpowers skill bundles available in native project skill folders. The source packs live in the Efes repository. Check actual startup and cross-skill references in each available client.
+- Make Smart Routing, Design Chief, Grilling, Ponytail, and complete Superpowers skill bundles available in native project skill folders. The source packs live in the Efes repository. Check actual startup and cross-skill references in each available client.
 - Use Graphify for the local code map. When the executable and indexable code are available, build a local code-only graph. If the map is pending, finish the remaining setup and report the reason and one next action. Refresh it before relying on it after code changes.
 
 ## Acceptance

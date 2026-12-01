@@ -6,6 +6,8 @@ delete it); your own history lives in `docs/memory/progress.md`.
 
 ## Unreleased
 
+- Added the Impeccable Design Chief skill for independent interface work.
+- Required the newest eligible model generation for the assignment and at least high reasoning effort for every worker.
 - Made current, task-appropriate subagent routing part of the default starter.
 - Shortened Grilling, handoff, Graphify, and setup-check guidance.
 - Fixed non-Git startup in Windows PowerShell, staged-rename preservation, and malformed map status.

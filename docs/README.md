@@ -12,6 +12,7 @@ Who writes what:
 | `product/vision.md`      | Why it exists, who it serves, differentiation.   |
 | `product/roadmap.md`     | Living, phase-based plan.                         |
 | `architecture/overview.md` | System architecture + diagram.                 |
+| `architecture/repo-map.md` | Entry points, boundaries, exclusions, and map maintenance. |
 | `architecture/stack.md`  | Locked tech stack + versions.                    |
 | `architecture/adr/`      | One Architecture Decision Record per decision.   |
 | `design/`                | Design system (only if there is a UI).           |

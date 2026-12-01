@@ -2,7 +2,7 @@
 
 ## Status
 
-Historical implementation. [Current subagent routing](./current-subagent-routing.md) replaces the model-generation defaults.
+Historical implementation. [Current subagent routing](./current-subagent-routing.md) replaces the model-generation and effort defaults.
 
 Implemented under the user's 2026-10-04 request; the user explicitly authorized
 committing and pushing Efes on the same date. Structural validation passed;

@@ -1,16 +1,17 @@
 # Routing subagent work
 
-[Smart Routing](../../skills/smart-routing/SKILL.md) defines the decision and eligibility checks. The lead verifies the assignment, the current worker inventory, and the controls for the exact call. Role files define access and ownership.
+[Smart Routing](../../skills/smart-routing/SKILL.md) defines the decision and eligibility checks. Verify the newest eligible model generation in the appropriate tier and at least high reasoning effort for every worker. Check the controls for the exact call. Role files define access and ownership.
 
 ## Examples
 
 | Assignment | Decision |
 | --- | --- |
 | Rename a heading | Keep the small change in the main session. |
-| Compare two primary-source standards | Use a current fast model at medium effort for substantial independent research. |
-| Review a change that can lose project files | Use an independent current worker at high effort when the client can apply the settings. |
-| Diagnose unexplained concurrent corruption | Use a current deep model with an adequate verified effort. Keep dependent fixes with the owner. |
-| Old model or uncertain alias is the only choice | Work inline and say what setting could not be verified. |
+| Compare two primary-source standards | Use the newest eligible general-purpose model at high effort for substantial independent research. |
+| Review a change that can lose project files | Use the newest eligible model in the most capable tier at high effort or higher. |
+| Shape a substantial UI flow or independently review rendered screens | Use the [Design Chief](../../skills/design-chief/SKILL.md) specialty with a current verified model at high effort or higher, or apply the skill inline. |
+| Diagnose unexplained concurrent corruption | Use the newest eligible model in the most capable tier at xhigh effort when supported. Keep dependent fixes with the owner. |
+| Current model, role controls, or high effort cannot be verified | Work inline and say which setting could not be verified. |
 
 ## Client checks
 

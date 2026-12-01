@@ -32,15 +32,46 @@ try {
         $claudeCopy = Join-Path $fresh ".claude/skills/$name/SKILL.md"
         Assert-True ((Get-FileHash -LiteralPath $agentCopy).Hash -eq (Get-FileHash -LiteralPath $claudeCopy).Hash) "Skill copies differ for $name."
     }
+    $chief = Join-Path $fresh '.agents/skills/design-chief/SKILL.md'
+    $chiefClaude = Join-Path $fresh '.claude/skills/design-chief/SKILL.md'
+    Assert-True ((Test-Path -LiteralPath $chief -PathType Leaf) -and (Test-Path -LiteralPath $chiefClaude -PathType Leaf)) 'A fresh project must install Design Chief in both native skill layouts.'
+    Assert-True ((Get-FileHash -LiteralPath $chief).Hash -eq (Get-FileHash -LiteralPath $chiefClaude).Hash) 'Design Chief must have the same workflow in both layouts.'
+    $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
+    Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
+    Assert-True ($routingText -match 'newest eligible model generation' -and $routingText -match 'Every delegated assignment requires at least high' -and $routingText -notmatch '\b(?:low|medium) effort\b') 'All delegated assignments must use the newest eligible generation at high effort or higher.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
+    Assert-True ($rules -match 'newest eligible model generation' -and $rules -match 'at least high reasoning effort') 'Fresh project rules must state the worker selection minimum.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
     $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
-    Assert-True ($again.Added.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
+    Assert-True ($again.Added.Count -eq 0 -and $again.Updated.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw) -eq $context) 'Setup replaced the handoff on a repeat run.'
     Write-Output 'PASS new project, both native skill layouts, pending map, and repeat run'
+
+    $upgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design chief upgrade')).FullName
+    $oldRouting = Join-Path $upgrade '.agents/skills/smart-routing/SKILL.md'
+    $priorChiefRouting = Join-Path $upgrade '.claude/skills/smart-routing/SKILL.md'
+    $ownChief = Join-Path $upgrade '.claude/skills/design-chief/SKILL.md'
+    foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief)) {
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-design-chief.md') -Destination $oldRouting
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-first-design-chief.md') -Destination $priorChiefRouting
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination (Join-Path $upgrade 'AGENTS.md')
+    [IO.File]::WriteAllText($ownChief, 'Project-defined design workflow.')
+    $upgraded = & $apply -Path $upgrade
+    Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore Graphify startup rules for a recognized starter that previously lacked the query helper.'
+    Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
+    Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to use high reasoning or higher for every worker.'
+    $currentRoutingHash = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
+    foreach ($file in @($oldRouting, $priorChiefRouting)) {
+        Assert-True ((Get-FileHash -LiteralPath $file).Hash -eq $currentRoutingHash) 'The upgraded router must match a fresh install.'
+    }
+    Assert-True ($upgraded.Added -contains '.agents/skills/design-chief') 'Upgrade must add the new skill to the compatible layout.'
+    Assert-True (($upgraded.Conflicts -contains '.claude/skills/design-chief') -and [IO.File]::ReadAllText($ownChief) -ceq 'Project-defined design workflow.') 'Upgrade must report a custom Design Chief and preserve its content.'
+    Write-Output 'PASS Design Chief upgrade preserves an existing design workflow'
 
     Assert-True ($first.Graphify.Status -eq 'missing') 'Report a missing CLI separately from the map.'
     Assert-True ($rules -match 'start of every coding task' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must query Graphify first.'

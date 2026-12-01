@@ -12,7 +12,8 @@ The assistant follows [EFES.md](./EFES.md) and uses the Windows PowerShell helpe
 
 ## What you get
 
-- [Smart Routing](./skills/smart-routing/SKILL.md) checks current worker settings before each assignment and keeps small or coupled work in the lead session.
+- [Smart Routing](./skills/smart-routing/SKILL.md) verifies the newest eligible model generation and at least high reasoning effort for every delegated assignment. Small or coupled work stays in the lead session.
+- [Impeccable Design Chief](./skills/design-chief/SKILL.md) shapes interface flows and reviews usability, accessibility, and visual finish.
 - Project rules and native skill folders for all three tools.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).
 - A shared Markdown handoff with the goal, progress, decisions, blockers, and next action.
