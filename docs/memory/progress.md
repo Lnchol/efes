@@ -2,11 +2,19 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-01 — General context management and handoff
+
+Extended `skills/wrap-session/SKILL.md` and `docs/process/ai-session-protocol.md` into a general-purpose handoff and task-checkpoint capability without adding a new skill slot or per-turn model calls. Added local, gitignored, versioned task checkpoints (`docs/memory/checkpoints/<task-slug>.md`, `schema_version: 1`, target <= 2,500 bytes) with a `git check-ignore` safety guard, 4-step stale-revision and path verification on resume, verified-vs-reported separation, and delete-on-completion cleanup. Updated `.gitignore`, `scripts/Apply-Efes.ps1` (`.gitignore` seed + `wrap-session` upgrade hash), `tests/Test-Efes.ps1` (+ `tests/fixtures/wrap-session-before-checkpoints.md`), `docs/architecture/repo-map.md`, `skills/README.md`, and `docs/features/context-handoff.md`.
+
+All 19 starter scenarios passed with `-WithGraphify` in both Windows PowerShell 5.1 (`powershell`) and PowerShell 7 (`pwsh`). A live 3-arm Codex (`gpt-5.6-sol`, `low` effort) resume check confirmed a 1,773-byte checkpoint cut fresh-resume tokens by 21.3% total / 30.5% uncached+output vs no checkpoint while preserving blockers and verified-vs-reported splits, and detected a stale revision (`ff4ed29` vs `2847534`) via git diff.
+
+Next step: Coordinate with the upcoming efficient-codebase-navigation skill and broader multi-task token benchmark.
+
 ## 2026-12-01 — Compact AGENTS.md and repository map
 
 Compacted root `AGENTS.md` from 118 lines (6,809 bytes) to 72 lines (5,071 bytes) while preserving sections `## 0.`–`## 11.`, `### NEVER`, security pointers, Design Chief and high-effort routing rules, and Graphify-first fallback guidance. Added a lightweight on-demand [repository map](../architecture/repo-map.md) (47 lines, 3,847 bytes) covering verified entry points, key symbols, module boundaries, routine-discovery exclusions, and map maintenance rules, and indexed it in `docs/README.md`. Recorded before/after file-byte baselines and a 3-lookup verification sample in [startup-context.md](../features/startup-context.md).
 
-Verified zero broken links/paths, unchanged thin wrappers (`CLAUDE.md`, `GEMINI.md`, `README.txt`), and all 18 starter scenarios passing with `powershell -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify` (Windows PowerShell 5.1; `pwsh` is not installed in this environment).
+Verified zero broken links/paths, unchanged thin wrappers (`CLAUDE.md`, `GEMINI.md`, `README.txt`), and all starter scenarios passing with `-WithGraphify` in Windows PowerShell 5.1 and user-verified PowerShell 7 (`pwsh`).
 
 Next step: Coordinate with the upcoming codebase-navigation skill and measure live LLM token usage in the benchmark.
 

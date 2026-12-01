@@ -195,7 +195,8 @@ function Update-EfesSkill($Skill, [string] $Relative, $Files) {
         )
         'wrap-session' = @(
             '07AF31B37CE4BC3F0A205DF45A2BEAD8E1200B20F1CBB1D930E2AEE2DC9A5C5E',
-            'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B'
+            'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B',
+            '84ABAC4F57F5C92B0ED0F358F7ACD737D0F47C9E6472DE569359A49DC875694C'
         )
     }
     if (-not $legacyHashes.ContainsKey($Skill.Name)) { return $false }
@@ -359,7 +360,7 @@ if ([string]::IsNullOrWhiteSpace($Goal)) { $Goal = 'Confirm the project goal wit
 Add-ProjectFile 'docs/memory/context.md' "# Context`n`n$Goal`n"
 Add-ProjectFile 'docs/memory/progress.md' "# Progress`n`nSetup started.`n`nNext action: Choose the first useful step toward the goal.`n"
 Add-ProjectFile 'docs/memory/decisions.md' "# Decisions`n`nRecord decisions here when they affect future work.`n"
-Add-ProjectFile '.gitignore' "/graphify-out/`n"
+Add-ProjectFile '.gitignore' "/graphify-out/`n/docs/memory/checkpoints/`n"
 Add-ProjectFile '.graphifyignore' ".agents/`n.claude/`ngraphify-out/`n"
 Add-ProjectFile 'docs/efes/ponytail-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $source 'skills/licenses/ponytail.txt')))
 Add-ProjectFile 'docs/efes/superpowers-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $source 'skills/superpowers/LICENSE')))

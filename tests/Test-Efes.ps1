@@ -39,6 +39,10 @@ try {
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
     Assert-True ($routingText -match 'newest eligible model generation' -and $routingText -match 'Every delegated assignment requires at least high' -and $routingText -notmatch '\b(?:low|medium) effort\b') 'All delegated assignments must use the newest eligible generation at high effort or higher.'
+    $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
+    Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
+    $freshIgnore = [IO.File]::ReadAllText((Join-Path $fresh '.gitignore'))
+    Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
     Assert-True ($rules -match 'newest eligible model generation' -and $rules -match 'at least high reasoning effort') 'Fresh project rules must state the worker selection minimum.'
@@ -54,24 +58,32 @@ try {
     $oldRouting = Join-Path $upgrade '.agents/skills/smart-routing/SKILL.md'
     $priorChiefRouting = Join-Path $upgrade '.claude/skills/smart-routing/SKILL.md'
     $ownChief = Join-Path $upgrade '.claude/skills/design-chief/SKILL.md'
-    foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief)) {
+    $oldWrap = Join-Path $upgrade '.agents/skills/wrap-session/SKILL.md'
+    $ownWrap = Join-Path $upgrade '.claude/skills/wrap-session/SKILL.md'
+    foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief, $oldWrap, $ownWrap)) {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-design-chief.md') -Destination $oldRouting
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-first-design-chief.md') -Destination $priorChiefRouting
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination (Join-Path $upgrade 'AGENTS.md')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/wrap-session-before-checkpoints.md') -Destination $oldWrap
     [IO.File]::WriteAllText($ownChief, 'Project-defined design workflow.')
+    [IO.File]::WriteAllText($ownWrap, 'Project-defined handoff workflow.')
     $upgraded = & $apply -Path $upgrade
     Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore Graphify startup rules for a recognized starter that previously lacked the query helper.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
     Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to use high reasoning or higher for every worker.'
+    Assert-True ($upgraded.Updated -contains '.agents/skills/wrap-session') 'Update the known previous wrap-session skill to include task checkpoints.'
     $currentRoutingHash = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
     foreach ($file in @($oldRouting, $priorChiefRouting)) {
         Assert-True ((Get-FileHash -LiteralPath $file).Hash -eq $currentRoutingHash) 'The upgraded router must match a fresh install.'
     }
+    $currentWrapHash = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/wrap-session/SKILL.md')).Hash
+    Assert-True ((Get-FileHash -LiteralPath $oldWrap).Hash -eq $currentWrapHash) 'The upgraded wrap-session skill must match a fresh install.'
     Assert-True ($upgraded.Added -contains '.agents/skills/design-chief') 'Upgrade must add the new skill to the compatible layout.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/design-chief') -and [IO.File]::ReadAllText($ownChief) -ceq 'Project-defined design workflow.') 'Upgrade must report a custom Design Chief and preserve its content.'
-    Write-Output 'PASS Design Chief upgrade preserves an existing design workflow'
+    Assert-True (($upgraded.Conflicts -contains '.claude/skills/wrap-session') -and [IO.File]::ReadAllText($ownWrap) -ceq 'Project-defined handoff workflow.') 'Upgrade must report a custom wrap-session and preserve its content.'
+    Write-Output 'PASS Design Chief and wrap-session upgrade preserves customized workflows'
 
     Assert-True ($first.Graphify.Status -eq 'missing') 'Report a missing CLI separately from the map.'
     Assert-True ($rules -match 'start of every coding task' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must query Graphify first.'
@@ -288,6 +300,28 @@ try {
         Assert-True ($renamedResult.Conflicts -contains 'AGENTS.md') 'The renamed path should be reported as preserved.'
         Assert-True ((Get-Content -LiteralPath (Join-Path $renamed 'PROJECT-RULES.md') -Raw) -eq 'Project rules.') 'Setup changed the renamed file.'
         Write-Output 'PASS staged rename stays intact'
+
+        $cpRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'checkpoints')).FullName
+        & git -C $cpRepo init -q
+        $null = & $apply -Path $cpRepo -Goal 'Verify local checkpoint ignore and revision staleness.'
+        & git -C $cpRepo check-ignore --quiet -- docs/memory/checkpoints/sample.md
+        Assert-True ($LASTEXITCODE -eq 0) 'Fresh project .gitignore must exclude local checkpoints from Git.'
+        [IO.File]::WriteAllText((Join-Path $cpRepo 'app.txt'), 'v1')
+        & git -C $cpRepo add -- app.txt .gitignore
+        & git -C $cpRepo -c user.name='Efes Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -q -m 'Commit v1'
+        $rev1 = (& git -C $cpRepo rev-parse --short HEAD).Trim()
+        $cpDir = Join-Path $cpRepo 'docs/memory/checkpoints'
+        $null = [IO.Directory]::CreateDirectory($cpDir)
+        $cpFile = Join-Path $cpDir 'sample.md'
+        [IO.File]::WriteAllText($cpFile, "---`nschema_version: 1`ntask: sample`nrevision: $rev1`n---`n# Task checkpoint`n")
+        $statusText = (& git -C $cpRepo status --short -- docs/memory/checkpoints/) -join ''
+        Assert-True ([string]::IsNullOrEmpty($statusText)) 'Local checkpoint must stay untracked by Git status.'
+        [IO.File]::WriteAllText((Join-Path $cpRepo 'app.txt'), 'v2')
+        & git -C $cpRepo add -- app.txt
+        & git -C $cpRepo -c user.name='Efes Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -q -m 'Commit v2'
+        $rev2 = (& git -C $cpRepo rev-parse --short HEAD).Trim()
+        Assert-True ($rev1 -ne $rev2) 'Advancing HEAD must make the recorded checkpoint revision detectable as stale.'
+        Write-Output 'PASS local checkpoints are gitignored and revision drift is detectable'
 
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $renamed 'CLAUDE.md'))) 'Avoid creating an import whose shared file was renamed.'
 

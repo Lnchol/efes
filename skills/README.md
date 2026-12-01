@@ -22,7 +22,7 @@ skills/
 
 These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Grilling, Wrap Session, Starter Check, Ponytail, Graphify, and Superpowers.
 
-- **`wrap-session`** — record the verified result, any blocker, and the next action.
+- **`wrap-session`** — end-of-session handoff plus compact, local, versioned task checkpoints (`docs/memory/checkpoints/`) with stale-state verification on resume.
 - **`write-adr`** — scaffold a numbered ADR from the template.
 - **`review-own-diff`** — self-review a change against the Definition of Done
   before declaring it done.

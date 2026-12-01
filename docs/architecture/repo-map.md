@@ -15,7 +15,7 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `tests/Test-Efes.ps1` | Starter regression suite | CI matrix: `.github/workflows/ci.yml` (`pwsh` + `powershell`) |
 | `docs/memory/` | Living session handoff | `context.md`, `progress.md`, `progress-archive.md`, `decisions.md` |
 | `docs/process/` | Workflow, conventions, security, routing | `ai-session-protocol.md`, `workflow.md`, `conventions.md`, `definition-of-done.md`, `security.md`, `model-routing.md` |
-| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `graphify-first.md`, `design-chief.md` |
+| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `graphify-first.md`, `design-chief.md` |
 | `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0015` + `_template.md` |
 | `SECURITY.md` | Security reporting entry point | Full policy in `docs/process/security.md` |
 
@@ -30,7 +30,7 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 
 Skip these paths during routine repository searches unless the task explicitly targets them:
 
-- **Generated / local outputs:** `graphify-out/`, `.agents/skills/`, `.claude/skills/` (including legacy git-tracked mirror files), `**/*.local.json`
+- **Generated / local outputs:** `graphify-out/`, `docs/memory/checkpoints/`, `.agents/skills/`, `.claude/skills/` (including legacy git-tracked mirror files), `**/*.local.json`
 - **Vendored upstream:** `skills/superpowers/`
 - **Tool-specific agent definitions (do not edit unless explicitly requested):** `.claude/agents/`, `.codex/`
 - **Fixtures and ignored artifacts:** `tests/fixtures/`, plus `.gitignore`d secrets and build/vendor outputs (`.env*`, `*.pem`, `*.key`, `node_modules/`, `vendor/`, `.venv/`, `dist/`, `build/`, `out/`, `target/`)

@@ -35,3 +35,66 @@ Then read relevant decisions or archived progress only when the task needs them.
    when the file layout changed.
 6. Run the Definition of Done gate for anything you're calling complete.
 7. **Do not commit** unless the user asked.
+
+## Mid-task handoff and task checkpoints
+
+Use compact local task checkpoints when handing off unfinished work across sessions, context-window pressure, or agent/provider switches. Keep durable project history in `docs/memory/progress.md` and `decisions.md` — never duplicate them into a parallel store.
+
+### Triggers
+
+- **Write or update a checkpoint only on:** (1) explicit user request (handoff, checkpoint, switch session/agent), (2) host-signaled context-window pressure (use existing host signals only; never add an extra model call per message), or (3) pausing an unfinished multi-step task at a meaningful milestone.
+- **Do not write a checkpoint** for routine single-turn tasks or already-completed small changes.
+- **On resume:** load only the single checkpoint matching the resumed task.
+
+### Storage and safety
+
+- Store checkpoints at `docs/memory/checkpoints/<task-slug>.md` (gitignored via `/docs/memory/checkpoints/`).
+- In a Git repository, verify `git check-ignore -q docs/memory/checkpoints/` before writing. If unignored (e.g., a repo with a custom `.gitignore`), warn the user and ask before writing.
+- Never write secrets, tokens, `.env` values, PII, repeated `AGENTS.md` text, full chat transcripts, or large code excerpts.
+
+### Schema (`schema_version: 1`, target <= 2,500 bytes)
+
+```markdown
+---
+schema_version: 1
+task: <short-slug>
+updated_utc: <YYYY-MM-DDTHH:MM:SSZ>
+repo: <repo-name>
+branch: <branch-or-detached>
+revision: <short-git-sha>
+working_tree: <clean | dirty (N files)>
+source_agent: <client/model if known>
+---
+
+# Task checkpoint: <short title>
+
+## Objective
+<1-2 sentences: intended outcome and scope boundary>
+
+## Current state
+- **Done (verified):** <completed work>
+- **In progress:** <active step>
+
+## Relevant references
+- `path/to/file` (`Symbol`, lines X-Y) — <why it matters>
+
+## Decisions & constraints
+- <locked choice or user constraint; link ADR/spec rather than repeating>
+
+## Verification status
+- **Verified locally:** `<command>` -> exit `<code>`, `<key result>`
+- **Reported / unverified:** <claims not re-run or skipped checks + reason>
+
+## Blockers & open risks
+- <unresolved issue, dead end not to repeat, or `None`>
+
+## Next action
+<single concrete next step for the receiving session/agent>
+```
+
+### Resume and stale-state verification
+
+1. Run `git rev-parse --abbrev-ref HEAD`, `git rev-parse --short HEAD`, and `git status --short`. If `branch` or `revision` differs from frontmatter (or unexpected working-tree edits exist), flag the checkpoint **stale** and inspect the diff before editing.
+2. Verify cited paths and symbols exist on disk before modifying them.
+3. Preserve existing user edits, constraints, and unresolved blockers. Treat prior `Verified locally` entries from `source_agent` as reported/historical until re-run if relevant files changed since `revision`.
+4. When the task completes, record the concise outcome in `docs/memory/progress.md` (and `decisions.md` if a decision locked) and delete `docs/memory/checkpoints/<task-slug>.md` so stale checkpoints and recursive summaries do not accumulate.
