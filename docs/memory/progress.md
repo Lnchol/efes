@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-01 — Update vendored skills from GitHub
+
+Checked all EFES skills with GitHub upstream sources: updated `skills/ponytail/SKILL.md` to `DietrichGebert/ponytail` `v5.3.3` (`7801d061243d7b753bad0e0b3c057cd250b11755`) and `skills/caveman/SKILL.md` to `JuliusBrussee/caveman` `v5.1.0` (`35c0b3066f039a5e49f07faec2585270da15e37f`), preserving Efes customizations (`ADR-0003` test-first override, provider-independence exception, `AGENTS.md §0` repo-file boundary) with zero new permissions or dependencies. Skipped `skills/superpowers/` (already at latest `v7.0.2`, `22f0b463`), `skills/design-chief/` (upstream `pbakaus/impeccable` diff only touched out-of-scope `.impeccable/critique/` CLI persistence), and all 15 Efes-owned local skills.
+
+Verified frontmatter/customization invariants and ran `./tests/Test-Efes.ps1 -WithGraphify` in both Windows PowerShell 5.1 and PowerShell 7 (19/19 PASS each).
+
+Next step: Run the multi-repo Token-Cost and Correctness Benchmark across unmapped and larger repositories.
+
 ## 2026-12-01 — Efficient codebase navigation skill
 
 Added the reusable, index-optional [efficient-codebase-navigation](../../skills/efficient-codebase-navigation/SKILL.md) skill (orient via repo map/checkpoint -> 1-shot index probe with immediate stale/denial fallback -> targeted search with exclusions -> bounded line-range reads -> narrow-then-full tests and reference reuse). Wired it into `scripts/Apply-Efes.ps1`, `tests/Test-Efes.ps1`, `skills/README.md`, and `docs/architecture/repo-map.md`, and documented installation, worked example, and comparison results in [efficient-codebase-navigation.md](../features/efficient-codebase-navigation.md).

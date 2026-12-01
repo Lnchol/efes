@@ -31,14 +31,9 @@ These are available in the Efes checkout for projects that use its governance ki
 - **`write-tests`** — drive a change with tests: turn acceptance criteria into a
   failing test first, pin behavior/contracts, keep the suite green.
 - **`ponytail`** — minimal-code discipline (vendored from
-  [upstream](https://github.com/DietrichGebert/ponytail), [MIT](./licenses/ponytail.txt)): the "does this
-  need to exist" ladder — YAGNI → reuse → stdlib → native → installed dep →
-  one line → minimum code. Governs *how much* code exists; `clean-code` governs
-  its shape.
+  [upstream](https://github.com/DietrichGebert/ponytail), `v5.3.3`, [MIT](./licenses/ponytail.txt)): the smallest complete change ladder — YAGNI → reuse → stdlib → installed dep → one line → minimum code. Governs *how much* code exists; `clean-code` governs its shape.
 - **`caveman`** — terse chat output (vendored from
-  [upstream](https://github.com/JuliusBrussee/caveman), MIT): drops filler,
-  pleasantries, and hedging from responses (~65% fewer output tokens);
-  technical content stays exact. Conversation only — never repo files.
+  [upstream](https://github.com/JuliusBrussee/caveman), `v5.1.0`, MIT): answer first, fluff gone, every technical fact kept verbatim. Conversation only — never repo files.
 - **`spec-feature`** — scaffold a feature spec from the template before
   writing code.
 - **`provider-audit`** — check external vendors sit behind an adapter, not
