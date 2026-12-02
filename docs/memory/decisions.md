@@ -2,8 +2,8 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
-- Require paired implementation evidence and independent correctness checks for context workflow rollout decisions.
-  [ADR-0016](../architecture/adr/0016-paired-context-benchmark.md)
+- Route material design work through the Chief and only the applicable pinned advisors.
+  [ADR-0017](../architecture/adr/0017-design-advisor-routing.md)
 
 - Use the newest eligible model generation for the assignment and at least high reasoning effort on every delegated role.
   [ADR-0015](../architecture/adr/0015-high-worker-effort.md)

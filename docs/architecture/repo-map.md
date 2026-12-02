@@ -10,7 +10,7 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `EFES.md` | Assistant setup procedure | User guides: `README.md`, `HOW-TO-USE.md` |
 | `scripts/Apply-Efes.ps1` | Non-destructive starter installer | `Set-ProjectInstructions`, `Add-ProjectSkill`, `Update-EfesSkill`, `Initialize-Graphify`, `Initialize-CodeMap` |
 | `skills/efes-code-map/` | Local Graphify wrapper and helpers | `Query-CodeMap.ps1`, `GraphifyCli.ps1` (`Get-EfesPackageManager`, `Get-EfesGraphify`, `Get-EfesMapFiles`, `Invoke-EfesGraphify`) |
-| `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/design-chief/SKILL.md`, `skills/efficient-codebase-navigation/SKILL.md`, `skills/wrap-session/SKILL.md` |
+| `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/smart-routing/design-routes.json`, `skills/design-chief/SKILL.md`, `skills/efficient-codebase-navigation/SKILL.md`, `skills/wrap-session/SKILL.md` |
 | `templates/project/` | Starter payloads copied to target repos | `templates/project/AGENTS.md`, `templates/project/CLAUDE.md` |
 | `tests/Test-Efes.ps1` | Starter regression suite | CI matrix: `.github/workflows/ci.yml` (`pwsh` + `powershell`) |
 | `benchmarks/token-cost/` | Paired context benchmark and independent fixture graders | `Run-Benchmark.ps1`, `manifest.json`, `tests/Test-TokenBenchmark.ps1` |

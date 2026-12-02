@@ -1,12 +1,32 @@
 ---
 name: smart-routing
-description: Use before assigning, replacing, or resuming a subagent. Decide whether delegation helps and select a current model and effort verified by the active client.
+description: Route substantial UI, programmatic video, or browser QA using scoped design skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
 ---
 
 # Smart routing
 
+## Design and validation
+
+Use this section for substantial UI work, explicit design review, a video deliverable, or browser-based QA. Small styling changes, ordinary CSS animations, backend work, and unrelated tasks continue directly or through the normal delegation route. An explicit browser QA deliverable still applies to a small change.
+
+Evaluate [the design route table](design-routes.json) against the task. Select each role once when every fact in any of its clauses is true. Absent or unknown facts are false.
+
+- **materialUi** asks to create or materially redesign an interface, flow, or visual system. **materialReview** asks for a substantial design review or a UI bug that requires a material design decision.
+- **video** calls for a programmatic video, composition, or motion graphic. **brandDirection** means the video needs a visual direction decision.
+- **browserQa** calls for web interaction testing or a browser bug reproduction. **runnableWebUi** means a supported web target can be exercised. Recheck availability after implementation.
+
+Use the bundled role paths from the active native skill layout. Reuse an already available upstream skill only when its reviewed revision and compatibility can be confirmed. When multiple copies are discoverable, bind the chosen path once. Preserve project-defined guidance. If a selected role cannot be trusted or loaded, finish feasible work with project tools and record the missing guidance or evidence.
+
+- The [Design Chief](../design-chief/SKILL.md) owns direction and one final design review. For a material UI change or open video direction, agree on one brief of about 250 words. Pass requirements, accessibility checks, paths, and available evidence to the relevant advisors.
+- [Frontend Design](../frontend-design/SKILL.md) guides implementation. [Remotion](../remotion-best-practices/SKILL.md) owns the video guidance. Use only their relevant upstream sections, with about 2,000 added instruction tokens per phase as the ceiling.
+- [Web App Testing](../webapp-testing/SKILL.md) verifies a runnable web target. Reuse its reproduction steps, screenshots, and assertions in the Chief's review. If the browser or target is unavailable, state which checks remain unverified.
+
+Apply these roles inline by default. Work within one agreed direction, one final review, and one focused correction and retest. Product requirements and accessibility decide conflicts. If distinct ownership or a fresh review materially helps, the lead may delegate through the existing access roles and verified model controls below. Workers receive only their phase, brief, and evidence and do not delegate further.
+
+## Delegation
+
 1. **Scope the assignment.** Identify the outcome, constraints, uncertainty, consequences, and acceptance check. Reuse the task's initial Graphify discovery and verify relevant paths and symbols in source. Follow the project startup rule if discovery is still pending. Use the main session for small or tightly coupled work. Delegate a substantial independent assignment with an owner and a clear result.
-2. **Choose the role.** Use an explorer for read-only facts, a fast executor for bounded edits, a specialist for unresolved architecture or diagnosis, and a validator for independent checks. For substantive interface design or independent UI critique, audit, or polish review, use the [Impeccable Design Chief](../design-chief/SKILL.md) as a read-only specialty. Give write workers exclusive file ownership. Use a generic worker with the same brief when it offers better control over settings.
+2. **Choose the role.** Use an explorer for read-only facts, a fast executor for bounded edits, a specialist for unresolved architecture or diagnosis, and a validator for independent checks. Give write workers exclusive file ownership. Use a generic worker with the same brief when it offers better control over settings.
 3. **Check the active worker inventory.** Before every spawn, replacement, or resume, verify current, non-legacy model IDs or resolved aliases, supported efforts, availability, and any required context or tool access for this account and client. Use the live dispatch schema and provider inventory. Treat saved settings, old sessions, and names from examples as hints. A deprecated, superseded, unresolved, or unverified choice is ineligible.
 4. **Choose verified settings.** Select the newest eligible model generation in the appropriate tier. Every delegated assignment requires at least high reasoning effort. Use the user's explicit settings when they meet the same requirements. If they cannot be honored, explain which setting is blocked and continue inline where feasible.
 

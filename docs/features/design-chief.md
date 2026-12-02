@@ -1,5 +1,7 @@
 # Impeccable Design Chief
 
+For the companion advisors and routing rules, see [Design Chief and advisor routing](./design-advisor-routing.md).
+
 ## Outcome
 
 Use the Design Chief for substantial interface decisions and independent design reviews in projects that use Efes. The lead can also apply the same workflow inline for focused work or when the client cannot verify a suitable worker.
