@@ -3,6 +3,9 @@ param(
     [string] $Path = '.',
     [switch] $Rebuild,
     [switch] $Semantic,
+    [switch] $CodeOnly,
+    [switch] $PromptForKey,
+    [ValidateSet('Auto', 'Env', 'Dpapi')][string] $KeySource = 'Auto',
     [string] $SecretPath,
     [ValidateRange(2000, 120000)][int] $SemanticTokenBudget = 30000,
     [ValidateRange(10, 300)][int] $SemanticTimeoutSeconds = 60,
@@ -219,9 +222,11 @@ if ($Rebuild -or -not $stateValid -or $changedCount -gt 0) {
 $semanticStatus = 'not-requested'
 $semanticReason = $null
 $semanticBlocked = @()
+$semanticKeySource = 'none'
 $semanticModel = if ($consent.Model) { $consent.Model } else { 'graphify-default' }
+$runSemantic = (-not $CodeOnly) -and ($Semantic -or ($consent.SemanticConsent -and $consent.FreeTierAcknowledged))
 
-if ($Semantic) {
+if ($runSemantic) {
     if (-not $consent.SemanticConsent -or -not $consent.FreeTierAcknowledged) {
         $semanticStatus = 'skipped-no-consent'
         $semanticReason = 'Per-project semanticConsent and freeTierAcknowledged must both be true in docs/memory/project.json.'
@@ -229,11 +234,33 @@ if ($Semantic) {
         $semanticStatus = 'skipped-unsupported-provider'
         $semanticReason = "Unsupported semantic provider '$($consent.Provider)'; only explicit 'gemini' is allowed."
     } else {
-        $secretVal = Read-EfesGeminiSecretBytes $SecretPath
+        $effectiveKeySource = if ($PSBoundParameters.ContainsKey('KeySource')) {
+            $KeySource
+        } elseif ($consent.KeySource -eq 'dpapi-only') {
+            'Dpapi'
+        } elseif ($consent.KeySource -eq 'env-only') {
+            'Env'
+        } else {
+            'Auto'
+        }
+        $cred = Resolve-EfesGeminiCredential $SecretPath $effectiveKeySource
+        if ((-not $cred -or [string]::IsNullOrEmpty($cred.Value)) -and $PromptForKey) {
+            $manageScript = Join-Path $PSScriptRoot 'Manage-GeminiSecret.ps1'
+            if (Test-Path -LiteralPath $manageScript -PathType Leaf) {
+                $manageParams = @{ Action = 'Set' }
+                if (-not [string]::IsNullOrWhiteSpace($SecretPath)) { $manageParams['SecretPath'] = $SecretPath }
+                $null = & $manageScript @manageParams
+                $cred = Resolve-EfesGeminiCredential $SecretPath $effectiveKeySource
+            }
+        }
+        $secretVal = if ($cred) { $cred.Value } else { $null }
+        $semanticKeySource = if ($cred) { $cred.Source } else { 'none' }
+        $cred = $null
         try {
             if ([string]::IsNullOrEmpty($secretVal)) {
                 $semanticStatus = 'skipped-no-key'
-                $semanticReason = 'No user-scoped DPAPI Gemini key is configured. Run Manage-GeminiSecret.ps1 -Action Set.'
+                $semanticKeySource = 'none'
+                $semanticReason = 'No global GEMINI_API_KEY environment variable or DPAPI key found. Set GEMINI_API_KEY globally or run Manage-GeminiSecret.ps1 -Action Set (never commit .env to git) to resume with Gemini.'
             } else {
                 $screen = Test-EfesSemanticSafety $root $consent.Allowlist
                 if (-not $screen.Safe) {
@@ -317,6 +344,7 @@ Write-UpdateResult ([pscustomobject]@{
     ReparsedCount = $reparsedCount
     FallbackReason = $fallbackReason
     SemanticStatus = $semanticStatus
+    SemanticKeySource = $semanticKeySource
     SemanticModel = $semanticModel
     SemanticBlockedFiles = $semanticBlocked
     SemanticReason = $semanticReason

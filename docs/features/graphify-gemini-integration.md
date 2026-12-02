@@ -10,12 +10,17 @@ EFES supports optional, opt-in Gemini-backed semantic extraction on top of its l
   2. Restrict the API key to the Generative Language / Gemini API only.
   3. **Review free-tier terms and regional rules (`ai.google.dev`):** Google may use Gemini API **Free Tier** inputs/outputs to improve products and train models (with possible human review), and EEA/UK/Switzerland regions may carry stricter terms. Do **not** enable `semanticConsent` on proprietary source or sensitive user data unless you have explicitly approved those terms.
 
-## One-time DPAPI credential setup
+## Credential resolution (global env first, DPAPI fallback)
 
-Secrets are encrypted with Windows DPAPI (`DataProtectionScope.CurrentUser`) under `%LOCALAPPDATA%\efes\secrets\gemini-api-key.dpapi` — never stored in repositories, `AGENTS.md`, `docs/efes/manifest.json`, logs, CLI arguments, or persistent plaintext environment variables.
+By default (`keySource: "env-first"`), `Update-CodeMap.ps1` resolves the Gemini API key in this order:
+1. Global `GEMINI_API_KEY` environment variable (`Process` -> `User` -> `Machine`).
+2. User-scoped Windows DPAPI encrypted store (`DataProtectionScope.CurrentUser`) under `%LOCALAPPDATA%\efes\secrets\gemini-api-key.dpapi`.
+3. If neither is available: prompts for a hidden key when `-PromptForKey` is passed (saving encrypted via DPAPI, never `.env`) and resumes with Gemini, or keeps the local AST graph ready and reports `SemanticStatus = 'skipped-no-key'` with setup instructions.
+
+**Never store or commit `.env` or API keys to Git** (`.env` and `.env.*` are gitignored and excluded from Graphify scans; never write keys into repositories, `AGENTS.md`, `docs/efes/manifest.json`, logs, or CLI arguments).
 
 ```powershell
-# Store key (prompts with hidden input; never passes plaintext on argv)
+# Optional encrypted DPAPI store (prompts with hidden input; never passes plaintext on argv)
 & '.agents/skills/efes-code-map/Manage-GeminiSecret.ps1' -Action Set
 
 # Check status (returns Configured + 8-char SHA-256 fingerprint only)
@@ -28,7 +33,7 @@ Secrets are encrypted with Windows DPAPI (`DataProtectionScope.CurrentUser`) und
 
 ## Per-project consent and usage
 
-Default behavior in every EFES project is **local deterministic AST only** (`semanticConsent: false` in `docs/memory/project.json`). To opt a non-sensitive project into Gemini semantic enrichment:
+Default behavior in newly initialized downstream EFES projects is **local deterministic AST only** (`semanticConsent: false` in `docs/memory/project.json`). The EFES repository itself enables `semanticConsent: true` with `keySource: "env-first"`. To opt another non-sensitive project into Gemini semantic enrichment:
 
 1. Edit `docs/memory/project.json`:
    ```json
@@ -37,12 +42,15 @@ Default behavior in every EFES project is **local deterministic AST only** (`sem
      "freeTierAcknowledged": true,
      "provider": "gemini",
      "model": null,
+     "keySource": "env-first",
      "allowlist": []
    }
    ```
-2. Run AST-first + bounded semantic extraction:
+2. Run AST-first + bounded semantic extraction (automatic when project consent is enabled; use `-CodeOnly` to stay local AST-only or `-PromptForKey` to prompt if no key is found):
    ```powershell
-   & '.agents/skills/efes-code-map/Update-CodeMap.ps1' -Semantic
+   & '.agents/skills/efes-code-map/Update-CodeMap.ps1'
+   # Force local AST only:
+   & '.agents/skills/efes-code-map/Update-CodeMap.ps1' -CodeOnly
    ```
 
 ### Security boundaries and fallback guarantees

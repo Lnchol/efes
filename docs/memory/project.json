@@ -4,5 +4,13 @@
   "founder": {
     "enabled": false,
     "domain": null
+  },
+  "graphify": {
+    "semanticConsent": true,
+    "freeTierAcknowledged": true,
+    "provider": "gemini",
+    "model": null,
+    "keySource": "env-first",
+    "allowlist": []
   }
 }

@@ -170,16 +170,38 @@ function Read-EfesGeminiSecretBytes([string] $SecretPath = $null) {
     } catch { return $null }
 }
 
-function Get-EfesGeminiSecretStatus([string] $SecretPath = $null) {
-    $val = Read-EfesGeminiSecretBytes $SecretPath
-    try {
-        if (-not [string]::IsNullOrEmpty($val)) {
-            $fp = (Get-EfesTextSha256 $val).Substring(0, 8)
-            return [pscustomobject]@{ Configured = $true; Fingerprint = $fp }
+function Resolve-EfesGeminiCredential([string] $SecretPath = $null, [string] $KeySource = 'Auto') {
+    $effective = if ($KeySource -eq 'Auto' -and -not [string]::IsNullOrWhiteSpace($SecretPath)) { 'Dpapi' } else { $KeySource }
+    if ($effective -eq 'Auto' -or $effective -eq 'Env') {
+        foreach ($scope in @('Process', 'User', 'Machine')) {
+            try {
+                $target = [Enum]::Parse([EnvironmentVariableTarget], $scope)
+                $envVal = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', $target)
+                if (-not [string]::IsNullOrWhiteSpace($envVal)) {
+                    return [pscustomobject]@{ Value = $envVal.Trim(); Source = "env:$scope" }
+                }
+            } catch { continue }
         }
-        return [pscustomobject]@{ Configured = $false; Fingerprint = $null }
+    }
+    if ($effective -eq 'Auto' -or $effective -eq 'Dpapi') {
+        $dpapiVal = Read-EfesGeminiSecretBytes $SecretPath
+        if (-not [string]::IsNullOrWhiteSpace($dpapiVal)) {
+            return [pscustomobject]@{ Value = $dpapiVal.Trim(); Source = 'dpapi' }
+        }
+    }
+    return [pscustomobject]@{ Value = $null; Source = 'none' }
+}
+
+function Get-EfesGeminiSecretStatus([string] $SecretPath = $null, [string] $KeySource = 'Auto') {
+    $cred = Resolve-EfesGeminiCredential $SecretPath $KeySource
+    try {
+        if ($cred -and -not [string]::IsNullOrEmpty($cred.Value)) {
+            $fp = (Get-EfesTextSha256 $cred.Value).Substring(0, 8)
+            return [pscustomobject]@{ Configured = $true; Source = $cred.Source; Fingerprint = $fp }
+        }
+        return [pscustomobject]@{ Configured = $false; Source = 'none'; Fingerprint = $null }
     } finally {
-        $val = $null
+        $cred = $null
     }
 }
 
@@ -189,6 +211,7 @@ function Get-EfesProjectGraphifyConsent([string] $ProjectRoot) {
         FreeTierAcknowledged = $false
         Provider = 'gemini'
         Model = $null
+        KeySource = 'env-first'
         Allowlist = @()
     }
     $path = Get-EfesLocalFile $ProjectRoot 'docs/memory/project.json'
@@ -202,6 +225,7 @@ function Get-EfesProjectGraphifyConsent([string] $ProjectRoot) {
             FreeTierAcknowledged = ($g.freeTierAcknowledged -eq $true)
             Provider = if ($g.provider) { [string]$g.provider } else { 'gemini' }
             Model = if ($g.model) { [string]$g.model } else { $null }
+            KeySource = if ($g.keySource) { [string]$g.keySource } else { 'env-first' }
             Allowlist = if ($g.allowlist) { @($g.allowlist | ForEach-Object { [string]$_ }) } else { @() }
         }
     } catch { return $default }

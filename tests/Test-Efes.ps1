@@ -752,19 +752,33 @@ try {
             # Enable consent on Project A only; Project B stays false
             $utf8NB = [Text.UTF8Encoding]::new($false)
             [IO.File]::WriteAllText((Join-Path $semProjA 'docs/memory/project.json'), (@{ schemaVersion=1; intent='commercial_product'; founder=@{enabled=$null;domain=$null}; graphify=@{semanticConsent=$true;freeTierAcknowledged=$true;provider='gemini';model=$null;allowlist=@()} } | ConvertTo-Json -Depth 4) + "`n", $utf8NB)
-            # Missing key -> fallback to local AST
+            # Missing key -> fallback to local AST with actionable guidance (never commit .env)
             $noKey = & $updA -Path $semProjA -Semantic -SecretPath (Join-Path $root 'missing.dpapi')
-            Assert-True ($noKey.Status -eq 'ready' -and $noKey.SemanticStatus -eq 'skipped-no-key') 'Missing DPAPI key must skip Gemini and keep local AST graph.'
+            Assert-True ($noKey.Status -eq 'ready' -and $noKey.SemanticStatus -eq 'skipped-no-key' -and $noKey.SemanticKeySource -eq 'none' -and $noKey.SemanticReason -match 'GEMINI_API_KEY' -and $noKey.SemanticReason -match 'Manage-GeminiSecret\.ps1' -and $noKey.SemanticReason -match '\.env') 'Missing key must skip Gemini, report keySource=none, and guide user without committing .env.'
+            # Global GEMINI_API_KEY env var takes precedence automatically on consented project (no -Semantic flag needed)
+            $prevGlobalGem = $env:GEMINI_API_KEY
+            try {
+                $env:GEMINI_API_KEY = 'AIzaSyFakeGlobalEnvKey1234567890123456'
+                $envSem = & $updA -Path $semProjA -Rebuild
+                Assert-True ($envSem.Status -eq 'ready' -and $envSem.SemanticStatus -eq 'applied' -and $envSem.SemanticKeySource -eq 'env:Process') 'Global GEMINI_API_KEY env var must be used first and auto-trigger Gemini on consented project.'
+                $codeOnlyRes = & $updA -Path $semProjA -CodeOnly
+                Assert-True ($codeOnlyRes.Status -eq 'ready' -and $codeOnlyRes.SemanticStatus -eq 'not-requested') '-CodeOnly must skip Gemini even when consented and global GEMINI_API_KEY is set.'
+            } finally {
+                $env:GEMINI_API_KEY = $prevGlobalGem
+            }
             # Quota 429 -> fallback to local AST
             $env:EFES_MOCK_QUOTA = '1'
-            $quotaRes = & $updA -Path $semProjA -Semantic -SecretPath $tempSecret
+            $quotaRes = & $updA -Path $semProjA -Rebuild -Semantic -SecretPath $tempSecret
             $env:EFES_MOCK_QUOTA = $null
             Assert-True ($quotaRes.Status -eq 'ready' -and $quotaRes.SemanticStatus -eq 'fallback-quota' -and (Test-Path -LiteralPath (Join-Path $semProjA 'graphify-out/graph.json'))) 'HTTP 429 quota error must fall back cleanly to local AST.'
-            # Valid semantic pass -> applied, then cached on repeat
-            $okSem = & $updA -Path $semProjA -Semantic -SecretPath $tempSecret
-            Assert-True ($okSem.Status -eq 'ready' -and $okSem.SemanticStatus -eq 'applied' -and $okSem.SemanticModel -eq 'graphify-default') 'Approved Gemini semantic pass must succeed and use graphify-default model.'
+            # Valid semantic pass via DPAPI -> applied, then cached on repeat
+            $okSem = & $updA -Path $semProjA -Rebuild -Semantic -SecretPath $tempSecret
+            Assert-True ($okSem.Status -eq 'ready' -and $okSem.SemanticStatus -eq 'applied' -and $okSem.SemanticKeySource -eq 'dpapi' -and $okSem.SemanticModel -eq 'graphify-default') 'Approved Gemini semantic pass via DPAPI must succeed and use graphify-default model.'
             $cachedSem = & $updA -Path $semProjA -Semantic -SecretPath $tempSecret
             Assert-True ($cachedSem.Status -eq 'ready' -and $cachedSem.SemanticStatus -eq 'cached' -and $cachedSem.Mode -eq 'noop') 'Repeat semantic run on unchanged repo must reuse semantic cache.'
+            # EFES own project.json enables Gemini env-first while keeping personal_internal and founder disabled
+            $efesOwnProfile = [IO.File]::ReadAllText((Join-Path $source 'docs/memory/project.json')) | ConvertFrom-Json
+            Assert-True ($efesOwnProfile.intent -eq 'personal_internal' -and $efesOwnProfile.founder.enabled -eq $false -and $efesOwnProfile.graphify.semanticConsent -eq $true -and $efesOwnProfile.graphify.freeTierAcknowledged -eq $true -and $efesOwnProfile.graphify.keySource -eq 'env-first') 'EFES project.json must default to env-first Gemini while keeping Founder off.'
             # Cross-project isolation: Project B still has no consent, separate graph, and zero secrets in either repo/manifest
             $updB = Join-Path $semProjB '.agents/skills/efes-code-map/Update-CodeMap.ps1'
             $resB = & $updB -Path $semProjB -Semantic -SecretPath $tempSecret
