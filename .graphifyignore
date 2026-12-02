@@ -3,6 +3,9 @@
 skills/superpowers/
 graphify-out/
 .efes-map-*/
+.efes-update-*/
+docs/efes/
+docs/memory/project.json
 docs/memory/checkpoints/
 .env
 .env.*

@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Removed Graphify + Gemini semantic integration
+
+Removed all Gemini semantic extraction code, scripts, config fields, docs, ADR, and tests from the Graphify integration (`Manage-GeminiSecret.ps1`, `docs/features/graphify-gemini-integration.md`, `ADR-0020`, `docs/memory/project.json` `graphify` block, and Gemini logic in `GraphifyCli.ps1`, `Update-CodeMap.ps1`, `SKILL.md`, `Apply-Efes.ps1`, and `Test-Efes.ps1`). Kept local deterministic AST incremental indexing, Smart Version Control (`06028e5`), Founder skill, prior stock upgrade hashes, and `graphify 0.9.125` starter-metadata exclusions (`.efes-update-*/`, `docs/efes/`, `docs/memory/project.json`).
+
+Verified zero Graphify+Gemini references via `git grep`, rebuilt EFES's local AST code map (`Update-CodeMap.ps1 -Path . -Rebuild -Json` -> `Status=ready`, `6.11s`), and passed `pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify` and `powershell.exe -NoProfile -File ./tests/Test-Efes.ps1 -Scope Safety` (`TEST_EXIT_CODES=0,0`).
+
+Next step: Commit the cleanup when ready; Graphify remains strictly optional local deterministic AST only.
+
 ## 2026-12-02 — Smart Version Control and Self-Update
 
 Extended `scripts/Apply-Efes.ps1` with `scripts/EfesUpdate.ps1`, `efes-release.json` (`schemaVersion: 1`, `version: 0.8.0`), and target-project `docs/efes/manifest.json` (`schemaVersion: 1`) so new and existing projects can inspect (`-DryRun` / `-Mode Check`) and safely update EFES from local or upstream Git refs (`-Channel stable|main`, `-Ref`, `-UpstreamUrl`, `-ExcludeComponents`, `-AllowBreaking`). Upstream fetches pin exact commit SHAs, cache declarative trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/`, and never execute remote scripts. Added 7-state 3-way component diffing (`missing`, `outdated`, `current`, `locally_modified`, `incompatible`, `obsolete`, `unknown`, plus `excluded`), journaled backup/rollback transactions (`.efes-update-<guid>/`), post-apply smoke validation, and `-Scope Update` tests in `tests/Test-Efes.ps1` covering all 10 acceptance scenarios. Documented in `docs/features/self-update.md` and `ADR-0019`.

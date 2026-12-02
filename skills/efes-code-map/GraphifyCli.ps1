@@ -79,6 +79,9 @@ function Get-EfesDefaultIgnoreLines {
         '.claude/'
         'graphify-out/'
         '.efes-map-*/'
+        '.efes-update-*/'
+        'docs/efes/'
+        'docs/memory/project.json'
         'docs/memory/checkpoints/'
         '.env'
         '.env.*'
@@ -172,9 +175,10 @@ function Test-EfesExcludedPath([string] $Relative, [string[]] $IgnorePatterns = 
     )
     for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
         $seg = $parts[$i]
-        if ($blockedDirs -contains $seg -or $seg -like '.efes-map-*') { return $true }
+        if ($blockedDirs -contains $seg -or $seg -like '.efes-map-*' -or $seg -like '.efes-update-*') { return $true }
     }
-    if ($norm -like 'docs/memory/checkpoints/*' -or $norm -eq 'docs/memory/checkpoints') { return $true }
+    if ($norm -like 'docs/memory/checkpoints/*' -or $norm -eq 'docs/memory/checkpoints' -or
+        $norm -like 'docs/efes/*' -or $norm -eq 'docs/efes' -or $norm -ieq 'docs/memory/project.json') { return $true }
     if ($leaf -ieq '.gitignore' -or $leaf -ieq '.graphifyignore') { return $true }
     if (($leaf -ieq '.env' -or ($leaf -ilike '.env.*' -and $leaf -ine '.env.example')) -or
         $leaf -ilike '*.pem' -or $leaf -ilike '*.key' -or $leaf -ilike '*.p12' -or $leaf -ilike '*.pfx' -or
