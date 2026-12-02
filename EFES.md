@@ -8,10 +8,12 @@ Run the helper from a reviewed [Efes checkout](https://github.com/Lnchol/efes). 
 
 ```powershell
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<target project folder>' -Goal '<project goal>'
+# Optional: -ProjectIntent commercial_product|external_user_product|personal_internal|unknown
+# Check or apply updates from upstream: -Channel stable|main -DryRun (or -Ref <tag|sha>)
 # If both existing instructions are compatible, append -AdoptRules AGENTS.md,CLAUDE.md.
 ```
 
-The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Graphify`, and `Map`. It activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills.
+The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Source`, `UpdatePlan`, `Transaction`, `Graphify`, and `Map`, and records installed EFES metadata in `docs/efes/manifest.json`. It activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills. See [self-update.md](./docs/features/self-update.md) for dry-run plans, exclusions, and rollback.
 
 ## 2. Offer Graphify when needed
 

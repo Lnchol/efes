@@ -39,7 +39,7 @@ PowerShell (7 and 5.1) for setup/tests, Markdown for rules/skills/handoff, optio
 
 ## 6. Commands
 
-- `./tests/Test-Efes.ps1 [-Scope All|Core|Design|Founder|Upgrades|Rules|Safety|Graphify] [-WithGraphify]` — starter regression suite (CI runs full `pwsh` + `powershell` per `.github/workflows/ci.yml`; use `-Scope` for focused EFES-repo validation per [efes-dev-policy.md](./docs/process/efes-dev-policy.md)).
+- `./tests/Test-Efes.ps1 [-Scope All|Core|Design|Founder|Update|Upgrades|Rules|Safety|Graphify] [-WithGraphify]` — starter regression suite (CI runs full `pwsh` + `powershell` per `.github/workflows/ci.yml`; use `-Scope` for focused EFES-repo validation per [efes-dev-policy.md](./docs/process/efes-dev-policy.md)).
 - `& ./scripts/Apply-Efes.ps1 -Path <target> -Goal '<goal>'` — apply starter (see `README.md` / `EFES.md`).
 
 ## 7. Tool-specific entry files & commands

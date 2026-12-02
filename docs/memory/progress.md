@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Smart Version Control and Self-Update
+
+Extended `scripts/Apply-Efes.ps1` with `scripts/EfesUpdate.ps1`, `efes-release.json` (`schemaVersion: 1`, `version: 0.8.0`), and target-project `docs/efes/manifest.json` (`schemaVersion: 1`) so new and existing projects can inspect (`-DryRun` / `-Mode Check`) and safely update EFES from local or upstream Git refs (`-Channel stable|main`, `-Ref`, `-UpstreamUrl`, `-ExcludeComponents`, `-AllowBreaking`). Upstream fetches pin exact commit SHAs, cache declarative trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/`, and never execute remote scripts. Added 7-state 3-way component diffing (`missing`, `outdated`, `current`, `locally_modified`, `incompatible`, `obsolete`, `unknown`, plus `excluded`), journaled backup/rollback transactions (`.efes-update-<guid>/`), post-apply smoke validation, and `-Scope Update` tests in `tests/Test-Efes.ps1` covering all 10 acceptance scenarios. Documented in `docs/features/self-update.md` and `ADR-0019`.
+
+Verified full base starter suite in both `pwsh` and Windows PowerShell 5.1 (`powershell.exe`), link checks, and diff scope (exact results reported in session summary; `-WithGraphify` omitted since Graphify scripts were unchanged).
+
+Next step: Tag a `v0.8.0` release on `origin` when ready to enable `-Channel stable` resolution on GitHub; `-Channel main` and local checkout mode work immediately.
+
 ## 2026-12-02 — Incremental repository indexing
 
 Added atomic, content-hash-tracked incremental indexing and clean-rebuild fallback for EFES's optional local Graphify code map: created `skills/efes-code-map/Update-CodeMap.ps1` (`[-Path] [-Rebuild] [-Json]`), expanded `skills/efes-code-map/GraphifyCli.ps1` (SHA-256 file snapshots, add/modify/delete/rename diffing, `indexerVersion` + `configHash` tracking in `graphify-out/efes-index-state.json`, mandatory secret & generated-file exclusions, and `Repair-EfesInterruptedMapSwap`), updated `Query-CodeMap.ps1` (content-hash freshness with touch-only stability + legacy mtime fallback), updated `skills/efes-code-map/SKILL.md`, `.graphifyignore`, and `scripts/Apply-Efes.ps1` (expanded `.graphifyignore` seed, state ledger write on initial build, and stock `efes-code-map` companion upgrade hashes). Documented invalidation policy, rebuild command, and measured runtime in `docs/features/incremental-indexing.md`.

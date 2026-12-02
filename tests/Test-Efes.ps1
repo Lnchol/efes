@@ -1,6 +1,6 @@
 param(
     [switch] $WithGraphify,
-    [ValidateSet('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
+    [ValidateSet('All', 'Core', 'Design', 'Founder', 'Update', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
     [string] $Scope = 'All'
 )
 
@@ -251,6 +251,119 @@ try {
     $founderUpgradeRes = & $apply -Path $founderUpgrade
     Assert-True (($founderUpgradeRes.Updated -contains 'AGENTS.md') -and ($founderUpgradeRes.Updated -contains '.agents/skills/smart-routing') -and ($founderUpgradeRes.Added -contains '.agents/skills/founder') -and (Test-Path -LiteralPath (Join-Path $founderUpgrade '.agents/skills/smart-routing/founder-routes.json') -PathType Leaf)) 'Pre-Founder starter must upgrade cleanly and install founder-routes.json and founder skill.'
     Write-Output 'PASS Founder eligibility, routing matrix, opt-in/opt-out, mixed boundaries, and upgrades'
+    }
+
+    if ($Scope -in @('All', 'Update')) {
+    $savedPathForUpdate = $env:PATH
+    $env:PATH = $originalPath
+    try {
+        . (Join-Path $source 'scripts/EfesUpdate.ps1')
+
+        # Build a disposable local Git upstream repo simulating EFES releases v1.0.0, v1.1.0, v2.0.0-alpha.1, and v2.0.0-breaking
+        $upRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'efes-upstream')).FullName
+        & git -C $upRepo init -q -b main
+        & git -C $upRepo config user.name 'EFES Test'
+        & git -C $upRepo config user.email 'test@example.invalid'
+        Copy-Item -LiteralPath (Join-Path $source 'efes-release.json') -Destination $upRepo
+        Copy-Item -LiteralPath (Join-Path $source 'templates') -Destination $upRepo -Recurse
+        Copy-Item -LiteralPath (Join-Path $source 'skills') -Destination $upRepo -Recurse
+        # Release v1.0.0
+        $relPath = Join-Path $upRepo 'efes-release.json'
+        $utf8NoBom = [Text.UTF8Encoding]::new($false)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='1.0.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        & git -C $upRepo add -A
+        & git -C $upRepo commit -q -m 'release v1.0.0'
+        & git -C $upRepo tag v1.0.0
+
+        # Release v1.1.0 (updates grilling/SKILL.md and starter-check/SKILL.md)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='1.1.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        [IO.File]::AppendAllText((Join-Path $upRepo 'skills/grilling/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
+        [IO.File]::AppendAllText((Join-Path $upRepo 'skills/starter-check/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
+        & git -C $upRepo add -A
+        & git -C $upRepo commit -q -m 'release v1.1.0'
+        & git -C $upRepo tag v1.1.0
+
+        # Prerelease v2.0.0-alpha.1 (must be ignored by -Channel stable)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='2.0.0-alpha.1'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        & git -C $upRepo add -A
+        & git -C $upRepo commit -q -m 'prerelease v2.0.0-alpha.1'
+        & git -C $upRepo tag v2.0.0-alpha.1
+
+        # Incompatible / breaking commit on main
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='3.0.0'; minHostManifestSchema=99; maxHostManifestSchema=99; breaking=$true } | ConvertTo-Json) + "`n", $utf8NoBom)
+        & git -C $upRepo add -A
+        & git -C $upRepo commit -q -m 'breaking v3.0.0'
+
+        # 1. Clean project install pinned to v1.0.0 with commercial_product profile + exclusion
+        $hostClean = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-clean')).FullName
+        $cleanInit = & $apply -Path $hostClean -Goal 'CMM product.' -ProjectIntent commercial_product -UpstreamUrl $upRepo -Ref v1.0.0 -ExcludeComponents @('skill:remotion-best-practices')
+        Assert-True ($cleanInit.Status -eq 'ok' -and $cleanInit.Source.Version -eq '1.0.0') 'Clean install must pin v1.0.0.'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $hostClean '.agents/skills/remotion-best-practices'))) 'Excluded component must not be installed.'
+        $man1 = Read-EfesHostManifest $hostClean
+        Assert-True ($man1.schemaVersion -eq 1 -and $man1.upstream.version -eq '1.0.0' -and $man1.profile.projectIntent -eq 'commercial_product' -and ($man1.profile.excludedComponents -contains 'skill:remotion-best-practices')) 'Installed manifest must record version, commit, profile, and exclusions.'
+
+        # 2. Current no-op on repeat run
+        $manBytesBefore = [IO.File]::ReadAllText((Join-Path $hostClean 'docs/efes/manifest.json'))
+        $noopUpd = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.0.0
+        Assert-True ($noopUpd.Added.Count -eq 0 -and $noopUpd.Updated.Count -eq 0 -and $noopUpd.Conflicts.Count -eq 0 -and ([IO.File]::ReadAllText((Join-Path $hostClean 'docs/efes/manifest.json')) -ceq $manBytesBefore)) 'Repeat run on current release must be a strict no-op.'
+
+        # 3. Customize starter-check/SKILL.md, then DryRun & Apply -Channel stable (must resolve v1.1.0, skip v2.0.0-alpha.1, update grilling, preserve starter-check, keep exclusion & commercial_product)
+        $customStarter = Join-Path $hostClean '.agents/skills/starter-check/SKILL.md'
+        [IO.File]::WriteAllText($customStarter, '# Custom local starter-check', $utf8NoBom)
+        $dryRes = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel stable -DryRun
+        Assert-True ($dryRes.Mode -eq 'Plan' -and $dryRes.Source.Version -eq '1.1.0' -and $dryRes.Added.Count -eq 0 -and $dryRes.Updated.Count -eq 0) 'DryRun must resolve v1.1.0 and make zero writes.'
+        $dryGrill = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:grilling'
+        $dryCustom = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:starter-check'
+        $dryExcl = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:remotion-best-practices'
+        Assert-True ($dryGrill.State -eq 'outdated' -and $dryCustom.State -eq 'locally_modified' -and $dryExcl.State -eq 'excluded') 'DryRun plan must classify outdated, locally_modified, and excluded accurately.'
+
+        $applyUpd = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel stable
+        Assert-True ($applyUpd.Status -eq 'ok' -and $applyUpd.Source.Version -eq '1.1.0') 'Stable channel update must apply v1.1.0.'
+        Assert-True (($applyUpd.Updated -contains '.agents/skills/grilling') -and ([IO.File]::ReadAllText((Join-Path $hostClean '.agents/skills/grilling/SKILL.md')) -match 'v1\.1\.0 update')) 'Unmodified outdated skill must auto-update.'
+        Assert-True (($applyUpd.Conflicts -contains '.agents/skills/starter-check') -and ([IO.File]::ReadAllText($customStarter) -ceq '# Custom local starter-check')) 'Locally modified managed skill must be preserved byte-for-byte.'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $hostClean '.agents/skills/remotion-best-practices'))) 'Excluded component must remain excluded after update.'
+        $projAfter = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $hostClean 'docs/memory/project.json')))
+        Assert-True ($projAfter.intent -eq 'commercial_product') 'Founder/project profile must survive updates.'
+
+        # 4. Incompatible release on -Channel main (v3.0.0 requires schema 99) -> blocked cleanly
+        $incompat = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel main
+        Assert-True ($incompat.Status -eq 'incompatible' -and $incompat.Added.Count -eq 0 -and $incompat.Updated.Count -eq 0) 'Incompatible release must block without writing.'
+
+        # 5. Offline / unreachable upstream -> error without touching working install
+        $offline = & $apply -Path $hostClean -UpstreamUrl 'file:///Z:/nonexistent-efes-upstream-repo' -Channel stable
+        Assert-True ($offline.Status -eq 'error' -and $offline.Error -match 'Could not reach' -and ([IO.File]::ReadAllText($customStarter) -ceq '# Custom local starter-check')) 'Offline upstream must fail cleanly and retain working install.'
+
+        # 6. Pre-existing project without EFES + partial legacy install without manifest
+        $preExist = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-preexist')).FullName
+        & git -C $preExist init -q
+        & git -C $preExist config user.name 'Host Dev'
+        & git -C $preExist config user.email 'host@example.invalid'
+        [IO.File]::WriteAllText((Join-Path $preExist 'app.py'), "print('host')`n", $utf8NoBom)
+        [IO.File]::WriteAllText((Join-Path $preExist 'AGENTS.md'), "# Host custom rules`nKeep host app.`n", $utf8NoBom)
+        & git -C $preExist add -A
+        & git -C $preExist commit -q -m 'host initial'
+        $hostHeadBefore = (& git -C $preExist rev-parse HEAD).Trim()
+        $prePlan = & $apply -Path $preExist -Mode Check
+        $preAgents = $prePlan.UpdatePlan.Items | Where-Object Id -eq 'instructions:AGENTS.md'
+        Assert-True ($preAgents.State -eq 'unknown') 'Unrecognized host AGENTS.md without manifest must be classified unknown.'
+        $preApplied = & $apply -Path $preExist -Goal 'Adopt EFES.'
+        Assert-True (((& git -C $preExist rev-parse HEAD).Trim() -ceq $hostHeadBefore) -and ([IO.File]::ReadAllText((Join-Path $preExist 'app.py')) -ceq "print('host')`n") -and ([IO.File]::ReadAllText((Join-Path $preExist 'AGENTS.md')) -ceq "# Host custom rules`nKeep host app.`n")) 'Host code, Git history, and custom AGENTS.md must remain untouched.'
+
+        # 7. Interrupted update journal recovery & rollback
+        $txTest = Start-EfesTransaction $hostClean
+        $targetFile = 'docs/memory/context.md'
+        $origContext = [IO.File]::ReadAllText((Join-Path $hostClean $targetFile))
+        Backup-EfesTxFile $txTest $hostClean $targetFile
+        [IO.File]::WriteAllText((Join-Path $hostClean $targetFile), 'CORRUPTED MID-UPDATE', $utf8NoBom)
+        Backup-EfesTxFile $txTest $hostClean 'docs/efes/half-written.txt'
+        [IO.File]::WriteAllText((Join-Path $hostClean 'docs/efes/half-written.txt'), 'partial', $utf8NoBom)
+        # Next Apply-Efes call must recover automatically before planning
+        $afterCrash = & $apply -Path $hostClean -Mode Check -UpstreamUrl $upRepo -Ref v1.1.0
+        Assert-True ($afterCrash.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext) -and -not (Test-Path -LiteralPath (Join-Path $hostClean 'docs/efes/half-written.txt'))) 'Interrupted update journal must roll back modified and half-added files automatically.'
+        Write-Output 'PASS Smart Version Control: SemVer stable resolution, 3-way diff, exclusions, incompatibility, offline, legacy, and rollback'
+    } finally {
+        $env:PATH = $savedPathForUpdate
+    }
     }
 
     if ($Scope -in @('All', 'Upgrades')) {

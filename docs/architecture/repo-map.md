@@ -8,7 +8,7 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | --- | --- | --- |
 | `AGENTS.md` | Canonical repository rules (`§0`–`§11`) | Thin pointers: `CLAUDE.md`, `GEMINI.md`, `README.txt` |
 | `EFES.md` | Assistant setup procedure | User guides: `README.md`, `HOW-TO-USE.md` |
-| `scripts/Apply-Efes.ps1` | Non-destructive starter installer | `Set-ProjectInstructions`, `Add-ProjectSkill`, `Update-EfesSkill`, `Initialize-Graphify`, `Initialize-CodeMap` |
+| `scripts/Apply-Efes.ps1` | Non-destructive starter installer & self-update entry point | `Set-ProjectInstructions`, `Add-ProjectSkill`, `Update-EfesSkill`, `Initialize-Graphify`, `Initialize-CodeMap`; update engine in `scripts/EfesUpdate.ps1`; release metadata in `efes-release.json` |
 | `skills/efes-code-map/` | Local Graphify wrapper and helpers | `Query-CodeMap.ps1`, `Update-CodeMap.ps1`, `GraphifyCli.ps1` (`Get-EfesPackageManager`, `Get-EfesGraphify`, `Get-EfesMapFiles`, `Invoke-EfesGraphify`, `Get-EfesIndexSnapshot`, `Compare-EfesIndexSnapshots`, `Repair-EfesInterruptedMapSwap`) |
 | `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/smart-routing/design-routes.json`, `skills/smart-routing/founder-routes.json`, `skills/design-chief/SKILL.md`, `skills/founder/SKILL.md`, `skills/efficient-codebase-navigation/SKILL.md`, `skills/wrap-session/SKILL.md` |
 | `templates/project/` | Starter payloads copied to target repos | `templates/project/AGENTS.md`, `templates/project/CLAUDE.md` |
@@ -16,8 +16,8 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `benchmarks/token-cost/` | Paired context benchmark and independent fixture graders | `Run-Benchmark.ps1`, `manifest.json`, `tests/Test-TokenBenchmark.ps1` |
 | `docs/memory/` | Living session handoff and project intent | `context.md`, `progress.md`, `progress-archive.md`, `decisions.md`, `project.json` |
 | `docs/process/` | Workflow, conventions, security, routing | `ai-session-protocol.md`, `workflow.md`, `conventions.md`, `definition-of-done.md`, `security.md`, `model-routing.md`, `efes-dev-policy.md` |
-| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `incremental-indexing.md`, `design-chief.md`, `founder-skill.md` |
-| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0018` + `_template.md` |
+| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `incremental-indexing.md`, `self-update.md`, `design-chief.md`, `founder-skill.md` |
+| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0019` + `_template.md` |
 | `SECURITY.md` | Security reporting entry point | Full policy in `docs/process/security.md` |
 
 ## Module boundaries and single sources of truth

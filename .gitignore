@@ -41,5 +41,6 @@ coverage/
 /.claude/skills/
 /graphify-out/
 /docs/memory/checkpoints/
+/.efes-update-*/
 /docs/efes/superpowers-LICENSE.txt
 /docs/efes/ponytail-LICENSE.txt

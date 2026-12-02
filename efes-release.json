@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/Lnchol/efes.git",
+  "version": "0.8.0",
+  "minHostManifestSchema": 1,
+  "maxHostManifestSchema": 1,
+  "breaking": false,
+  "channels": {
+    "stable": "tags/v*",
+    "main": "refs/heads/main"
+  }
+}

@@ -2,6 +2,9 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Track installed EFES release/component hashes in `docs/efes/manifest.json` (`efes-release.json` upstream) with 7-state 3-way diffing, dry-run planning, declarative-only remote caching, and journaled rollback in `Apply-Efes.ps1`.
+  [ADR-0019](../architecture/adr/0019-smart-version-control-and-self-update.md)
+
 - Ship an optional native Founder skill gated by explicit `docs/memory/project.json` intent (`commercial_product` / `external_user_product`), lazy-loaded references, and strict Observed-vs-Simulated boundaries; keep disabled for EFES and unknown/personal projects.
   [ADR-0018](../architecture/adr/0018-founder-product-validation-skill.md)
 
