@@ -50,3 +50,10 @@ pwsh -NoProfile -File ./tests/Invoke-DesignRoutingComparison.ps1 -BaselineRoot '
 The [Fieldwork fixture](../../tests/fixtures/design-routing-eval/README.md) fixes the prompts, starting bytes, behavior checks, and rubric. The comparison defaults to `gpt-5.6-sol` at low effort with a ten-minute session cap and the same workspace-write settings per arm. Design runs baseline first and QA runs the new workflow first. The default evaluator requires Node.js 22+ and Edge. Model transcripts, usage counters, scope checks, and independent browser evidence remain in the output directory. Claims about skill reads distinguish observed trace commands from session self-report.
 
 One pair per task is a pilot. Record failures and unavailable metrics. Compare total tokens including cached input and also uncached input plus output. Cost conclusions depend on rates and on more measured tasks.
+
+
+### 2026-12-02 pilot
+
+The initial matched design and QA pairs completed four model sessions. Both arms passed their two independent host browser and file-scope checks. Across the two pairs, reported total tokens were 1,461,674 baseline and 1,440,101 candidate. Uncached input plus output was 89,386 and 104,677. Agent latency totaled 420.730 and 397.433 seconds. A new QA run loaded only its browser advisor, and the initial design run omitted Frontend Design. The CLI sandbox blocked browser startup in both arms. The host grader verified the fixes and reproduced the frozen keyboard defect.
+
+A separate design rerun after strengthening the phase-selection instructions verified that the three relevant design roles loaded and passed both browser viewports using the host grader. It had no matched baseline rerun. These samples do not establish token savings. Live discovery was confirmed on Codex. Both installed layouts were tested on disk.

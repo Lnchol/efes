@@ -142,7 +142,10 @@ function Set-ProjectInstructions([string] $Name) {
             $digest = Get-NormalizedTextHash $trimmed
             if ($digest -in @(
                 '818ABD60F51A796A361A0580FD9071E9FCBA3287B202121E096679206722D384',
-                'A7D67FA2F31BE5BA9DAD97E141482F2C6B95B8C230DA9C90D65DA0F2FDDF8E7F'
+                'A7D67FA2F31BE5BA9DAD97E141482F2C6B95B8C230DA9C90D65DA0F2FDDF8E7F',
+                '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
+                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A',
+                '1716B772F3F9B90A8F9381B231C68A990A315A550110F2CAF908B36666E90F83'
             )) {
                 $next = if ($queryReady) { $template } else { $withoutQuery }
                 Update-ProjectText $item.FullName $before $next
@@ -150,12 +153,7 @@ function Set-ProjectInstructions([string] $Name) {
                 return
             }
             if (-not $queryReady -or ($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
-            $known = $digest -in @(
-                '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
-                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A',
-                '1716B772F3F9B90A8F9381B231C68A990A315A550110F2CAF908B36666E90F83'
-            )
-            if ($trimmed -ceq $withoutQuery.Trim()) { $known = $true }
+            $known = $trimmed -ceq $withoutQuery.Trim()
             if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
                 $conflicts.Add($Name)
                 return

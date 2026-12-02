@@ -23,7 +23,7 @@ If `Graphify.Status` is `missing`, offer to install the standalone `graphifyy` C
 
 - Open a fresh client session if the current one cached project rules or skills. Start each coding task with the bounded `efes-code-map` query when the map covers the checkout. Use targeted search when Graphify is unavailable or unhelpful.
 - Use `smart-routing` before assigning workers. Verify the newest eligible model generation for the assignment and at least high reasoning effort. Pass source-confirmed file and symbol references. Use `wrap-session` at handoff.
-- Use `design-chief` for substantial interface design or independent UI review. Smart Routing covers the Design Chief worker requirements and inline fallback.
+- Use `smart-routing` for material UI changes, standalone design review, programmatic video, and browser QA. It selects the Chief and relevant advisors with an inline default.
 - For local Superpowers references, load the project skill by name or read its local `SKILL.md`. Use the workflows your client supports.
 
 The [project interview](./docs/process/project-interview.md) is a reference for choices that arise. See the [Graphify-first spec](./docs/features/graphify-first.md) for the rollout checks.

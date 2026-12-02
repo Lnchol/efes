@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Design Chief and Advisor Smart Routing
+
+Added the shared design route table, inline project trigger, and scoped pinned Impeccable, Anthropic, and Remotion bundles. Setup upgrades recognized stock rules with or without the map helper and preserves project-owned skills. Both PowerShell editions passed 22/22 scenarios with Graphify. Codex discovered four enabled local design skills.
+
+The initial four-run design and QA pilot passed the independent host browser and file-scope checks. Uncached input plus output increased 17.1% across two pairs. The original design run skipped Frontend Design. A targeted follow-up after clarifying role loading opened all three applicable design skills and passed the independent Edge checks at both widths. The CLI sandbox blocked browser startup and host verification supplied the screenshots. See the [feature spec and pilot](../features/design-advisor-routing.md).
+
+Next step: Repeat matched samples before using token savings as a reason to roll out the advisor workflow.
+
 ## 2026-12-01 — Fix CI exit code and Node 24 checkout action
 
 Fixed a CI failure in `tests/Test-Efes.ps1` where the expected corrupt-Git-index test left `$global:LASTEXITCODE = 128`, causing GitHub Actions' dot-sourced `pwsh` runner to exit non-zero after all 15 base tests passed. Reset `$global:LASTEXITCODE = 0` after the expected failure and before clean exit, and updated `.github/workflows/ci.yml` from `actions/checkout@v4` (deprecated Node 20) to `actions/checkout@v6` (`node24`).

@@ -104,7 +104,7 @@ try {
             Assert-True ((Get-FileHash -LiteralPath $file.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $claudeSkill $suffix)).Hash) "Native design bundles differ for $name/$suffix."
         }
     }
-    Assert-True ($rules -match 'material UI|substantial interface') 'Fresh project guidance must activate inline design routing.'
+    Assert-True ($rules -match 'material UI changes, standalone design review, programmatic video, browser QA') 'Fresh project guidance must activate inline design routing, including standalone review.'
     Write-Output 'PASS design route scope, role exclusions, and native advisor bundles'
 
     $advisorUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'advisor upgrade')).FullName
@@ -141,6 +141,11 @@ try {
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($withoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'material UI' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade the exact old routing rule without enabling an unavailable map helper.'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination $noMapRules -Force
+    $olderWithoutMap = & $apply -Path $blockedMapUpgrade
+    $guidance = [IO.File]::ReadAllText($noMapRules)
+    Assert-True (($olderWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'standalone design review' -and
+        $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade any recognized stock rules when map helpers are unavailable.'
     Write-Output 'PASS generated design routing upgrade without an available map helper'
 
     $upgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design chief upgrade')).FullName

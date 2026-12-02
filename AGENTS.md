@@ -65,7 +65,7 @@ The lead owns the work and uses [Smart Routing](./skills/smart-routing/SKILL.md)
 | Hard build | `hard-task-specialist` | Read and write | Unresolved design or diagnosis |
 | Validate | `validation-runner` | Read | Run checks and report evidence |
 
-Give workers separate ownership; the lead integrates results and owns handoff ([model-routing.md](./docs/process/model-routing.md)). Use [Design Chief](./skills/design-chief/SKILL.md) for substantial UI design/review (delegated requires a current verified model at high effort or higher; otherwise run inline).
+Give workers separate ownership; the lead integrates results and owns handoff ([model-routing.md](./docs/process/model-routing.md)). Use [Smart Routing](./skills/smart-routing/SKILL.md) for material UI changes, standalone design review, programmatic video, and browser QA.
 
 ## 11. Setup gotchas
 

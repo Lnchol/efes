@@ -1,6 +1,6 @@
 ---
 name: smart-routing
-description: Route substantial UI, programmatic video, or browser QA using scoped design skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
+description: Route material UI changes, standalone design review, programmatic video, and browser QA using scoped design skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
 ---
 
 # Smart routing
