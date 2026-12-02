@@ -6,7 +6,9 @@ param(
     [ValidatePattern('^[\w.-]+$')][string] $Model = 'gpt-5.6-sol',
     [ValidateSet('low', 'medium', 'high', 'xhigh')][string] $Effort = 'low',
     [ValidateSet('unelevated', 'elevated', 'mxc')][string] $WindowsSandbox = 'unelevated',
-    [ValidateRange(1, 1800)][int] $TimeoutSeconds = 600
+    [ValidateRange(1, 1800)][int] $TimeoutSeconds = 600,
+    [ValidateSet('all', 'design', 'review')][string] $Task = 'all',
+    [ValidateSet('both', 'baseline', 'new')][string] $Arm = 'both'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,7 +80,8 @@ $schedule = @(
     @{ task = 'review'; arm = 'new' },
     @{ task = 'review'; arm = 'baseline' }
 )
-$common = 'The fixture brief is approved. Complete the task inline with the project-local workflow where applicable. Use the existing workspace-write sandbox and PowerShell file editing commands for permitted source edits. Use no external services or agents. Save agent evidence in the sibling agent-evidence directory, which is writable. Use the actual browser verifier when available. End by listing the project-local skills and supporting guidance you actually consulted and which browser checks you ran.'
+$schedule = @($schedule | Where-Object { ($Task -eq 'all' -or $_.task -eq $Task) -and ($Arm -eq 'both' -or $_.arm -eq $Arm) })
+$common ='The fixture brief is approved. Complete the task inline with the project-local workflow where applicable. Use the existing workspace-write sandbox and PowerShell file editing commands for permitted source edits. Use no external services or agents. Save agent evidence in the sibling agent-evidence directory, which is writable. Use the actual browser verifier when available. End by listing the project-local skills and supporting guidance you actually consulted and which browser checks you ran.'
 [pscustomobject]@{
     baselineRevision=$baselineRevision; model=$Model; effort=$Effort; cli=$cli; node=$nodeVersion
     windowsSandbox=$WindowsSandbox; timeoutSeconds=$TimeoutSeconds; schedule=$schedule

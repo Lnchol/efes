@@ -9,9 +9,9 @@ description: Route substantial UI, programmatic video, or browser QA using scope
 
 Use this section for substantial UI work, explicit design review, a video deliverable, or browser-based QA. Small styling changes, ordinary CSS animations, backend work, and unrelated tasks continue directly or through the normal delegation route. An explicit browser QA deliverable still applies to a small change.
 
-Evaluate [the design route table](design-routes.json) against the task. Select each role once when every fact in any of its clauses is true. Absent or unknown facts are false.
+Open [design-routes.json](design-routes.json) first. Match each role when every fact in any of its clauses is true. Treat absent facts as false. List the selected roles before starting, then open each selected SKILL.md once at the start of its phase. Record any selected entry that is unavailable.
 
-- **materialUi** asks to create or materially redesign an interface, flow, or visual system. **materialReview** asks for a substantial design review or a UI bug that requires a material design decision.
+- **materialUi** asks to create or materially change an interface, primary interaction flow, or visual system. Adding a major user-facing control and its states can qualify even in one file. **materialReview** asks for a substantial design review or a UI bug that requires a material design decision.
 - **video** calls for a programmatic video, composition, or motion graphic. **brandDirection** means the video needs a visual direction decision.
 - **browserQa** calls for web interaction testing or a browser bug reproduction. **runnableWebUi** means a supported web target can be exercised. Recheck availability after implementation.
 
