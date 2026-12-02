@@ -1,0 +1,37 @@
+diff --git a/scripts/Apply-Efes.ps1 b/scripts/Apply-Efes.ps1
+index 9692790f7425d1d76b9f778a47385f53ef1e44b6..a2d86f5edc3e4c31a3c376b679a3b858e91b5473 100644
+--- a/scripts/Apply-Efes.ps1
++++ b/scripts/Apply-Efes.ps1
+@@ -85,7 +85,7 @@ function Add-ProjectFile([string] $Relative, [string] $Text) {
+         $destination = Resolve-ProjectPath $Relative -CreateParents
+         $item = Get-ProjectItem $Relative
+         Assert-RegularItem $item $false
+-        if ($item) { $conflicts.Add($Relative); return }
++        if ($item) { $preserved.Add($Relative); return }
+         $stream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew)
+         try {
+             $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
+diff --git a/tests/Test-Efes.ps1 b/tests/Test-Efes.ps1
+index da51e514d1b08c6d75938db52a4cdbe0ced0c749..6a29ad3cd48d5af47bb87e9a767683c328b68225 100644
+--- a/tests/Test-Efes.ps1
++++ b/tests/Test-Efes.ps1
+@@ -51,6 +51,19 @@ try {
+     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
+     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
+     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
++
++    $customRoot = Join-Path $root 'custom memory'
++    $customContext = Join-Path $customRoot 'docs/memory/context.md'
++    $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $customContext))
++    [IO.File]::WriteAllText($customContext, "# Project context`r`n`r`nKeep this text.`r`n", [Text.UTF8Encoding]::new($true))
++    $customHash = (Get-FileHash -LiteralPath $customContext).Hash
++    $customSetup = & $apply -Path $customRoot -Goal 'Use a different goal.'
++    $contextPath = 'docs/memory/context.md'
++    Assert-True ((Get-FileHash -LiteralPath $customContext).Hash -eq $customHash) 'Project-owned context must keep its exact bytes.'
++    Assert-True ($customSetup.Preserved -contains $contextPath -and $customSetup.Conflicts -notcontains $contextPath -and
++        $customSetup.Added -notcontains $contextPath -and $customSetup.Updated -notcontains $contextPath) 'Project-owned context must appear only in Preserved.'
++    Write-Output 'PASS project-owned starter context is reported as preserved'
++
+     $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
+     Assert-True ($again.Added.Count -eq 0 -and $again.Updated.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
+     Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw) -eq $context) 'Setup replaced the handoff on a repeat run.'

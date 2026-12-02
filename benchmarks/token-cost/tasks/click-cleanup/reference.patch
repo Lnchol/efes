@@ -1,0 +1,78 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index f6f60b8..dc07357 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -545,7 +545,10 @@ class CliRunner:
+ 
+     @contextlib.contextmanager
+     def isolated_filesystem(
+-        self, temp_dir: str | os.PathLike[str] | None = None
++        self,
++        temp_dir: str | os.PathLike[str] | None = None,
++        *,
++        cleanup: bool | None = None,
+     ) -> cabc.Iterator[str]:
+         """A context manager that creates a temporary directory and
+         changes the current working directory to it. This isolates tests
+@@ -553,12 +556,17 @@ class CliRunner:
+         interfering with each other.
+ 
+         :param temp_dir: Create the temporary directory under this
+-            directory. If given, the created directory is not removed
+-            when exiting.
++            directory. By default, the created directory is retained on
++            exit when a parent directory is given.
++        :param cleanup: Whether to remove the created directory on exit.
++            If None, remove it only when temp_dir is None.
+ 
+         .. versionchanged:: 8.0
+             Added the ``temp_dir`` parameter.
+         """
++        if cleanup is None:
++            cleanup = temp_dir is None
++
+         cwd = os.getcwd()
+         dt = tempfile.mkdtemp(dir=temp_dir)
+         os.chdir(dt)
+@@ -568,7 +576,7 @@ class CliRunner:
+         finally:
+             os.chdir(cwd)
+ 
+-            if temp_dir is None:
++            if cleanup:
+                 import shutil
+ 
+                 try:
+diff --git a/tests/test_testing.py b/tests/test_testing.py
+index 11fe29d..17a21f7 100644
+--- a/tests/test_testing.py
++++ b/tests/test_testing.py
+@@ -440,6 +440,28 @@ def test_isolated_runner_custom_tempdir(runner, tmp_path):
+     os.rmdir(d)
+ 
+ 
++@pytest.mark.parametrize("cleanup", [False, True])
++def test_isolated_runner_cleanup_override(runner, tmp_path, cleanup):
++    cwd = os.getcwd()
++
++    with runner.isolated_filesystem(temp_dir=tmp_path, cleanup=cleanup) as d:
++        assert os.getcwd() == d
++
++    assert os.getcwd() == cwd
++    assert os.path.exists(d) == (not cleanup)
++
++
++def test_isolated_runner_cleanup_on_error(runner, tmp_path):
++    cwd = os.getcwd()
++
++    with pytest.raises(RuntimeError, match="within context"):
++        with runner.isolated_filesystem(temp_dir=tmp_path, cleanup=True) as d:
++            raise RuntimeError("within context")
++
++    assert os.getcwd() == cwd
++    assert not os.path.exists(d)
++
++
+ def test_isolation_stderr_errors():
+     """Writing to stderr should escape invalid characters instead of
+     raising a UnicodeEncodeError.

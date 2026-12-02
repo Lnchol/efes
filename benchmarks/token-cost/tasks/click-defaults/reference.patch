@@ -1,0 +1,47 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index 04bf0f6..57f549c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -322,7 +322,7 @@ class Context:
+             and parent is not None
+             and parent.default_map is not None
+         ):
+-            default_map = parent.default_map
++            default_map = parent.default_map.get(info_name)
+ 
+         self.default_map: cabc.MutableMapping[str, t.Any] | None = default_map
+ 
+diff --git a/tests/test_defaults.py b/tests/test_defaults.py
+index 31eee84..b94cd06 100644
+--- a/tests/test_defaults.py
++++ b/tests/test_defaults.py
+@@ -110,3 +110,29 @@ def test_shared_param_prefers_first_default(runner):
+     assert "red" in result.output
+     result = runner.invoke(prefers_red, ["--green"])
+     assert "green" in result.output
++
++
++def test_nested_default_map(runner):
++    @click.group()
++    def cli():
++        pass
++
++    @cli.group()
++    def group():
++        pass
++
++    @group.command()
++    @click.option("--count", default=10)
++    def child(count):
++        click.echo(count)
++
++    defaults = {"count": 99, "group": {"child": {"count": 0}}}
++    result = runner.invoke(cli, ["group", "child"], default_map=defaults)
++    assert result.exit_code == 0
++    assert result.output == "0\n"
++
++    result = runner.invoke(
++        cli, ["group", "child", "--count", "2"], default_map=defaults
++    )
++    assert result.exit_code == 0
++    assert result.output == "2\n"

@@ -1,0 +1,13 @@
+diff --git a/scripts/Apply-Efes.ps1 b/scripts/Apply-Efes.ps1
+index a2d86f5..9692790 100644
+--- a/scripts/Apply-Efes.ps1
++++ b/scripts/Apply-Efes.ps1
+@@ -85,7 +85,7 @@ function Add-ProjectFile([string] $Relative, [string] $Text) {
+         $destination = Resolve-ProjectPath $Relative -CreateParents
+         $item = Get-ProjectItem $Relative
+         Assert-RegularItem $item $false
+-        if ($item) { $preserved.Add($Relative); return }
++        if ($item) { $conflicts.Add($Relative); return }
+         $stream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew)
+         try {
+             $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
