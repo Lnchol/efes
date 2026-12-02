@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Release EFES v1.0.0
+
+Bumped `efes-release.json` to `1.0.0`, tagged `v1.0.0`, pushed `main` and `v1.0.0` to `origin` (`Lnchol/efes`), and published GitHub Release `v1.0.0` enabling `-Channel stable` self-update resolution.
+
+Verified full dual-shell CI-equivalent regression suite (`pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify` and `powershell.exe -NoProfile -File ./tests/Test-Efes.ps1` -> `DUAL_TEST_EXIT_CODES=0,0`).
+
+Next step: Downstream projects can adopt or update to `v1.0.0` via `Apply-Efes.ps1 -Channel stable` (`-DryRun` to preview first).
+
 ## 2026-12-02 — Removed Graphify + Gemini semantic integration
 
 Removed all Gemini semantic extraction code, scripts, config fields, docs, ADR, and tests from the Graphify integration (`Manage-GeminiSecret.ps1`, `docs/features/graphify-gemini-integration.md`, `ADR-0020`, `docs/memory/project.json` `graphify` block, and Gemini logic in `GraphifyCli.ps1`, `Update-CodeMap.ps1`, `SKILL.md`, `Apply-Efes.ps1`, and `Test-Efes.ps1`). Kept local deterministic AST incremental indexing, Smart Version Control (`06028e5`), Founder skill, prior stock upgrade hashes, and `graphify 0.9.125` starter-metadata exclusions (`.efes-update-*/`, `docs/efes/`, `docs/memory/project.json`).
