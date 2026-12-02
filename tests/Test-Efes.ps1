@@ -126,6 +126,19 @@ try {
     Assert-True (($advisorUpgradeResult.Conflicts -contains '.agents/skills/frontend-design') -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Preserve an existing customized advisor.'
     Write-Output 'PASS known design guidance upgrades and customized advisor preservation'
 
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-quality-first.md') -Destination $priorRouter -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-quality-first.md') -Destination $priorChief -Force
+    $qualityUpgrade = & $apply -Path $advisorUpgrade
+    foreach ($name in @('smart-routing', 'design-chief')) {
+        $path = ".agents/skills/$name"
+        Assert-True ($qualityUpgrade.Updated -contains $path) "Upgrade $name to the current design guidance."
+        $actual = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade "$path/SKILL.md")).Hash
+        $expected = (Get-FileHash -LiteralPath (Join-Path $fresh "$path/SKILL.md")).Hash
+        Assert-True ($actual -eq $expected) "Upgraded $name must match a fresh install."
+    }
+    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Design guidance upgrades must preserve custom advisor content.'
+    Write-Output 'PASS quality-first guidance upgrades existing design bundles'
+
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {
         $reserved = Join-Path $blockedMapUpgrade "$native/skills/efes-code-map"

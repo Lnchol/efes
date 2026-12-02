@@ -2,11 +2,11 @@
 
 Material interface, video, and browser validation work enters through Smart Routing. The baseline router continues to handle work outside those categories.
 
-One table in the Smart Routing bundle owns the mapping from task facts to role order. The lead determines the facts from the requested deliverable. The Chief owns the brief and a single final design review. Frontend Design, Remotion, and Web App Testing supply implementation or validation advice in their own phases. A design role can be applied inline, and an eligible worker can take an isolated assignment through the existing provider-specific access controls. Product requirements and accessibility determine the acceptance criteria.
+One table in the Smart Routing bundle owns the mapping from task facts to role order. The lead determines the facts from the requested deliverable. The Chief owns the brief and assesses whether the delivered experience meets the agreed quality bar. Frontend Design, Remotion, and Web App Testing supply implementation or validation advice in their own phases. A design role can be applied inline, and an eligible worker can take an isolated assignment through the existing provider-specific access controls. Product requirements and accessibility determine the acceptance criteria.
 
 Local native skills reuse pinned upstream reference text. The installer copies their reviewed files, preserves customized copies, and upgrades recognized Efes routing and Chief versions. Existing code-map availability controls its own startup instruction. The install adds zero executable upstream dependencies, and use of project tooling remains subject to client permissions.
 
-Acceptance requires exact routing and exclusion checks, skill discovery and installer regressions, runnable UI implementation and QA evidence, and a paired comparison against the current starter. See the upstream provenance and update notes added with the installed bundles.
+Acceptance requires correct routing and exclusions, skill discovery and installer regressions, and verified design and browser quality when the target is runnable. See the upstream provenance and update notes added with the installed bundles.
 
 ## Routing
 
@@ -20,7 +20,7 @@ Acceptance requires exact routing and exclusion checks, skill discovery and inst
 | Backend or maintenance | Ordinary Smart Routing |
 | Mixed request | Apply the relevant clauses in order and deduplicate roles |
 
-The [shared table](../../skills/smart-routing/design-routes.json) is applied to task facts by the lead and exercised directly by the starter tests. A small or ordinary route skips the advisor bodies. For a selected route, agree on one brief of about 250 words and read the matching reference section within a 2,000-token instruction budget per phase. Run one final review and, if needed, one focused correction and retest. Use existing worker roles only for separately owned work or an independent review with a verified current model and high effort or higher.
+The [shared table](../../skills/smart-routing/design-routes.json) is applied to task facts by the lead and exercised directly by the starter tests. A small or ordinary route skips the advisor bodies. For a selected route, share a brief with enough detail to align the work and read the references needed to meet it. Prioritize clarity, accessibility, and professional finish. Correct material issues and recheck the affected states until the agreed quality bar is met or a concrete blocker remains. Use existing worker roles only for separately owned work or an independent review with a verified current model and high effort or higher.
 
 ## Sources and permissions
 
@@ -49,7 +49,7 @@ pwsh -NoProfile -File ./tests/Invoke-DesignRoutingComparison.ps1 -BaselineRoot '
 
 The [Fieldwork fixture](../../tests/fixtures/design-routing-eval/README.md) fixes the prompts, starting bytes, behavior checks, and rubric. The comparison defaults to `gpt-5.6-sol` at low effort with a ten-minute session cap and the same workspace-write settings per arm. Design runs baseline first and QA runs the new workflow first. The default evaluator requires Node.js 22+ and Edge. Model transcripts, usage counters, scope checks, and independent browser evidence remain in the output directory. Claims about skill reads distinguish observed trace commands from session self-report.
 
-One pair per task is a pilot. Record failures and unavailable metrics. Compare total tokens including cached input and also uncached input plus output. Cost conclusions depend on rates and on more measured tasks.
+One pair per task is a pilot. Record failures and unavailable metrics. Use token and latency measurements as operational telemetry. Design readiness follows the quality checks and review evidence.
 
 
 ### 2026-12-02 pilot
