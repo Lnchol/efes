@@ -46,189 +46,31 @@ function Get-EfesMapFiles([string] $Path, [string] $ProjectRoot) {
     if ($entries.Count) { [pscustomobject]@{ Graph = $files['graph.json']; Entries = $entries } }
 }
 
-function Protect-EfesRedactedText([string] $Text, [string] $Secret = $null) {
-    if ([string]::IsNullOrEmpty($Text)) { return '' }
-    $clean = $Text
-    if (-not [string]::IsNullOrEmpty($Secret)) {
-        $clean = $clean.Replace($Secret, '[REDACTED_API_KEY]')
+function Invoke-EfesGraphify([string] $Executable, [string[]] $Arguments, [hashtable] $Environment = $null) {
+    $saved = @{}
+    $overrides = @{
+        GRAPHIFY_NO_AUTO_REFRESH = '1'
+        GRAPHIFY_QUERY_LOG_DISABLE = '1'
     }
-    $clean = [regex]::Replace($clean, 'AIza[0-9A-Za-z_\-]{20,}', '[REDACTED_API_KEY]')
-    return $clean
-}
-
-function Format-EfesWinArg([string] $Arg) {
-    if ($null -eq $Arg -or $Arg.Length -eq 0) { return '""' }
-    if ($Arg -notmatch '[\s"]') { return $Arg }
-    '"' + ($Arg -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
-}
-
-function Invoke-EfesGraphify(
-    [string] $Executable,
-    [string[]] $Arguments,
-    [hashtable] $Environment = $null,
-    [string] $GeminiSecret = $null,
-    [int] $TimeoutSeconds = 0
-) {
-    $info = [Diagnostics.ProcessStartInfo]::new()
-    $ext = [IO.Path]::GetExtension($Executable)
-    $argString = (@($Arguments | ForEach-Object { Format-EfesWinArg $_ }) -join ' ')
-    if ($ext -ieq '.cmd' -or $ext -ieq '.bat') {
-        $info.FileName = if ($env:ComSpec) { $env:ComSpec } else { 'cmd.exe' }
-        $info.Arguments = "/d /c `"`"$Executable`" $argString`""
-    } else {
-        $info.FileName = $Executable
-        $info.Arguments = $argString
-    }
-    $info.WorkingDirectory = (Get-Location).ProviderPath
-    $info.UseShellExecute = $false
-    $info.CreateNoWindow = $true
-    $info.RedirectStandardOutput = $true
-    $info.RedirectStandardError = $true
-
-    # Strip all third-party cloud provider keys so no silent paid or alternative fallback can occur.
-    foreach ($blocked in @('GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY', 'MOONSHOT_API_KEY')) {
-        if ($info.EnvironmentVariables.ContainsKey($blocked)) { $info.EnvironmentVariables.Remove($blocked) }
-    }
-    $info.EnvironmentVariables['GRAPHIFY_NO_AUTO_REFRESH'] = '1'
-    $info.EnvironmentVariables['GRAPHIFY_QUERY_LOG_DISABLE'] = '1'
     if ($Environment) {
-        foreach ($key in $Environment.Keys) {
-            if ($null -eq $Environment[$key]) {
-                if ($info.EnvironmentVariables.ContainsKey($key)) { $info.EnvironmentVariables.Remove($key) }
-            } else {
-                $info.EnvironmentVariables[$key] = [string] $Environment[$key]
-            }
-        }
+        foreach ($key in $Environment.Keys) { $overrides[$key] = $Environment[$key] }
     }
-    if (-not [string]::IsNullOrEmpty($GeminiSecret)) {
-        $info.EnvironmentVariables['GEMINI_API_KEY'] = $GeminiSecret
+    foreach ($key in $overrides.Keys) {
+        $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+        [Environment]::SetEnvironmentVariable($key, $overrides[$key], 'Process')
     }
-
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $info
-    $timedOut = $false
+    $ErrorActionPreference = 'SilentlyContinue'
+    $PSNativeCommandUseErrorActionPreference = $false
     try {
-        $null = $process.Start()
-        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
-        $stderrTask = $process.StandardError.ReadToEndAsync()
-        if ($TimeoutSeconds -gt 0) {
-            $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
-            if ($timedOut -and -not $process.HasExited) {
-                try { $process.Kill() } catch { }
-            }
-        } else {
-            $process.WaitForExit()
-        }
-        $null = [Threading.Tasks.Task]::WaitAll(@($stdoutTask, $stderrTask), 5000)
-        $outText = if ($stdoutTask.IsCompleted -and -not $stdoutTask.IsFaulted) { $stdoutTask.Result.TrimEnd("`r", "`n") } else { '' }
-        $errText = if ($stderrTask.IsCompleted -and -not $stderrTask.IsFaulted) { $stderrTask.Result.TrimEnd("`r", "`n") } else { '' }
-        [pscustomobject]@{
-            ExitCode = if ($timedOut) { 124 } else { $process.ExitCode }
-            Output = (Protect-EfesRedactedText $outText $GeminiSecret)
-            Stderr = (Protect-EfesRedactedText $errText $GeminiSecret)
-            TimedOut = $timedOut
-        }
+        $output = & $Executable @Arguments 2>$null
+        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join [Environment]::NewLine) }
     } catch {
-        [pscustomobject]@{
-            ExitCode = 1
-            Output = ''
-            Stderr = (Protect-EfesRedactedText $_.Exception.Message $GeminiSecret)
-            TimedOut = $false
-        }
+        [pscustomobject]@{ ExitCode = 1; Output = '' }
     } finally {
-        if ($info.EnvironmentVariables.ContainsKey('GEMINI_API_KEY')) { $info.EnvironmentVariables.Remove('GEMINI_API_KEY') }
-        $process.Dispose()
-    }
-}
-
-function Get-EfesGeminiSecretPath([string] $Override = $null) {
-    if (-not [string]::IsNullOrWhiteSpace($Override)) { return $Override }
-    $base = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
-    return (Join-Path $base 'efes/secrets/gemini-api-key.dpapi')
-}
-
-function Read-EfesGeminiSecretBytes([string] $SecretPath = $null) {
-    $path = Get-EfesGeminiSecretPath $SecretPath
-    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-    if (-not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
-    try {
-        Add-Type -AssemblyName System.Security
-        $blob = [IO.File]::ReadAllBytes($item.FullName)
-        $entropy = [Text.Encoding]::UTF8.GetBytes('efes-graphify-gemini-v1')
-        $bytes = [Security.Cryptography.ProtectedData]::Unprotect(
-            $blob,
-            $entropy,
-            [Security.Cryptography.DataProtectionScope]::CurrentUser
-        )
-        try {
-            $value = [Text.Encoding]::UTF8.GetString($bytes)
-            if ([string]::IsNullOrWhiteSpace($value)) { return $null }
-            return $value
-        } finally {
-            if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
-        }
-    } catch { return $null }
-}
-
-function Resolve-EfesGeminiCredential([string] $SecretPath = $null, [string] $KeySource = 'Auto') {
-    $effective = if ($KeySource -eq 'Auto' -and -not [string]::IsNullOrWhiteSpace($SecretPath)) { 'Dpapi' } else { $KeySource }
-    if ($effective -eq 'Auto' -or $effective -eq 'Env') {
-        foreach ($scope in @('Process', 'User', 'Machine')) {
-            try {
-                $target = [Enum]::Parse([EnvironmentVariableTarget], $scope)
-                $envVal = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY', $target)
-                if (-not [string]::IsNullOrWhiteSpace($envVal)) {
-                    return [pscustomobject]@{ Value = $envVal.Trim(); Source = "env:$scope" }
-                }
-            } catch { continue }
+        foreach ($key in $saved.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process')
         }
     }
-    if ($effective -eq 'Auto' -or $effective -eq 'Dpapi') {
-        $dpapiVal = Read-EfesGeminiSecretBytes $SecretPath
-        if (-not [string]::IsNullOrWhiteSpace($dpapiVal)) {
-            return [pscustomobject]@{ Value = $dpapiVal.Trim(); Source = 'dpapi' }
-        }
-    }
-    return [pscustomobject]@{ Value = $null; Source = 'none' }
-}
-
-function Get-EfesGeminiSecretStatus([string] $SecretPath = $null, [string] $KeySource = 'Auto') {
-    $cred = Resolve-EfesGeminiCredential $SecretPath $KeySource
-    try {
-        if ($cred -and -not [string]::IsNullOrEmpty($cred.Value)) {
-            $fp = (Get-EfesTextSha256 $cred.Value).Substring(0, 8)
-            return [pscustomobject]@{ Configured = $true; Source = $cred.Source; Fingerprint = $fp }
-        }
-        return [pscustomobject]@{ Configured = $false; Source = 'none'; Fingerprint = $null }
-    } finally {
-        $cred = $null
-    }
-}
-
-function Get-EfesProjectGraphifyConsent([string] $ProjectRoot) {
-    $default = [pscustomobject]@{
-        SemanticConsent = $false
-        FreeTierAcknowledged = $false
-        Provider = 'gemini'
-        Model = $null
-        KeySource = 'env-first'
-        Allowlist = @()
-    }
-    $path = Get-EfesLocalFile $ProjectRoot 'docs/memory/project.json'
-    if (-not $path) { return $default }
-    try {
-        $parsed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($path))
-        if (-not $parsed -or -not $parsed.graphify) { return $default }
-        $g = $parsed.graphify
-        return [pscustomobject]@{
-            SemanticConsent = ($g.semanticConsent -eq $true)
-            FreeTierAcknowledged = ($g.freeTierAcknowledged -eq $true)
-            Provider = if ($g.provider) { [string]$g.provider } else { 'gemini' }
-            Model = if ($g.model) { [string]$g.model } else { $null }
-            KeySource = if ($g.keySource) { [string]$g.keySource } else { 'env-first' }
-            Allowlist = if ($g.allowlist) { @($g.allowlist | ForEach-Object { [string]$_ }) } else { @() }
-        }
-    } catch { return $default }
 }
 
 function Get-EfesDefaultIgnoreLines {
@@ -237,38 +79,14 @@ function Get-EfesDefaultIgnoreLines {
         '.claude/'
         'graphify-out/'
         '.efes-map-*/'
-        '.efes-update-*/'
-        'docs/efes/'
-        'docs/memory/project.json'
         'docs/memory/checkpoints/'
         '.env'
         '.env.*'
-        '*secret*'
-        '*credential*'
         '*.pem'
         '*.key'
         '*.p12'
         '*.pfx'
-        '*.jks'
-        '*.kdbx'
         '**/*.local.json'
-        '*.m3u'
-        '*.m3u8'
-        '*.xspf'
-        '*.pls'
-        '*.db'
-        '*.sqlite'
-        '*.sqlite3'
-        '*.mdb'
-        '*.accdb'
-        '*.sql'
-        '*.dump'
-        'userdata/'
-        'user-data/'
-        'profiles/'
-        'playlists/'
-        'secrets/'
-        'private/'
         'node_modules/'
         'vendor/'
         '.venv/'
@@ -278,8 +96,6 @@ function Get-EfesDefaultIgnoreLines {
         'build/'
         'out/'
         'target/'
-        'bin/'
-        'obj/'
         'coverage/'
         '.cache/'
         '.tmp/'
@@ -348,25 +164,21 @@ function Test-EfesExcludedPath([string] $Relative, [string[]] $IgnorePatterns = 
     $parts = $norm -split '/'
     $leaf = $parts[-1]
 
-    # Mandatory secret, sensitive-data, IPTV, DB, and generated-file exclusions (always enforced).
+    # Mandatory secret and generated-file exclusions (always enforced).
     $blockedDirs = @(
         '.git', '.agents', '.claude', 'graphify-out', 'node_modules', 'vendor',
-        '.venv', 'venv', '__pycache__', 'dist', 'build', 'out', 'target', 'bin', 'obj',
-        'coverage', '.cache', '.tmp', 'userdata', 'user-data', 'profiles', 'playlists', 'secrets', 'private'
+        '.venv', 'venv', '__pycache__', 'dist', 'build', 'out', 'target',
+        'coverage', '.cache', '.tmp'
     )
     for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
         $seg = $parts[$i]
-        if ($blockedDirs -contains $seg -or $seg -like '.efes-map-*' -or $seg -like '.efes-update-*') { return $true }
+        if ($blockedDirs -contains $seg -or $seg -like '.efes-map-*') { return $true }
     }
-    if ($norm -like 'docs/memory/checkpoints/*' -or $norm -eq 'docs/memory/checkpoints' -or
-        $norm -like 'docs/efes/*' -or $norm -eq 'docs/efes' -or $norm -ieq 'docs/memory/project.json') { return $true }
+    if ($norm -like 'docs/memory/checkpoints/*' -or $norm -eq 'docs/memory/checkpoints') { return $true }
     if ($leaf -ieq '.gitignore' -or $leaf -ieq '.graphifyignore') { return $true }
     if (($leaf -ieq '.env' -or ($leaf -ilike '.env.*' -and $leaf -ine '.env.example')) -or
         $leaf -ilike '*.pem' -or $leaf -ilike '*.key' -or $leaf -ilike '*.p12' -or $leaf -ilike '*.pfx' -or
-        $leaf -ilike '*.jks' -or $leaf -ilike '*.kdbx' -or $leaf -ilike '*.local.json' -or
-        $leaf -ilike '*.m3u' -or $leaf -ilike '*.m3u8' -or $leaf -ilike '*.xspf' -or $leaf -ilike '*.pls' -or
-        $leaf -ilike '*.db' -or $leaf -ilike '*.sqlite' -or $leaf -ilike '*.sqlite3' -or $leaf -ilike '*.mdb' -or
-        $leaf -ilike '*.accdb' -or $leaf -ilike '*.sql' -or $leaf -ilike '*.dump') {
+        $leaf -ilike '*.local.json') {
         return $true
     }
 
@@ -392,59 +204,6 @@ function Test-EfesExcludedPath([string] $Relative, [string[]] $IgnorePatterns = 
         }
     }
     return $false
-}
-
-function Test-EfesSemanticSafety([string] $ProjectRoot, [string[]] $Allowlist = @()) {
-    $ignorePatterns = Get-EfesIgnorePatterns $ProjectRoot
-    $candidates = [System.Collections.Generic.List[string]]::new()
-    $stack = [System.Collections.Generic.Stack[string]]::new()
-    $stack.Push($ProjectRoot)
-    $rootPrefixLen = $ProjectRoot.TrimEnd([char[]] @('\', '/')).Length + 1
-    while ($stack.Count -gt 0) {
-        $dir = $stack.Pop()
-        foreach ($child in Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue) {
-            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            $rel = $child.FullName.Substring($rootPrefixLen).Replace('\', '/')
-            if ($child.PSIsContainer) {
-                if (-not (Test-EfesExcludedPath "$rel/placeholder" $ignorePatterns)) { $stack.Push($child.FullName) }
-            } else {
-                if (Test-EfesExcludedPath $rel $ignorePatterns) { continue }
-                if ($Allowlist -and $Allowlist.Count -gt 0) {
-                    $matched = $false
-                    foreach ($allow in $Allowlist) {
-                        $a = $allow.Replace('\', '/').TrimStart('/')
-                        if ($a.EndsWith('/') -and $rel -ilike "$a*") { $matched = $true; break }
-                        elseif ($rel -ilike $a) { $matched = $true; break }
-                    }
-                    if (-not $matched) { continue }
-                }
-                $candidates.Add($rel)
-            }
-        }
-    }
-
-    $secretRegex = '(?i)(?:AIza[0-9A-Za-z_\-]{20,}|sk-[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|https?://[^/\s:@]+:[^/\s@]+@|(?:username|user)=[^&\s]+&(?:password|pass)=[^&\s]+|Authorization\s*:\s*Bearer\s+\S{12,})'
-    $blocked = [System.Collections.Generic.List[string]]::new()
-    $scanned = 0
-    foreach ($rel in ($candidates | Sort-Object)) {
-        $full = Get-EfesLocalFile $ProjectRoot $rel
-        if (-not $full) { continue }
-        $info = [IO.FileInfo]::new($full)
-        if ($info.Length -gt 524288) { continue }
-        $scanned++
-        try {
-            $text = [IO.File]::ReadAllText($full)
-            if ($text -match $secretRegex) {
-                $blocked.Add($rel)
-            }
-        } catch { continue }
-    }
-    [pscustomobject]@{
-        Safe = ($blocked.Count -eq 0)
-        BlockedFiles = $blocked.ToArray()
-        ScannedCount = $scanned
-        Reason = if ($blocked.Count -gt 0) { "Pre-transmission secret/credential screen blocked $($blocked.Count) file(s)." } else { $null }
-    }
 }
 
 function Get-EfesIndexConfigHash([string] $ProjectRoot) {
@@ -603,22 +362,13 @@ function Read-EfesIndexState([string] $MapDir) {
     return $null
 }
 
-function Write-EfesIndexState(
-    [string] $MapDir,
-    [string] $IndexerVersion,
-    [string] $ConfigHash,
-    $Files,
-    [string] $SemanticHash = $null,
-    [string] $SemanticBackend = $null
-) {
+function Write-EfesIndexState([string] $MapDir, [string] $IndexerVersion, [string] $ConfigHash, $Files) {
     $state = [ordered]@{
         schemaVersion = 1
         wrapperVersion = 1
         indexer = 'graphify'
         indexerVersion = $IndexerVersion
         configHash = $ConfigHash
-        semanticHash = $SemanticHash
-        semanticBackend = $SemanticBackend
         updatedUtc = [DateTime]::UtcNow.ToString('o')
         files = $Files
     }

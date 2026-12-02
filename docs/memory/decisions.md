@@ -2,9 +2,6 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
-- Gate optional Gemini-backed Graphify semantic extraction behind user-scoped Windows DPAPI storage (`Manage-GeminiSecret.ps1`), per-project `docs/memory/project.json` consent (`model: null` -> Graphify free-tier default), pre-transmission secret screening, child-only key injection, and clean local-AST fallback.
-  [ADR-0020](../architecture/adr/0020-secure-graphify-gemini-semantic-extraction.md)
-
 - Track installed EFES release/component hashes in `docs/efes/manifest.json` (`efes-release.json` upstream) with 7-state 3-way diffing, dry-run planning, declarative-only remote caching, and journaled rollback in `Apply-Efes.ps1`.
   [ADR-0019](../architecture/adr/0019-smart-version-control-and-self-update.md)
 

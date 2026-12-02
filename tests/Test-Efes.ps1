@@ -536,7 +536,7 @@ try {
         [IO.File]::WriteAllLines($manager, @(
             '@echo off',
             'if "%*"=="tool dir --bin" exit /b 1',
-            'if not "%*"=="tool install graphifyy==0.9.125" exit /b 2',
+            'if not "%*"=="tool install graphifyy" exit /b 2',
             'echo called>"%~dp0attempt.txt"',
             'exit /b 3'
         ))
@@ -549,7 +549,7 @@ try {
         [IO.File]::WriteAllLines($manager, @(
             '@echo off',
             'if "%*"=="tool dir --bin" exit /b 1',
-            'if not "%*"=="tool install graphifyy==0.9.125" exit /b 2',
+            'if not "%*"=="tool install graphifyy" exit /b 2',
             'copy /Y "%~dp0stub.txt" "%~dp0graphify.cmd" >nul',
             'exit /b %errorlevel%'
         ))
@@ -650,150 +650,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $backupLeft 'graph.json'), '{"nodes":[{"id":"a"}]}')
         $rep = Repair-EfesInterruptedMapSwap $incUnit
         Assert-True ($rep.Recovered -and -not (Test-Path -LiteralPath $stageLeft) -and -not (Test-Path -LiteralPath $backupLeft) -and (Test-Path -LiteralPath (Join-Path $incUnit 'graphify-out/graph.json') -PathType Leaf)) 'Interrupted swap recovery must restore backup to graphify-out and remove stale staging.'
-
-        # Secure Graphify + Gemini DPAPI, child-only injection, redaction, screening, consent, and quota fallback tests
-        $secretTool = Join-Path $source 'skills/efes-code-map/Manage-GeminiSecret.ps1'
-        $tempSecret = Join-Path $root 'isolated-secrets/gemini.dpapi'
-        $fakeKey1 = 'AIzaSyFakeTestKey0123456789ABCDEF12345'
-        $fakeKey2 = 'AIzaSyRotatedTestKey9876543210FEDCBA98'
-        $sec1 = ConvertTo-SecureString $fakeKey1 -AsPlainText -Force
-        $sec2 = ConvertTo-SecureString $fakeKey2 -AsPlainText -Force
-        $setRes = & $secretTool -Action Set -SecureKey $sec1 -SecretPath $tempSecret
-        Assert-True ($setRes.Configured -and $setRes.Fingerprint -and ($setRes | Out-String) -notmatch 'AIzaSyFakeTestKey') 'DPAPI Set must store encrypted key without leaking plaintext.'
-        $statRes = & $secretTool -Action Status -SecretPath $tempSecret
-        Assert-True ($statRes.Configured -and $statRes.Fingerprint -ceq $setRes.Fingerprint) 'DPAPI Status must report configured fingerprint.'
-        $rotRes = & $secretTool -Action Rotate -SecureKey $sec2 -SecretPath $tempSecret
-        Assert-True ($rotRes.Configured -and $rotRes.Fingerprint -cne $setRes.Fingerprint) 'DPAPI Rotate must replace key and update fingerprint.'
-        $revRes = & $secretTool -Action Revoke -SecretPath $tempSecret
-        Assert-True (-not $revRes.Configured -and -not (Test-Path -LiteralPath $tempSecret)) 'DPAPI Revoke must remove secret blob.'
-        $null = & $secretTool -Action Set -SecureKey $sec1 -SecretPath $tempSecret
-
-        # Child-only key injection, other-provider stripping, and error redaction
-        $mockBin = (New-Item -ItemType Directory -Path (Join-Path $root 'mock-gemini-bin')).FullName
-        $mockCli = Join-Path $mockBin 'graphify.cmd'
-        [IO.File]::WriteAllLines($mockCli, @(
-            '@echo off',
-            'echo GEM=%GEMINI_API_KEY% OAI=%OPENAI_API_KEY% ANT=%ANTHROPIC_API_KEY%',
-            'echo Error: invalid key AIzaSyFakeTestKey0123456789ABCDEF12345 1>&2',
-            'exit /b 1'
-        ))
-        $prevOai = $env:OPENAI_API_KEY
-        $prevAnt = $env:ANTHROPIC_API_KEY
-        $prevGem = $env:GEMINI_API_KEY
-        try {
-            $env:OPENAI_API_KEY = 'sk-should-be-stripped-1234567890'
-            $env:ANTHROPIC_API_KEY = 'sk-ant-should-be-stripped-123456'
-            $env:GEMINI_API_KEY = $null
-            $localCall = Invoke-EfesGraphify $mockCli @('--version')
-            Assert-True ($localCall.Output -match 'GEM=\s+OAI=\s+ANT=' -and $localCall.Stderr -match '\[REDACTED_API_KEY\]' -and $localCall.Stderr -notmatch 'AIzaSyFakeTestKey') 'Local AST invocation must strip all cloud keys and redact API keys.'
-            $semCall = Invoke-EfesGraphify $mockCli @('extract', '.', '--backend', 'gemini') $null $fakeKey1
-            Assert-True ($semCall.Output -match 'GEM=\[REDACTED_API_KEY\]' -and $semCall.Output -match 'OAI=\s+ANT=' -and [string]::IsNullOrEmpty($env:GEMINI_API_KEY)) 'Gemini child call must inject key only into child, strip other providers, redact output, and leave parent env clean.'
-        } finally {
-            $env:OPENAI_API_KEY = $prevOai
-            $env:ANTHROPIC_API_KEY = $prevAnt
-            $env:GEMINI_API_KEY = $prevGem
-        }
-
-        # IPTV, DB, userdata exclusions and pre-transmission secret/credential URL screening
-        $screenRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'screen-repo')).FullName
-        [IO.File]::WriteAllText((Join-Path $screenRepo 'app.py'), "def clean():`n    return 1`n")
-        [IO.File]::WriteAllText((Join-Path $screenRepo 'channels.m3u8'), "#EXTM3U`nhttp://u:p@host/live`n")
-        [IO.File]::WriteAllText((Join-Path $screenRepo 'state.sqlite3'), "SQLITE")
-        $null = [IO.Directory]::CreateDirectory((Join-Path $screenRepo 'userdata'))
-        [IO.File]::WriteAllText((Join-Path $screenRepo 'userdata/prefs.json'), '{}')
-        Assert-True ((Test-EfesExcludedPath 'channels.m3u8') -and (Test-EfesExcludedPath 'state.sqlite3') -and (Test-EfesExcludedPath 'userdata/prefs.json')) 'IPTV playlists, databases, and userdata must be excluded.'
-        $cleanScreen = Test-EfesSemanticSafety $screenRepo
-        Assert-True ($cleanScreen.Safe -and $cleanScreen.BlockedFiles.Count -eq 0) 'Clean non-excluded source must pass pre-transmission screening.'
-        [IO.File]::WriteAllText((Join-Path $screenRepo 'notes.txt'), 'Stream endpoint: https://alice:hunter2@iptv.example.invalid/live')
-        $dirtyScreen = Test-EfesSemanticSafety $screenRepo
-        Assert-True (-not $dirtyScreen.Safe -and ($dirtyScreen.BlockedFiles -contains 'notes.txt')) 'Authenticated URL in candidate file must block semantic transmission.'
-
-        # Consent, missing-key, quota-429 fallback, and cross-project isolation with mock Graphify CLI
-        $semProjA = (New-Item -ItemType Directory -Path (Join-Path $root 'sem-proj-a')).FullName
-        $semProjB = (New-Item -ItemType Directory -Path (Join-Path $root 'sem-proj-b')).FullName
-        [IO.File]::WriteAllText((Join-Path $semProjA 'main.py'), "def run_a():`n    return 1`n")
-        [IO.File]::WriteAllText((Join-Path $semProjB 'main.py'), "def run_b():`n    return 2`n")
-        $null = & $apply -Path $semProjA -Goal 'Project A'
-        $null = & $apply -Path $semProjB -Goal 'Project B'
-        $projAProfile = [IO.File]::ReadAllText((Join-Path $semProjA 'docs/memory/project.json')) | ConvertFrom-Json
-        Assert-True ($projAProfile.graphify.semanticConsent -eq $false -and $null -eq $projAProfile.graphify.model) 'Fresh project must default semanticConsent=false and model=null (Graphify built-in free-tier default).'
-
-        $mockSemanticCli = Join-Path $mockBin 'graphify-sem.cmd'
-        $mockBin2 = (New-Item -ItemType Directory -Path (Join-Path $root 'mock-sem-path')).FullName
-        $mockG = Join-Path $mockBin2 'graphify.cmd'
-        [IO.File]::WriteAllLines($mockG, @(
-            '@echo off',
-            'if "%~1"=="--version" (echo graphify 0.9.125 & exit /b 0)',
-            'if not "%~1"=="extract" exit /b 0',
-            'set IS_GEM=0',
-            'set OUTDIR=',
-            ':argloop',
-            'if "%~1"=="" goto :doneargs',
-            'if "%~1"=="--backend" if "%~2"=="gemini" set IS_GEM=1',
-            'if "%~1"=="--out" set "OUTDIR=%~2"',
-            'shift',
-            'goto :argloop',
-            ':doneargs',
-            'if "%IS_GEM%"=="1" if "%EFES_MOCK_QUOTA%"=="1" (echo 429 RESOURCE_EXHAUSTED quota exceeded 1>&2 & exit /b 1)',
-            'if "%OUTDIR%"=="" exit /b 1',
-            'mkdir "%OUTDIR%\graphify-out" 2>nul',
-            'echo .>"%OUTDIR%\graphify-out\.graphify_root"',
-            'echo {"main.py":{"mtime":0}}>"%OUTDIR%\graphify-out\manifest.json"',
-            'echo {"nodes":[{"id":"main_run","label":"run_a","source_file":"main.py"}],"links":[]}>"%OUTDIR%\graphify-out\graph.json"',
-            'exit /b 0'
-        ))
-        $savedPathSem = $env:PATH
-        $env:PATH = $mockBin2
-        try {
-            $updA = Join-Path $semProjA '.agents/skills/efes-code-map/Update-CodeMap.ps1'
-            # Denied consent -> local AST only
-            $noCons = & $updA -Path $semProjA -Semantic -SecretPath $tempSecret
-            Assert-True ($noCons.Status -eq 'ready' -and $noCons.SemanticStatus -eq 'skipped-no-consent') 'Denied consent must skip Gemini and keep local AST graph.'
-            # Enable consent on Project A only; Project B stays false
-            $utf8NB = [Text.UTF8Encoding]::new($false)
-            [IO.File]::WriteAllText((Join-Path $semProjA 'docs/memory/project.json'), (@{ schemaVersion=1; intent='commercial_product'; founder=@{enabled=$null;domain=$null}; graphify=@{semanticConsent=$true;freeTierAcknowledged=$true;provider='gemini';model=$null;allowlist=@()} } | ConvertTo-Json -Depth 4) + "`n", $utf8NB)
-            # Missing key -> fallback to local AST with actionable guidance (never commit .env)
-            $noKey = & $updA -Path $semProjA -Semantic -SecretPath (Join-Path $root 'missing.dpapi')
-            Assert-True ($noKey.Status -eq 'ready' -and $noKey.SemanticStatus -eq 'skipped-no-key' -and $noKey.SemanticKeySource -eq 'none' -and $noKey.SemanticReason -match 'GEMINI_API_KEY' -and $noKey.SemanticReason -match 'Manage-GeminiSecret\.ps1' -and $noKey.SemanticReason -match '\.env') 'Missing key must skip Gemini, report keySource=none, and guide user without committing .env.'
-            # Global GEMINI_API_KEY env var takes precedence automatically on consented project (no -Semantic flag needed)
-            $prevGlobalGem = $env:GEMINI_API_KEY
-            try {
-                $env:GEMINI_API_KEY = 'AIzaSyFakeGlobalEnvKey1234567890123456'
-                $envSem = & $updA -Path $semProjA -Rebuild
-                Assert-True ($envSem.Status -eq 'ready' -and $envSem.SemanticStatus -eq 'applied' -and $envSem.SemanticKeySource -eq 'env:Process') 'Global GEMINI_API_KEY env var must be used first and auto-trigger Gemini on consented project.'
-                $codeOnlyRes = & $updA -Path $semProjA -CodeOnly
-                Assert-True ($codeOnlyRes.Status -eq 'ready' -and $codeOnlyRes.SemanticStatus -eq 'not-requested') '-CodeOnly must skip Gemini even when consented and global GEMINI_API_KEY is set.'
-            } finally {
-                $env:GEMINI_API_KEY = $prevGlobalGem
-            }
-            # Quota 429 -> fallback to local AST
-            $env:EFES_MOCK_QUOTA = '1'
-            $quotaRes = & $updA -Path $semProjA -Rebuild -Semantic -SecretPath $tempSecret
-            $env:EFES_MOCK_QUOTA = $null
-            Assert-True ($quotaRes.Status -eq 'ready' -and $quotaRes.SemanticStatus -eq 'fallback-quota' -and (Test-Path -LiteralPath (Join-Path $semProjA 'graphify-out/graph.json'))) 'HTTP 429 quota error must fall back cleanly to local AST.'
-            # Valid semantic pass via DPAPI -> applied, then cached on repeat
-            $okSem = & $updA -Path $semProjA -Rebuild -Semantic -SecretPath $tempSecret
-            Assert-True ($okSem.Status -eq 'ready' -and $okSem.SemanticStatus -eq 'applied' -and $okSem.SemanticKeySource -eq 'dpapi' -and $okSem.SemanticModel -eq 'graphify-default') 'Approved Gemini semantic pass via DPAPI must succeed and use graphify-default model.'
-            $cachedSem = & $updA -Path $semProjA -Semantic -SecretPath $tempSecret
-            Assert-True ($cachedSem.Status -eq 'ready' -and $cachedSem.SemanticStatus -eq 'cached' -and $cachedSem.Mode -eq 'noop') 'Repeat semantic run on unchanged repo must reuse semantic cache.'
-            # EFES own project.json enables Gemini env-first while keeping personal_internal and founder disabled
-            $efesOwnProfile = [IO.File]::ReadAllText((Join-Path $source 'docs/memory/project.json')) | ConvertFrom-Json
-            Assert-True ($efesOwnProfile.intent -eq 'personal_internal' -and $efesOwnProfile.founder.enabled -eq $false -and $efesOwnProfile.graphify.semanticConsent -eq $true -and $efesOwnProfile.graphify.freeTierAcknowledged -eq $true -and $efesOwnProfile.graphify.keySource -eq 'env-first') 'EFES project.json must default to env-first Gemini while keeping Founder off.'
-            # Cross-project isolation: Project B still has no consent, separate graph, and zero secrets in either repo/manifest
-            $updB = Join-Path $semProjB '.agents/skills/efes-code-map/Update-CodeMap.ps1'
-            $resB = & $updB -Path $semProjB -Semantic -SecretPath $tempSecret
-            Assert-True ($resB.SemanticStatus -eq 'skipped-no-consent') 'Project A consent must never leak to Project B.'
-            $manAText = [IO.File]::ReadAllText((Join-Path $semProjA 'docs/efes/manifest.json'))
-            Assert-True ($manAText -notmatch 'AIza|gemini-api-key\.dpapi|LOCALAPPDATA') 'Manifest must never contain API keys or secret paths.'
-            # Re-running Apply-Efes preserves Project A semanticConsent
-            $reapplyA = & $apply -Path $semProjA -Goal 'Project A'
-            $projAAfter = [IO.File]::ReadAllText((Join-Path $semProjA 'docs/memory/project.json')) | ConvertFrom-Json
-            Assert-True ($projAAfter.graphify.semanticConsent -eq $true -and $reapplyA.Added.Count -eq 0 -and $reapplyA.Updated.Count -eq 0) 'Reapplying EFES must preserve per-project semanticConsent and stay idempotent.'
-        } finally {
-            $env:PATH = $savedPathSem
-            $env:EFES_MOCK_QUOTA = $null
-        }
-        Write-Output 'PASS declined, failed, accepted, unavailable Graphify install, offline incremental and secure Gemini DPAPI/consent/fallback checks'
+        Write-Output 'PASS declined, failed, accepted, unavailable Graphify install and offline incremental index checks'
     }
 
 
