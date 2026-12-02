@@ -56,6 +56,93 @@ try {
     Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw) -eq $context) 'Setup replaced the handoff on a repeat run.'
     Write-Output 'PASS new project, both native skill layouts, pending map, and repeat run'
 
+    $router = Join-Path $fresh '.agents/skills/smart-routing/design-routes.json'
+    Assert-True (Test-Path -LiteralPath $router -PathType Leaf) 'Fresh setup must install the design routing rules.'
+    $designRoutes = [IO.File]::ReadAllText($router) | ConvertFrom-Json
+    Assert-True ($designRoutes.schemaVersion -eq 1) 'The design role table must identify its schema.'
+    $roleNames = @($designRoutes.rules | ForEach-Object role)
+    Assert-True (($roleNames -join ',') -ceq 'design-chief,frontend-design,remotion-best-practices,webapp-testing') 'Role order must be stable and each role must occur only once.'
+    foreach ($role in $designRoutes.rules) {
+        Assert-True (@($role.when).Count -gt 0) "Missing conditions for $($role.role)."
+        foreach ($clause in $role.when) {
+            Assert-True (@($clause.all).Count -gt 0) "An empty condition would always load $($role.role)."
+            Assert-True (-not @($clause.all | Where-Object { $_ -cnotin $designRoutes.facts }).Count) 'A design route uses an unknown task fact.'
+        }
+    }
+    $cases = @(
+        @{ Name='UI redesign'; Facts=@('materialUi','runnableWebUi'); Expected='design-chief,frontend-design,webapp-testing' }
+        @{ Name='Non-runnable UI redesign'; Facts=@('materialUi'); Expected='design-chief,frontend-design' }
+        @{ Name='Video'; Facts=@('video','runnableWebUi'); Expected='remotion-best-practices' }
+        @{ Name='Branded motion'; Facts=@('video','brandDirection'); Expected='design-chief,remotion-best-practices' }
+        @{ Name='Browser QA'; Facts=@('browserQa','runnableWebUi'); Expected='webapp-testing' }
+        @{ Name='Browser tool unavailable'; Facts=@('browserQa'); Expected='webapp-testing' }
+        @{ Name='Material UI bug'; Facts=@('browserQa','materialReview'); Expected='design-chief,webapp-testing' }
+        @{ Name='Standalone critique'; Facts=@('materialReview'); Expected='design-chief' }
+        @{ Name='Small CSS animation'; Facts=@('runnableWebUi'); Expected='' }
+        @{ Name='Backend maintenance'; Facts=@(); Expected='' }
+        @{ Name='Mixed'; Facts=@('materialUi','video','brandDirection','browserQa','runnableWebUi'); Expected='design-chief,frontend-design,remotion-best-practices,webapp-testing' }
+    )
+    foreach ($case in $cases) {
+        $picked = foreach ($role in $designRoutes.rules) {
+            foreach ($clause in $role.when) {
+                if (-not @($clause.all | Where-Object { $_ -cnotin $case.Facts }).Count) { $role.role; break }
+            }
+        }
+        Assert-True (($picked -join ',') -ceq $case.Expected) "Unexpected design route for $($case.Name): $($picked -join ',')."
+    }
+    foreach ($name in $roleNames) {
+        $agentSkill = Join-Path $fresh ".agents/skills/$name"
+        $claudeSkill = Join-Path $fresh ".claude/skills/$name"
+        Assert-True (Test-Path -LiteralPath (Join-Path $agentSkill 'SKILL.md') -PathType Leaf) "Missing native skill $name."
+        if ($name -ne 'design-chief') {
+            $policy = Join-Path $agentSkill 'agents/openai.yaml'
+            Assert-True (Test-Path -LiteralPath $policy -PathType Leaf) "Missing Codex invocation policy for $name."
+            Assert-True (([IO.File]::ReadAllText($policy)) -match 'allow_implicit_invocation:\s*false') "$name must load only when selected."
+        }
+        foreach ($file in Get-ChildItem -LiteralPath $agentSkill -Recurse -File) {
+            $suffix = $file.FullName.Substring($agentSkill.Length + 1)
+            Assert-True ((Get-FileHash -LiteralPath $file.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $claudeSkill $suffix)).Hash) "Native design bundles differ for $name/$suffix."
+        }
+    }
+    Assert-True ($rules -match 'material UI|substantial interface') 'Fresh project guidance must activate inline design routing.'
+    Write-Output 'PASS design route scope, role exclusions, and native advisor bundles'
+
+    $advisorUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'advisor upgrade')).FullName
+    foreach ($name in @('smart-routing', 'design-chief', 'frontend-design')) {
+        $null = [IO.Directory]::CreateDirectory((Join-Path $advisorUpgrade ".agents/skills/$name"))
+    }
+    $priorRouter = Join-Path $advisorUpgrade '.agents/skills/smart-routing/SKILL.md'
+    $priorChief = Join-Path $advisorUpgrade '.agents/skills/design-chief/SKILL.md'
+    $customAdvisor = Join-Path $advisorUpgrade '.agents/skills/frontend-design/SKILL.md'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-advisors.md') -Destination $priorRouter
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-advisors.md') -Destination $priorChief
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-design-advisors.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md')
+    [IO.File]::WriteAllText($customAdvisor, 'Existing frontend guidance.')
+    $advisorUpgradeResult = & $apply -Path $advisorUpgrade
+    foreach ($path in @('AGENTS.md', '.agents/skills/smart-routing', '.agents/skills/design-chief')) {
+        Assert-True ($advisorUpgradeResult.Updated -contains $path) "The prior known design bundle must update: $path."
+    }
+    Assert-True (Test-Path -LiteralPath (Join-Path $advisorUpgrade '.agents/skills/smart-routing/design-routes.json') -PathType Leaf) 'The known router upgrade must install its rules.'
+    Assert-True (($advisorUpgradeResult.Conflicts -contains '.agents/skills/frontend-design') -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Preserve an existing customized advisor.'
+    Write-Output 'PASS known design guidance upgrades and customized advisor preservation'
+
+    $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
+    foreach ($native in '.agents', '.claude') {
+        $reserved = Join-Path $blockedMapUpgrade "$native/skills/efes-code-map"
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $reserved))
+        [IO.File]::WriteAllText($reserved, 'Project-owned path')
+    }
+    $previousRules = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fixtures/project-rules-before-design-advisors.md'))
+    $oldQuery = $previousRules -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
+    $previousRules = $previousRules.Replace($oldQuery, '').TrimEnd() + [Environment]::NewLine
+    $noMapRules = Join-Path $blockedMapUpgrade 'AGENTS.md'
+    [IO.File]::WriteAllText($noMapRules, $previousRules)
+    $withoutMap = & $apply -Path $blockedMapUpgrade
+    $guidance = [IO.File]::ReadAllText($noMapRules)
+    Assert-True (($withoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'material UI' -and
+        $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade the exact old routing rule without enabling an unavailable map helper.'
+    Write-Output 'PASS generated design routing upgrade without an available map helper'
+
     $upgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design chief upgrade')).FullName
     $oldRouting = Join-Path $upgrade '.agents/skills/smart-routing/SKILL.md'
     $priorChiefRouting = Join-Path $upgrade '.claude/skills/smart-routing/SKILL.md'

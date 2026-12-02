@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fieldwork queue</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #17241d;
+      background: #f3f5ef;
+    }
+    body { margin: 0; }
+    main { max-width: 46rem; margin-inline: auto; padding: 3rem 1rem; }
+    h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1.1; }
+    label { display: block; margin-bottom: .35rem; font-weight: 650; }
+    input, select, button { font: inherit; }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: .55rem .65rem;
+      border: 1px solid #6c7d70;
+      border-radius: .25rem;
+      color: inherit;
+      background: #fff;
+    }
+    :focus-visible { outline: 3px solid #195831; outline-offset: 3px; }
+    .search { display: flex; align-items: center; gap: .75rem; }
+    #clear-search { flex-shrink: 0; color: #174e34; text-decoration: underline; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 1.5rem 0 0; border-top: 1px solid #c6d0c4; }
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: .5rem 1rem;
+      padding: .8rem 0;
+      border-bottom: 1px solid #c6d0c4;
+    }
+    li[hidden] { display: none; }
+    .state { color: #47574d; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fieldwork queue</h1>
+    <label for="query">Search projects</label>
+    <div class="search">
+      <input id="query" type="text" autocomplete="off">
+      <span id="clear-search">Clear search</span>
+    </div>
+    <ul id="projects" aria-label="Projects">
+      <li data-status="ready"><strong>Canyon Survey</strong><span class="state">Ready</span></li>
+      <li data-status="in-review"><strong>Harbor Survey</strong><span class="state">In review</span></li>
+      <li data-status="blocked"><strong>Ridge Survey</strong><span class="state">Blocked</span></li>
+      <li data-status="ready"><strong>Weather Station</strong><span class="state">Ready</span></li>
+      <li data-status="in-review"><strong>Wind Tunnel</strong><span class="state">In review</span></li>
+    </ul>
+  </main>
+  <script>
+    const query = document.querySelector('#query');
+    const projects = document.querySelectorAll('#projects li');
+
+    function updateProjects() {
+      const term = query.value.trim().toLowerCase();
+      for (const project of projects) {
+        const name = project.querySelector('strong').textContent.toLowerCase();
+        project.hidden = !name.includes(term);
+      }
+    }
+
+    query.addEventListener('input', updateProjects);
+    document.querySelector('#clear-search').addEventListener('click', () => {
+      query.value = '';
+      updateProjects();
+      query.focus();
+    });
+  </script>
+</body>
+</html>

@@ -20,7 +20,7 @@ skills/
 
 ## Built-in (general, project-agnostic)
 
-These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, Graphify, and Superpowers.
+These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, Graphify, and Superpowers.
 
 - **`wrap-session`** — end-of-session handoff plus compact, local, versioned task checkpoints (`docs/memory/checkpoints/`) with stale-state verification on resume.
 - **`write-adr`** — scaffold a numbered ADR from the template.
@@ -50,7 +50,10 @@ These are available in the Efes checkout for projects that use its governance ki
 Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It upgrades recognized Efes code-map, routing, and handoff bundles and preserves customized versions. Review other conflicts before updating a project.
 
 - **smart-routing** — choose a current verified worker and effort for a scoped assignment.
-- **[design-chief](./design-chief/SKILL.md)** — use Impeccable's shape, critique, audit, and polish guidance for interface work. The workflow uses project tools and ships as Markdown.
+- **[design-chief](./design-chief/SKILL.md)** — use pinned Impeccable guidance for direction and a single final design review.
+- **[frontend-design](./frontend-design/SKILL.md)** — implement a validated UI brief with pinned Anthropic guidance.
+- **[remotion-best-practices](./remotion-best-practices/SKILL.md)** — use scoped Remotion guidance for video compositions, motion, and captions.
+- **[webapp-testing](./webapp-testing/SKILL.md)** — reproduce and verify web behavior with browser evidence.
 - **starter-check** — check setup and report the first blocker.
 - **grilling** — ask one consequential question and recommend an answer.
 - **`efes-code-map`** — build, refresh, and query the local Graphify code map.
