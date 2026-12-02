@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "id": "efes-preserve",
+      "repo": "efes",
+      "revision": "08c5cc7166299900537746c7b756803757a6e59a",
+      "map": "absent",
+      "files": [
+        "scripts/Apply-Efes.ps1",
+        "tests/Test-Efes.ps1"
+      ],
+      "redPattern": "in Preserved only"
+    },
+    {
+      "id": "click-defaults",
+      "repo": "click",
+      "revision": "1d038f270701498433cb432f54db89f95f07a845",
+      "map": "ready",
+      "probe": "Context",
+      "files": [
+        "src/click/core.py",
+        "tests/test_defaults.py"
+      ],
+      "redPattern": "FAILED .*test_nested_default_map"
+    },
+    {
+      "id": "efes-skip-map",
+      "repo": "efes",
+      "revision": "08c5cc7166299900537746c7b756803757a6e59a",
+      "map": "absent",
+      "files": [
+        "scripts/Apply-Efes.ps1",
+        "tests/Test-Efes.ps1"
+      ],
+      "redPattern": "SkipCodeMap"
+    },
+    {
+      "id": "click-cleanup",
+      "repo": "click",
+      "revision": "1d038f270701498433cb432f54db89f95f07a845",
+      "map": "stale",
+      "probe": "isolated_filesystem",
+      "files": [
+        "src/click/testing.py",
+        "tests/test_testing.py"
+      ],
+      "redPattern": "unexpected keyword argument"
+    }
+  ]
+}

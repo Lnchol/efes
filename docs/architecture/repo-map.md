@@ -13,10 +13,11 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `skills/` | Canonical Efes-owned skill sources | `skills/README.md`, `skills/smart-routing/SKILL.md`, `skills/smart-routing/design-routes.json`, `skills/design-chief/SKILL.md`, `skills/efficient-codebase-navigation/SKILL.md`, `skills/wrap-session/SKILL.md` |
 | `templates/project/` | Starter payloads copied to target repos | `templates/project/AGENTS.md`, `templates/project/CLAUDE.md` |
 | `tests/Test-Efes.ps1` | Starter regression suite | CI matrix: `.github/workflows/ci.yml` (`pwsh` + `powershell`) |
+| `benchmarks/token-cost/` | Paired context benchmark and independent fixture graders | `Run-Benchmark.ps1`, `manifest.json`, `tests/Test-TokenBenchmark.ps1` |
 | `docs/memory/` | Living session handoff | `context.md`, `progress.md`, `progress-archive.md`, `decisions.md` |
 | `docs/process/` | Workflow, conventions, security, routing | `ai-session-protocol.md`, `workflow.md`, `conventions.md`, `definition-of-done.md`, `security.md`, `model-routing.md` |
-| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `design-chief.md`, `design-advisor-routing.md` |
-| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0015` + `_template.md` |
+| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `design-chief.md` |
+| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0016` + `_template.md` |
 | `SECURITY.md` | Security reporting entry point | Full policy in `docs/process/security.md` |
 
 ## Module boundaries and single sources of truth
