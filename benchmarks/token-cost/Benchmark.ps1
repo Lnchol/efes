@@ -48,6 +48,86 @@ function Assert-BenchmarkPair([string] $Expected, [string] $Actual) {
     if (-not $Expected -or $Expected -cne $Actual) { throw "Starting source mismatch ($Expected vs $Actual)." }
 }
 
+function Get-BenchmarkMapCallCount([string] $Command) {
+    [regex]::Matches($Command, '(?i)(?:^|[;&|]\s*|-File\s+)["'']?(?:[^\s"'';&|]*[\\/])?Query-CodeMap\.ps1["'']?(?=\s|$|[;&|])').Count
+}
+
+function Get-BenchmarkMapPaths([string] $Output) {
+    foreach ($line in ($Output.Trim() -split '\r?\n')) {
+        if ($line -match '^([^:\r\n]+\.[a-z0-9]+):\d+\s+\S') { $Matches[1].Replace('\', '/') -replace '^\./' }
+    }
+}
+
+function Get-BenchmarkMapOutcome([string] $Output, $ExitCode, [bool] $Denied) {
+    if ($Denied -or $Output -match 'blocked by policy|not permitted|permission denied|tool use was denied|rejected by') { return 'denied' }
+    switch -Regex ($Output) {
+        '(?m)^Map is stale' { return 'stale' }
+        '(?m)^(Map unavailable|Graphify unavailable)' { return 'unavailable' }
+        '(?m)^No useful graph match' { return 'miss' }
+    }
+    if ($ExitCode -eq 0 -and $Output.Trim() -and
+        @(Get-BenchmarkMapPaths $Output).Count -eq ($Output.Trim() -split '\r?\n').Count) { return 'hit' }
+    'unknown'
+}
+
+function Test-BenchmarkDirectGraphAccess([string] $Command, [string] $ReadPath) {
+    $Command -match '(?i)\bgraphify(?:\.exe)?\s+(?:query|path|explain|extract|update)\b' -or
+        $Command -match '(?i)\b(Get-Content|cat|sed|type|rg|Select-String)\b[^;&\r\n]*?graphify-out[\\/](?:graph\.json|manifest\.json|GRAPH_REPORT\.md)' -or
+        $ReadPath -match '(?i)(?:^|[\\/])graphify-out(?:[\\/]|$)'
+}
+
+function Get-BenchmarkPathMentions([string] $Command) {
+    foreach ($match in [regex]::Matches($Command, '(?<![\w:])(?:\./)?(?:[\w.-]+[/\\])*[\w.-]+\.(?:ps1|py|md|toml|json|ya?ml|rst)\b')) {
+        $path = $match.Value.Replace('\', '/') -replace '^\./', ''
+        if ($path -notmatch '^\.\./') { $path }
+    }
+}
+
+function Get-BenchmarkCommandReads([string] $Command) {
+    if ($Command -match '(?i)\b(Get-Content|cat|sed|type)\b') { Get-BenchmarkPathMentions $Command }
+}
+
+function Get-BenchmarkNavigationEvidence($Events) {
+    $maps = [Collections.Generic.List[string]]::new()
+    $mapPaths = [Collections.Generic.List[string]]::new()
+    $verifiedPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $directGraphAccess = $false
+    $sourceDiscovered = $false
+    $mapFirst = $false
+    foreach ($event in $Events) {
+        $command = $event.command
+        $directGraphAccess = $directGraphAccess -or (Test-BenchmarkDirectGraphAccess $command $event.readPath)
+        $calls = Get-BenchmarkMapCallCount $command
+        if ($calls) {
+            if (-not $maps.Count) { $mapFirst = -not $sourceDiscovered }
+            $outcome = Get-BenchmarkMapOutcome $event.output $event.exitCode $event.denied
+            for ($i = 0; $i -lt $calls; $i++) { $maps.Add($outcome) }
+            if ($outcome -eq 'hit') { $mapPaths.AddRange([string[]]@(Get-BenchmarkMapPaths $event.output)) }
+            continue
+        }
+        if ($event.exitCode -ne 0) { continue }
+        $search = $event.search -or ($command -match '(?i)\b(?:rg|grep|Select-String)\b' -and $command -notmatch '\brg\s+--files\b')
+        $paths = @($event.readPath) + @(Get-BenchmarkCommandReads $command)
+        if ($search) { $paths += @(Get-BenchmarkPathMentions $command) }
+        $sourcePaths = @($paths | Where-Object { $_ -match '\.(ps1|py)$' -and $_ -notmatch '(?i)(?:Query-CodeMap|GraphifyCli|benchmark-smoke)\.ps1$' })
+        $sourceDiscovered = $sourceDiscovered -or $search -or $sourcePaths.Count -gt 0
+        if ($maps.Count) {
+            foreach ($path in $sourcePaths) { $null = $verifiedPaths.Add($path) }
+        }
+    }
+    [pscustomobject]@{
+        graphAccess = $directGraphAccess -or $maps.Count -gt 0
+        directGraphAccess=$directGraphAccess; mapFirst=$mapFirst; mapProbes=$maps.Count
+        mapPaths=@($mapPaths | Sort-Object -Unique); verifiedPaths=@($verifiedPaths | Sort-Object)
+        mapOutcome=if ($maps.Count) { $maps -join ',' } else { 'not-attempted' }
+    }
+}
+
+function Test-BenchmarkTestCommand([string] $Command) {
+    $Command -match '(?i)\bpytest\b|(?:^|[\s;&]|-File\s+)[.\/\\]*tests[/\\]Test-Efes\.ps1\b|\bdotnet\s+test\b' -and
+        $Command -notmatch '\b(Get-Content|Select-String|rg|cat)\b'
+}
+
 function Get-BenchmarkSchedule($Tasks) {
     for ($i = 0; $i -lt $Tasks.Count; $i++) {
         for ($rep = 1; $rep -le 2; $rep++) {

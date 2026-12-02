@@ -5,7 +5,7 @@ stack solidifies (Phase 1+), so the gate doesn't depend on anyone remembering.
 
 ## CI
 
-Efes runs the PowerShell starter tests on Windows for pull requests, pushes to main, and manual dispatches. Run `./tests/Test-Efes.ps1` locally. Add `-WithGraphify` when the installed CLI is available. Projects adopting Efes keep their own CI configuration.
+Efes runs the PowerShell starter tests on Windows for pull requests, pushes to main, and manual dispatches. Run `./tests/Test-Efes.ps1` locally. Add `-WithGraphify` when the installed CLI is available. For routine EFES-repo development, follow [efes-dev-policy.md](./efes-dev-policy.md) to run focused `-Scope` checks instead of redundant full-matrix reruns; CI keeps the full dual-shell gate and downstream projects retain their own testing and CI configuration.
 
 
 ## Local / pre-commit (optional)

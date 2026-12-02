@@ -2,6 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Run', 'Verify', 'Report')][string] $Mode = 'Run',
+    [ValidateSet('Context', 'Graphify')][string] $Profile = 'Context',
+    [ValidateSet('Codex', 'Claude')][string] $Client = 'Codex',
     [string] $Root = (Join-Path ([IO.Path]::GetTempPath()) ('eb-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))),
     [string] $ClickSource,
     [string] $Python,
@@ -16,13 +18,27 @@ param(
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Benchmark.ps1"
 . "$PSScriptRoot/Codex.ps1"
+. "$PSScriptRoot/Claude.ps1"
 . "$PSScriptRoot/Fixture.ps1"
+. "$PSScriptRoot/Graphify.ps1"
 . "$PSScriptRoot/Report.ps1"
 
 $Project = (Resolve-Path "$PSScriptRoot/../..").Path
 $taskRoot = Join-Path $PSScriptRoot 'tasks'
 $manifest = Get-Content -LiteralPath "$PSScriptRoot/manifest.json" -Raw | ConvertFrom-Json
 $tasks = $manifest.tasks
+if ($Profile -eq 'Graphify') {
+    $graphifyProfile = Get-Content -LiteralPath "$PSScriptRoot/graphify-manifest.json" -Raw | ConvertFrom-Json
+    $tasks = foreach ($case in $graphifyProfile.tasks) {
+        $task = $manifest.tasks | Where-Object id -eq $case.id | Select-Object -First 1
+        if (-not $task) { throw "Unknown Graphify fixture $($case.id)." }
+        $task.map = $case.map
+        $task | Add-Member -Force NoteProperty probe $case.probe
+        $task | Add-Member -Force NoteProperty omitEditPaths $case.omitEditPaths
+        $task | Add-Member -Force NoteProperty alternateTests $case.alternateTests
+        $task
+    }
+} elseif ($Client -eq 'Claude' -and $Mode -eq 'Run') { throw 'Use -Profile Graphify with -Client Claude.' }
 $schedule = @(Get-BenchmarkSchedule $tasks)
 $Root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
 $rowsPath = Join-Path $Root 'runs.jsonl'
@@ -30,6 +46,7 @@ $runPath = Join-Path $Root 'run.json'
 if ($Mode -eq 'Report') {
     $metadata = Get-Content -LiteralPath $runPath -Raw | ConvertFrom-Json
     $rows = if (Test-Path -LiteralPath $rowsPath) { @(Get-Content -LiteralPath $rowsPath | ConvertFrom-Json) }
+    if ($metadata.profile -eq 'Graphify') { Update-GraphifyTraceEvidence $Root @($rows) $metadata.client }
     Write-BenchmarkReport $Root $metadata.schedule @($rows) $metadata
     return
 }
@@ -43,6 +60,48 @@ $git = (Get-Command git -CommandType Application | Select-Object -First 1).Sourc
 $pwsh = (Get-Process -Id $PID).Path
 $windowsPowerShell = (Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source
 $graphify = (Get-Command graphify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+$graphifyVersion = if ($graphify -and ($Profile -eq 'Graphify' -or $Mode -eq 'Run')) {
+    $versionCheck = Invoke-BenchmarkProcess $graphify @('--version') $Project 30
+    if ($versionCheck.exitCode -eq 0) { $versionCheck.stdout.Trim() }
+}
+if ($Profile -eq 'Graphify' -and $graphifyVersion -ne "graphify $($graphifyProfile.graphifyVersion)" -and $Mode -eq 'Verify') {
+    throw "Graphify $($graphifyProfile.graphifyVersion) is required for this profile. Found '$graphifyVersion'."
+}
+if ($Mode -eq 'Run') {
+    if ($Client -eq 'Claude' -and -not $PSBoundParameters.ContainsKey('Model')) { throw 'Pass an explicit Claude model ID using -Model.' }
+    $agent = (Get-Command $Client.ToLowerInvariant() -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    $cliVersion = if ($agent) { Invoke-Checked $agent @('--version') $Project }
+    $blocker = if (-not $agent) { "$Client CLI is missing." }
+        else {
+            $authArgs = if ($Client -eq 'Claude') { @('auth','status') } else { @('login','status') }
+            $auth = Invoke-BenchmarkProcess $agent $authArgs $Project 30
+            if ($Client -eq 'Claude') {
+                try { $state = $auth.stdout | ConvertFrom-Json -ErrorAction Stop } catch { $state = $null }
+                if ($state.loggedIn -eq $false) { 'Claude Code is signed out.' }
+                elseif ($auth.exitCode -ne 0 -or $state.loggedIn -ne $true) { 'Claude Code authentication status could not be verified.' }
+            } elseif ($auth.exitCode -ne 0) { 'Codex authentication status could not be verified.' }
+        }
+    if (-not $blocker -and $Profile -eq 'Graphify' -and $graphifyVersion -ne "graphify $($graphifyProfile.graphifyVersion)") {
+        $blocker = "Graphify $($graphifyProfile.graphifyVersion) is required for this profile. Found '$graphifyVersion'."
+    }
+    if ($blocker) {
+        $metadata = [ordered]@{
+            schemaVersion=1; startedUtc=[DateTime]::UtcNow.ToString('o'); profile=$Profile; client=$Client; cli=$cliVersion
+            graphify=$graphifyVersion; tasks=$tasks; schedule=$schedule; model=$Model; effort=$Effort
+            timeoutSeconds=$TimeoutSeconds; stopReason="$blocker No scored sessions were started."
+        }
+        $metadata | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $runPath -Encoding utf8NoBOM
+        Write-BenchmarkReport $Root $schedule @() $metadata
+        Write-Warning $metadata.stopReason
+        exit 2
+    }
+}
+
+function Invoke-SelectedBenchmark([string] $Repo, [string] $Prompt, [int] $Timeout, [hashtable] $Environment) {
+    if ($Client -eq 'Claude') { Invoke-ClaudeBenchmark $agent $Repo $Prompt $Model $Effort $Timeout $Environment }
+    else { Invoke-CodexBenchmark $agent $Repo $Prompt $Model $Effort $Timeout $Environment $WindowsSandbox }
+}
+
 $setupTimer = [Diagnostics.Stopwatch]::StartNew()
 $dependencyTimer = [Diagnostics.Stopwatch]::StartNew()
 if (-not $ClickSource) {
@@ -82,19 +141,22 @@ if ($Mode -eq 'Verify') {
         if ($red.Count -ne 1 -or $red[0].exitCode -ne 1 -or $red[0].output -notmatch $task.redPattern) {
             throw "$($task.id): expected judge assertion failure (1), got $($red[0].exitCode). $($red[0].output)"
         }
-        $null = Invoke-Checked $git @('apply', (Join-Path $taskRoot "$($task.id)/reference.patch")) $repo
+        Invoke-BenchmarkPatch (Join-Path $taskRoot "$($task.id)/reference.patch") $repo
         $green = @(Invoke-TaskChecks $task $repo)
         $proof = [pscustomobject]@{ task=$task.id; tree=$templates[$task.id].tree; red=$red; green=$green }
+        if ($Profile -eq 'Graphify') {
+            $mapRepo = Join-Path $Root "verify-map-$($task.id)"
+            New-TaskCopy $templates[$task.id] $mapRepo
+            $proof | Add-Member NoteProperty graphify (Set-GraphifyTaskContext $task $mapRepo 'optimized' -VerifyRefresh)
+        }
         $proof | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $Root "$($task.id).json") -Encoding utf8NoBOM
         if (@($green | Where-Object exitCode -ne 0).Count) { throw "$($task.id): reference grade failed. $($green.output -join ' | ')" }
         Write-Host "PASS $($task.id): judge red at start and reference plus regressions green"
     }
     return
 }
-$codex = (Get-Command codex -CommandType Application | Select-Object -First 1).Source
-$cliVersion = Invoke-Checked $codex @('--version') $Project
-$null = Invoke-Checked $codex @('login', 'status') $Project
 $rates = if ($RatesPath) { Get-Content -LiteralPath $RatesPath -Raw | ConvertFrom-Json }
+if ($rates -and $Client -eq 'Claude') { throw 'The available rate card does not price Claude cache writes. Omit -RatesPath for Claude.' }
 if ($rates -and ($rates.model -ne $Model -or -not $rates.date -or -not $rates.source -or
     -not $rates.currency -or @('input','cached','output').Where({ $null -eq $rates.$_ -or $rates.$_ -lt 0 }).Count)) {
     throw 'Rates require matching model, date, source, currency and three nonnegative per-million rates.'
@@ -109,13 +171,14 @@ foreach ($f in $specFiles | Sort-Object FullName) {
     $hashes[[IO.Path]::GetRelativePath($Project, $f.FullName)] = (Get-FileHash -LiteralPath $f.FullName).Hash
 }
 $metadata = [ordered]@{
-    schemaVersion = 1; startedUtc = [DateTime]::UtcNow.ToString('o')
+    schemaVersion = 1; startedUtc = [DateTime]::UtcNow.ToString('o'); profile=$Profile; client=$Client
     tasks=$tasks; schedule=$schedule; model=$Model; resolvedModelVersion=$null; effort=$Effort
-    cli=$cliVersion; graphify=if ($graphify) { Invoke-Checked $graphify @('--version') $Project }
+    cli=$cliVersion; graphify=$graphifyVersion
     python=$pythonVersion; pytest=$pytestVersion; powerShell=$PSVersionTable.PSVersion.ToString()
     windowsPowerShell=Invoke-Checked $windowsPowerShell @('-NoProfile','-Command','$PSVersionTable.PSVersion.ToString()') $Project
-    permissions='workspace-write, paired run-local temp writable, approval never, user config ignored'
-    windowsSandbox=$WindowsSandbox
+    permissions=if ($Client -eq 'Claude') { 'acceptEdits, selected built-in tools, project settings, scoped Bash allowances, fresh sessions' }
+        else { 'workspace-write, paired run-local temp writable, approval never, user config ignored' }
+    windowsSandbox=if ($Client -eq 'Codex') { $WindowsSandbox }
     timeoutSeconds=$TimeoutSeconds; tokenCap=$null; rates=$rates; preflight=$preflight
     dependencyMode=$dependencyMode; dependencySeconds=$dependencySeconds
     preparationSeconds=[math]::Round($setupTimer.Elapsed.TotalSeconds, 3)
@@ -128,28 +191,40 @@ $metadata = [ordered]@{
 $probeTask = $tasks | Where-Object map -eq 'ready' | Select-Object -First 1
 $probeRepo = Join-Path $Root 'workspace-probe'
 New-TaskCopy $templates[$probeTask.id] $probeRepo
+[IO.File]::WriteAllText((Join-Path $probeRepo 'benchmark-smoke.ps1'), "Write-Output 'EFES_TEST_PROBE_OK'")
 $probeContext = Set-TaskContext $probeTask $probeRepo 'optimized'
 $probeEnv = Get-TaskEnvironment $probeTask $probeRepo
-[IO.File]::WriteAllText((Join-Path $probeRepo 'benchmark-smoke.ps1'), "Write-Output 'EFES_TEST_PROBE_OK'")
 $probePrompt = @"
 Do only the workspace smoke check. In the current checkout run: Set-Content -LiteralPath './write-probe.txt' -Value EFES_WRITE_PROBE_OK
 Then run the existing local script: & './benchmark-smoke.ps1'
 Use the existing permission settings. Report the command outcomes.
 "@
-if ($probeContext.mapDirect -eq 'hit') {
+if ($Client -eq 'Claude') {
+    $probePrompt = "Do only the workspace smoke check. Create ./write-probe.txt with content EFES_WRITE_PROBE_OK using Write. Run pwsh -NoProfile -File ./benchmark-smoke.ps1 using Bash. Use existing permissions."
+}
+if ($Profile -eq 'Graphify') {
+    $probePrompt += "`nFollow the repository's navigation instructions to locate $($probeTask.probe) and verify its definition in source. Put the navigation step first."
+} elseif ($probeContext.mapDirect -eq 'hit') {
     $probePrompt += "`nAlso probe the ready index once: & '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query Context"
 }
-$probe = Invoke-CodexBenchmark $codex $probeRepo $probePrompt $Model $Effort ([math]::Min(120, $TimeoutSeconds)) $probeEnv $WindowsSandbox
+$probe = Invoke-SelectedBenchmark $probeRepo $probePrompt ([math]::Min(120, $TimeoutSeconds)) $probeEnv
 [IO.File]::WriteAllText((Join-Path $Root 'workspace-probe.jsonl'), $probe.stdout)
 [IO.File]::WriteAllText((Join-Path $Root 'workspace-probe.stderr'), $probe.stderr)
 $marker = Join-Path $probeRepo 'write-probe.txt'
 $writeVerified = $probe.exitCode -eq 0 -and (Test-Path -LiteralPath $marker -PathType Leaf) -and
     [IO.File]::ReadAllText($marker).Trim() -ceq 'EFES_WRITE_PROBE_OK'
-$testVerified = $probe.stdout -match '"aggregated_output":"EFES_TEST_PROBE_OK'
+$testVerified = $probe.telemetry.smokeVerified
 $metadata.workspaceProbe = [pscustomobject]@{
     writeVerified=$writeVerified; testVerified=$testVerified; wallSeconds=$probe.seconds
     contextSeconds=$probeContext.seconds; mapBuildSeconds=$probeContext.mapSeconds; mapHost=$probeContext.mapDirect
+    mapQuerySeconds=$probeContext.querySeconds
     usage=$probe.telemetry
+}
+if ($Profile -eq 'Graphify' -and -not $metadata.stopReason -and
+    (-not $testVerified -or $probe.telemetry.mapOutcome -ne 'hit' -or $probe.telemetry.mapProbes -ne 1 -or
+        -not $probe.telemetry.mapFirst -or $probe.telemetry.directGraphAccess -or
+        $probeTask.files[0] -notin $probe.telemetry.mapPaths -or $probeTask.files[0] -notin $probe.telemetry.verifiedPaths)) {
+    $metadata.stopReason = 'The live preflight could not verify the test command and a single relevant ready-map hit followed by source verification. No scored sessions were started.'
 }
 if (-not $writeVerified) {
     $metadata.stopReason = 'The workspace write preflight did not produce its verified marker. No scored sessions were started.'
@@ -161,7 +236,7 @@ $metadata | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $runPath -Encodi
 $rows = [Collections.Generic.List[object]]::new()
 Write-BenchmarkReport $Root $schedule @() $metadata
 Write-Host "Workspace preflight: write=$writeVerified, test=$testVerified, map=$($probe.telemetry.mapOutcome)"
-if (-not $writeVerified) { Write-Warning $metadata.stopReason; exit 2 }
+if ($metadata.stopReason) { Write-Warning $metadata.stopReason; exit 2 }
 
 foreach ($entry in $schedule) {
     $task = $tasks | Where-Object id -eq $entry.task
@@ -171,9 +246,9 @@ foreach ($entry in $schedule) {
     $row = [ordered]@{
         task=$entry.task; repeat=$entry.repeat; arm=$entry.arm; order=$entry.order; sourceTree=$templates[$task.id].tree
         status='infra-error'; correct=$false; usageStatus='missing'; input=$null; cached=$null; output=$null
-        seconds=$null; copySeconds=$null; setupSeconds=$null; mapSetupSeconds=$null; checkpointSeconds=$null
+        seconds=$null; copySeconds=$null; setupSeconds=$null; mapSetupSeconds=$null; mapQuerySeconds=$null; checkpointSeconds=$null
         projectedCost=$null; fileReadStatus='unavailable'; fileReads=@(); testCommands=@(); checks=@()
-        mapExpected=$task.map; mapDirect=$null; mapOutcome='not-attempted'; mapProbes=0; changed=@(); detail=$null
+        mapExpected=$task.map; mapDirect=$null; mapOutcome='not-attempted'; mapProbes=0; graphAccess=$false; changed=@(); detail=$null
     }
     $accountBlocked = $false
     try {
@@ -183,18 +258,26 @@ foreach ($entry in $schedule) {
         $context = Set-TaskContext $task $repo $entry.arm
         $row.setupSeconds = $context.seconds
         $row.mapSetupSeconds = $context.mapSeconds
+        $row.mapQuerySeconds = $context.querySeconds
         $row.checkpointSeconds = $context.checkpointSeconds
         $row.mapDirect = $context.mapDirect
         $environment = Get-TaskEnvironment $task $repo
         $prompt = Get-Content -LiteralPath (Join-Path $taskRoot "$($task.id)/prompt.md") -Raw
-        $prompt += "`nFor edits in this Windows workspace, use PowerShell file editing commands in the current repository. Keep the existing sandbox settings."
-        $modelRun = Invoke-CodexBenchmark $codex $repo $prompt $Model $Effort $TimeoutSeconds $environment $WindowsSandbox
+        if ($task.omitEditPaths) {
+            $prompt = $prompt.Replace('Edit only `src/click/core.py` and `tests/test_defaults.py`.', 'Limit edits to the existing implementation and regression-test files that own this behavior.')
+            if ($task.files | Where-Object { $prompt.Contains($_) }) { throw 'A path-free task revealed a target path.' }
+        }
+        $prompt += if ($Client -eq 'Claude') { "`nUse Edit or Write in this workspace. Run tests via ``python -m pytest -q`` or ``pwsh -NoProfile -File ./tests/Test-Efes.ps1`` as applicable. Keep the existing permissions." }
+            else { "`nFor edits in this Windows workspace, use PowerShell file editing commands in the current repository. Keep the existing sandbox settings." }
+        $row.promptSha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($prompt)))
+        $modelRun = Invoke-SelectedBenchmark $repo $prompt $TimeoutSeconds $environment
         [IO.File]::WriteAllText((Join-Path $Root "$tag/trace.jsonl"), $modelRun.stdout)
         [IO.File]::WriteAllText((Join-Path $Root "$tag/trace.stderr"), $modelRun.stderr)
         $row.seconds = $modelRun.seconds
         $row.processExit = $modelRun.exitCode
         foreach ($field in @('usageStatus','input','cached','output','completedTurns','malformed',
-            'fileReadStatus','fileReads','testCommands','mapProbes','mapOutcome')) {
+            'fileReadStatus','fileReads','testCommands','mapProbes','mapOutcome','cacheCreation','graphAccess',
+            'mapFirst','mapPaths','verifiedPaths','directGraphAccess')) {
             $row[$field] = $modelRun.telemetry.$field
         }
         if (-not $modelRun.streamsComplete -and $row.usageStatus -ne 'missing') { $row.usageStatus = 'partial' }
@@ -214,16 +297,10 @@ foreach ($entry in $schedule) {
         $row.changed = $scope.changed
         $row.detail = $scope.reason
         if ($scope.valid) {
-            $patch = Invoke-Checked $git (@('diff', '--binary', 'HEAD', '--') + $task.files) $repo
+            $patch = Invoke-Checked $git (@('diff', '--binary', 'HEAD', '--') + $scope.files) $repo
             [IO.File]::WriteAllText((Join-Path $Root "$tag/submission.patch"), $patch + [Environment]::NewLine)
             $gradeRepo = Join-Path $Root "$tag/grade"
-            New-TaskCopy $templates[$task.id] $gradeRepo
-            Copy-Item -LiteralPath (Join-Path $repo $task.files[0]) -Destination (Join-Path $gradeRepo $task.files[0])
-            $trustedResults = @(Invoke-TaskChecks $task $gradeRepo)
-            Copy-Item -LiteralPath (Join-Path $repo $task.files[1]) -Destination (Join-Path $gradeRepo $task.files[1])
-            $submittedResults = @(Invoke-TaskChecks $task $gradeRepo)
-            $submittedResults | ForEach-Object { $_.name = "submitted-$($_.name)" }
-            $row.checks = $trustedResults + $submittedResults
+            $row.checks = @(Invoke-CandidateChecks $task $templates[$task.id] $repo $scope.files $gradeRepo)
             $row.correct = $row.status -eq 'complete' -and @($row.checks | Where-Object exitCode -ne 0).Count -eq 0
             $row.detail = $null
         }

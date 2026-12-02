@@ -39,7 +39,7 @@ PowerShell (7 and 5.1) for setup/tests, Markdown for rules/skills/handoff, optio
 
 ## 6. Commands
 
-- `./tests/Test-Efes.ps1` — starter regression suite (CI runs `pwsh` + `powershell` per `.github/workflows/ci.yml`; add `-WithGraphify` when Graphify CLI is available).
+- `./tests/Test-Efes.ps1 [-Scope All|Core|Design|Upgrades|Rules|Safety|Graphify] [-WithGraphify]` — starter regression suite (CI runs full `pwsh` + `powershell` per `.github/workflows/ci.yml`; use `-Scope` for focused EFES-repo validation per [efes-dev-policy.md](./docs/process/efes-dev-policy.md)).
 - `& ./scripts/Apply-Efes.ps1 -Path <target> -Goal '<goal>'` — apply starter (see `README.md` / `EFES.md`).
 
 ## 7. Tool-specific entry files & commands
@@ -52,7 +52,7 @@ Canonical bundles live in `skills/` (copied to `.agents/skills/` and `.claude/sk
 
 ## 9. External tools
 
-At the start of every coding task, attempt one query: `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` (or `.claude/skills` copy). Combine with a bounded source lookup for known paths/text; verify in source; load `efes-code-map` for setup/recovery. If unavailable, unhelpful, or denied, use targeted source search for the rest of that session.
+In this EFES repo, orient Markdown, doc, and known-path tasks from [repo-map.md](./docs/architecture/repo-map.md) with native read/search tools instead of spawning `Query-CodeMap.ps1`. For unfamiliar code-symbol discovery when `graphify-out/` is present, attempt one query: `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` (or `.claude/skills` copy), verify in source, and fall back to targeted source search for the rest of the session if unavailable, stale, unhelpful, or denied.
 
 ## 10. Agent orchestration
 

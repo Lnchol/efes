@@ -4,6 +4,8 @@
 
 Measure whether EFES's context workflow saves model tokens on implementation tasks while preserving correctness. The benchmark compares the whole workflow on one client. Each scheduled session has a task, arm, order, and repetition fixed before scoring.
 
+Use the separate [Graphify profile](./graphify-client-evaluation.md) to measure the effect of adding the bounded index probe in Codex and Claude Code.
+
 ## Run on Windows
 
 Use PowerShell 7.3+, Windows PowerShell 5.1, Git, uv, and an authenticated Codex CLI. Graphify is optional. The runner fetches the pinned public Click snapshot and uses its uv lockfile for the Python 3.13 environment and pytest. Use a short local output path. Supply a previously prepared Click checkout and Python executable together to reuse them.

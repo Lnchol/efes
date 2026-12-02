@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "graphifyVersion": "0.9.120",
+  "tasks": [
+    { "id": "efes-preserve", "map": "ready", "probe": "Add-ProjectFile" },
+    { "id": "click-defaults", "map": "ready", "probe": "Context", "omitEditPaths": true, "alternateTests": ["tests/test_commands.py"] },
+    { "id": "click-cleanup", "map": "stale", "probe": "isolated_filesystem" },
+    { "id": "efes-skip-map", "map": "absent", "probe": "Initialize-CodeMap" }
+  ]
+}

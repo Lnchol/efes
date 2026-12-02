@@ -23,6 +23,7 @@ Who writes what:
 | `process/automation.md`  | CI + hooks that enforce the gate.                |
 | `process/ai-session-protocol.md` | Start/end-of-session ritual.             |
 | `process/model-routing.md` | Applying task-assessed model/effort and delegation policy. |
+| `process/efes-dev-policy.md` | EFES-only research-first development and evaluation budget (not exported downstream). |
 | `features/design-advisor-routing.md` | Design routing, source provenance, and evaluation. |
 | `features/_template.md`  | Spec-before-code template.                       |
 | `memory/`                | Living state: progress · context · decisions.    |

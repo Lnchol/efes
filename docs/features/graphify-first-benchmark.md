@@ -1,5 +1,7 @@
 # Graphify-first benchmark
 
+See the [Graphify-only client evaluation](./graphify-client-evaluation.md) for the later paired implementation study. This page records the original blocked-query pilot.
+
 The rollout remains unverified. The Codex command policy rejected the Graphify wrapper in the measured runs, so the agents fell back to source search. Across three task pairs with equivalent answers, the attempted Graphify startup and fallback used **492,518 total model tokens** and targeted search alone used **256,061**, a 92.3% increase. Uncached input plus output was 47,078 and 39,869, respectively. These figures measure the blocked workflow. Successful queries need their own token measurement.
 
 ## Method

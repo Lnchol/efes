@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — EFES-only research-first development and evaluation budget
+
+Added an EFES-repo-only development and evaluation budget policy in `docs/process/efes-dev-policy.md` with an explicit repository-marker scope guard (`scripts/Apply-Efes.ps1`, `templates/project/AGENTS.md`, `tests/Test-Efes.ps1`) so downstream projects (including CMM and EKIptv) never inherit it. Wired references only in root `AGENTS.md` (§6, §9), `docs/process/automation.md`, `docs/architecture/repo-map.md`, and `docs/README.md`; left `templates/project/`, `scripts/Apply-Efes.ps1`, and all `skills/` untouched. Added `-Scope All|Core|Design|Upgrades|Rules|Safety|Graphify` and downstream-isolation assertions to `tests/Test-Efes.ps1`.
+
+Verified in one batched Windows PowerShell session: `./tests/Test-Efes.ps1 -Scope Core` exited `0` in `3.21s` (2 `Apply-Efes.ps1` calls; downstream isolation verified) and default `./tests/Test-Efes.ps1` exited `0` in `35.38s` (19/19 base PASS, 28 `Apply-Efes.ps1` calls — 90.9% wall-time reduction / 26 avoided installer runs for focused `Core` checks). Omitted `-WithGraphify` and local `pwsh` rerun because Graphify and installer scripts were unchanged (CI enforces dual-shell matrix). Startup files: `AGENTS.md` 5,375 B, `context.md` 1,707 B.
+
+Next step: Use `-Scope` for routine EFES changes and reserve full dual-shell / `-WithGraphify` / benchmark runs for critical changes or explicit milestones.
+
 ## 2026-12-02 — Quality-first design workflow
 
 Made clarity, accessibility, and professional finish the design acceptance criteria. Smart Routing and Design Chief now call for the context and targeted review passes needed to resolve material issues. The earlier pilot remains operational evidence. Reapplying the starter upgrades the exact previous stock routing and Chief skills and preserves custom advisor content.

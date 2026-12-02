@@ -9,7 +9,8 @@ function Read-CodexTrace([string[]] $Lines) {
     $hasCache = $true
     $reads = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $tests = [Collections.Generic.List[object]]::new()
-    $maps = [Collections.Generic.List[string]]::new()
+    $tools = [Collections.Generic.List[object]]::new()
+    $smokeVerified = $false
     foreach ($line in $Lines) {
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         try { $event = ConvertFrom-Json -InputObject $line -ErrorAction Stop }
@@ -27,30 +28,17 @@ function Read-CodexTrace([string[]] $Lines) {
         }
         if ($event.type -ne 'item.completed' -or $event.item.type -ne 'command_execution') { continue }
         $item = $event.item
-        if ($item.command -match 'Query-CodeMap\.ps1') {
-            $outcome = switch -Regex ($item.aggregated_output) {
-                'blocked by policy|not permitted|permission denied' { 'denied'; break }
-                'Map is stale' { 'stale'; break }
-                'Map unavailable|Graphify unavailable' { 'unavailable'; break }
-                'No useful graph match' { 'miss'; break }
-                '(?m)^[^:\r\n]+:\d+\s' { 'hit'; break }
-                default { if ($item.status -eq 'declined') { 'denied' } else { 'unknown' } }
-            }
-            $maps.Add($outcome)
+        $tools.Add([pscustomobject]@{ command=$item.command; output=$item.aggregated_output; exitCode=$item.exit_code; denied=($item.status -eq 'declined') })
+        if ($item.exit_code -eq 0) {
+            foreach ($path in (Get-BenchmarkCommandReads $item.command)) { $null = $reads.Add($path) }
+            if ($item.command -match 'benchmark-smoke\.ps1' -and $item.aggregated_output -match '(?m)^EFES_TEST_PROBE_OK\s*$') { $smokeVerified = $true }
         }
-        if ($item.exit_code -eq 0 -and $item.command -match '(?i)\b(Get-Content|cat|sed|type)\b') {
-            foreach ($m in [regex]::Matches($item.command, '(?<![\w:])(?:\./)?(?:[\w.-]+[/\\])*[\w.-]+\.(?:ps1|py|md|toml|json|ya?ml|rst)\b')) {
-                $path = $m.Value.Replace('\', '/') -replace '^\./', ''
-                if ($path -notmatch '^\.\./') { $null = $reads.Add($path) }
-            }
-        }
-        if ($item.command -match '(?i)\bpytest\b|(?:^|[\s;&]|-File\s+)[.\/\\]*tests[/\\]Test-Efes\.ps1\b|(?:^|[\s;&])dotnet\s+test\b') {
-            if ($item.command -notmatch '\b(Get-Content|Select-String|rg|cat)\b') {
-                $tests.Add([pscustomobject]@{ command = $item.command; exitCode = $item.exit_code; status = $item.status })
-            }
+        if (Test-BenchmarkTestCommand $item.command) {
+            $tests.Add([pscustomobject]@{ command = $item.command; exitCode = $item.exit_code; status = $item.status })
         }
     }
-    [pscustomobject]@{
+    $navigation = Get-BenchmarkNavigationEvidence $tools
+    $telemetry = [pscustomobject]@{
         usageStatus = if (-not $completed) { 'missing' }
             elseif ($malformed -or -not ($hasInput -and $hasOutput)) { 'partial' }
             elseif (-not $hasCache) { 'cache-missing' } else { 'complete' }
@@ -62,9 +50,10 @@ function Read-CodexTrace([string[]] $Lines) {
         fileReadStatus = if ($reads.Count) { 'partial' } else { 'unavailable' }
         fileReads = @($reads | Sort-Object)
         testCommands = $tests.ToArray()
-        mapProbes = $maps.Count
-        mapOutcome = if ($maps.Count) { $maps -join ',' } else { 'not-attempted' }
+        smokeVerified = $smokeVerified
     }
+    foreach ($property in $navigation.PSObject.Properties) { $telemetry | Add-Member NoteProperty $property.Name $property.Value }
+    $telemetry
 }
 
 function Invoke-CodexBenchmark(

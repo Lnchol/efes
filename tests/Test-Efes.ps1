@@ -1,4 +1,8 @@
-param([switch] $WithGraphify)
+param(
+    [switch] $WithGraphify,
+    [ValidateSet('All', 'Core', 'Design', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
+    [string] $Scope = 'All'
+)
 
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent $PSScriptRoot
@@ -13,6 +17,7 @@ function Assert-True($Condition, $Message) {
 
 try {
     $env:PATH = ''
+    if ($Scope -in @('All', 'Core', 'Design', 'Upgrades', 'Rules')) {
     $fresh = (New-Item -ItemType Directory -Path (Join-Path $root 'new project')).FullName
     $first = & $apply -Path $fresh -Goal 'Plot a CSV with spaces.'
     Assert-True ($first.Map.Status -eq 'pending') 'Missing Graphify should leave the map pending.'
@@ -54,8 +59,18 @@ try {
     $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
     Assert-True ($again.Added.Count -eq 0 -and $again.Updated.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw) -eq $context) 'Setup replaced the handoff on a repeat run.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $fresh 'docs/process/efes-dev-policy.md'))) 'Downstream projects must not receive EFES-only dev policy.'
+    Assert-True ($rules -notmatch 'efes-dev-policy|EFES-only evaluation budget|evaluation-budget') 'Downstream AGENTS.md must not inherit EFES-only evaluation budget.'
+    foreach ($layout in @('.agents/skills', '.claude/skills')) {
+        foreach ($skillFile in Get-ChildItem -LiteralPath (Join-Path $fresh $layout) -Filter 'SKILL.md' -Recurse -File) {
+            $skillContent = [IO.File]::ReadAllText($skillFile.FullName)
+            Assert-True ($skillContent -notmatch 'efes-dev-policy|EFES-only evaluation budget') "Downstream skill must not inherit EFES-only dev policy: $($skillFile.FullName)"
+        }
+    }
     Write-Output 'PASS new project, both native skill layouts, pending map, and repeat run'
+    }
 
+    if ($Scope -in @('All', 'Design')) {
     $router = Join-Path $fresh '.agents/skills/smart-routing/design-routes.json'
     Assert-True (Test-Path -LiteralPath $router -PathType Leaf) 'Fresh setup must install the design routing rules.'
     $designRoutes = [IO.File]::ReadAllText($router) | ConvertFrom-Json
@@ -106,7 +121,9 @@ try {
     }
     Assert-True ($rules -match 'material UI changes, standalone design review, programmatic video, browser QA') 'Fresh project guidance must activate inline design routing, including standalone review.'
     Write-Output 'PASS design route scope, role exclusions, and native advisor bundles'
+    }
 
+    if ($Scope -in @('All', 'Upgrades')) {
     $advisorUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'advisor upgrade')).FullName
     foreach ($name in @('smart-routing', 'design-chief', 'frontend-design')) {
         $null = [IO.Directory]::CreateDirectory((Join-Path $advisorUpgrade ".agents/skills/$name"))
@@ -195,7 +212,9 @@ try {
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/wrap-session') -and [IO.File]::ReadAllText($ownWrap) -ceq 'Project-defined handoff workflow.') 'Upgrade must report a custom wrap-session and preserve its content.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/efficient-codebase-navigation') -and [IO.File]::ReadAllText($ownNav) -ceq 'Project-defined navigation workflow.') 'Upgrade must report a custom navigation skill and preserve its content.'
     Write-Output 'PASS Design Chief, navigation, and wrap-session upgrade preserves customized workflows'
+    }
 
+    if ($Scope -in @('All', 'Rules')) {
     Assert-True ($first.Graphify.Status -eq 'missing') 'Report a missing CLI separately from the map.'
     Assert-True ($rules -match 'start of every coding task' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must query Graphify first.'
     Assert-True ($rules -match 'If the client denies the query, use targeted search for the rest of that session') 'Avoid repeating a denied query in the same session.'
@@ -245,8 +264,10 @@ try {
     $recovered = & $apply -Path $blockedSkills -AdoptRules AGENTS.md
     Assert-True ($recovered.Updated -contains 'AGENTS.md') 'Activate the graph rule when the bundle becomes available.'
     Write-Output 'PASS query rule waits for a native helper and reapply recovers'
+    }
 
 
+    if ($Scope -in @('All', 'Safety')) {
     if ([IO.Path]::DirectorySeparatorChar -eq '\') {
         $managerDir = Join-Path $root 'mock manager'
         $installRoot = Join-Path $root 'install flow'
@@ -463,8 +484,9 @@ try {
         Write-Output 'PASS corrupt Git index blocks setup before writes'
 
     }
+    }
 
-    if ($WithGraphify) {
+    if ($WithGraphify -or $Scope -eq 'Graphify') {
         $env:PATH = $originalPath
         $broken = (New-Item -ItemType Directory -Path (Join-Path $root 'malformed map')).FullName
         $output = Join-Path $broken 'graphify-out'
@@ -514,7 +536,8 @@ try {
 
         $missingAnswer = & $queryHelper -Path $broken -Query 'FreshRoute'
         Assert-True ($LASTEXITCODE -ne 0 -and $missingAnswer -match 'targeted source search') 'An unusable graph must fall back to targeted search.'
-        $pendingAnswer = & $queryHelper -Path $existing -Query 'FreshRoute'
+        $missingGraphDir = if ($existing) { $existing } else { (New-Item -ItemType Directory -Path (Join-Path $root 'pending-map')).FullName }
+        $pendingAnswer = & $queryHelper -Path $missingGraphDir -Query 'FreshRoute'
         Assert-True ($LASTEXITCODE -ne 0 -and $pendingAnswer -match 'targeted source search') 'A missing graph must fall back to targeted search.'
         Write-Output 'PASS bounded source references and query fallback'
 

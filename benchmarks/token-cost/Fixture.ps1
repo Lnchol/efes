@@ -4,6 +4,12 @@ function Invoke-Checked([string] $File, [string[]] $Argv, [string] $Directory) {
     $result.stdout.Trim()
 }
 
+function Invoke-BenchmarkPatch([string] $Path, [string] $Directory) {
+    $patch = [IO.File]::ReadAllText($Path).Replace("`r`n", "`n")
+    $result = Invoke-BenchmarkProcess $git @('-c', 'core.autocrlf=false', 'apply', '-') $Directory 30 @{} $patch
+    if ($result.exitCode -ne 0) { throw "Git could not apply $([IO.Path]::GetFileName($Path)): $($result.stderr)" }
+}
+
 function New-TaskTemplate($Task, [string] $Source) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $dest = Join-Path $Root "template-$($Task.id)"
@@ -15,7 +21,7 @@ function New-TaskTemplate($Task, [string] $Source) {
     $null = Invoke-Checked $git @('init', '--quiet') $dest
     $null = Invoke-Checked $git @('config', 'core.autocrlf', 'false') $dest
     $seed = Join-Path $taskRoot "$($Task.id)/seed.patch"
-    if (Test-Path -LiteralPath $seed) { $null = Invoke-Checked $git @('apply', $seed) $dest }
+    if (Test-Path -LiteralPath $seed) { Invoke-BenchmarkPatch $seed $dest }
     $null = Invoke-Checked $git @('add', '--all', '--force') $dest
     $tree = Invoke-Checked $git @('write-tree') $dest
     # A parentless object keeps the upstream solution and seed delta out of the agent's Git history.
@@ -37,6 +43,7 @@ function New-TaskCopy($Template, [string] $Destination) {
 }
 
 function Set-TaskContext($Task, [string] $Repo, [string] $Arm) {
+    if ($Profile -eq 'Graphify') { return Set-GraphifyTaskContext $Task $Repo $Arm }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $rulesPath = Join-Path $Repo 'AGENTS.md'
     $paths = [Collections.Generic.List[string]]::new()
@@ -171,23 +178,38 @@ function Get-CandidateScope($Task, [string] $Repo, $Context) {
         }
     }
     $changed = @(Invoke-Checked $git @('-c', 'core.quotepath=false', 'diff', '--name-only', 'HEAD') $Repo) -split '\r?\n' |
-        Where-Object { $_ -and $_ -ne 'AGENTS.md' }
+        Where-Object { $_ -and $_ -cnotin $Context.paths.Keys }
     $untracked = @(Invoke-Checked $git @('-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard') $Repo) -split '\r?\n' |
         Where-Object { $_ }
     $all = @($changed) + @($untracked)
-    $unexpected = @($all | Where-Object { $_ -cnotin $Task.files })
-    $missing = @($Task.files | Where-Object { $_ -cnotin $all })
-    $notFiles = @($Task.files | Where-Object {
+    $testFile = $Task.files[1]
+    $alternate = @($all | Where-Object { $_ -cin $Task.alternateTests })
+    if ($testFile -cnotin $all -and $alternate.Count -eq 1) { $testFile = $alternate[0] }
+    $files = @($Task.files[0], $testFile)
+    $unexpected = @($all | Where-Object { $_ -cnotin $files })
+    $missing = @($files | Where-Object { $_ -cnotin $all })
+    $notFiles = @($files | Where-Object {
         $item = Get-Item -LiteralPath (Join-Path $Repo $_) -Force -ErrorAction SilentlyContinue
         -not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
     })
     $testDelta = if (-not $missing.Count -and -not $notFiles.Count) {
-        Invoke-Checked $git @('diff', '--unified=0', 'HEAD', '--', $Task.files[1]) $Repo
+        Invoke-Checked $git @('diff', '--unified=0', 'HEAD', '--', $testFile) $Repo
     }
     $hasAssertion = Test-RegressionTestDelta $Task.repo $testDelta
     [pscustomobject]@{
         valid = ($unexpected.Count + $missing.Count + $notFiles.Count) -eq 0 -and $hasAssertion
         reason = "Unexpected files: $($unexpected -join ', '); missing changes: $($missing -join ', '); invalid paths: $($notFiles -join ', '); added assertion: $hasAssertion"
         changed = $all
+        files = $files
     }
+}
+
+function Invoke-CandidateChecks($Task, $Template, [string] $Submission, [string[]] $Files, [string] $GradeRepo) {
+    New-TaskCopy $Template $GradeRepo
+    Copy-Item -LiteralPath (Join-Path $Submission $Files[0]) -Destination (Join-Path $GradeRepo $Files[0])
+    $trustedResults = @(Invoke-TaskChecks $Task $GradeRepo)
+    Copy-Item -LiteralPath (Join-Path $Submission $Files[1]) -Destination (Join-Path $GradeRepo $Files[1])
+    $submittedResults = @(Invoke-TaskChecks $Task $GradeRepo)
+    $submittedResults | ForEach-Object { $_.name = "submitted-$($_.name)" }
+    $trustedResults + $submittedResults
 }
