@@ -104,7 +104,7 @@ try {
             Assert-True ((Get-FileHash -LiteralPath $file.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $claudeSkill $suffix)).Hash) "Native design bundles differ for $name/$suffix."
         }
     }
-    Assert-True ($rules -match 'material UI|substantial interface') 'Fresh project guidance must activate inline design routing.'
+    Assert-True ($rules -match 'material UI changes, standalone design review, programmatic video, browser QA') 'Fresh project guidance must activate inline design routing, including standalone review.'
     Write-Output 'PASS design route scope, role exclusions, and native advisor bundles'
 
     $advisorUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'advisor upgrade')).FullName
@@ -126,6 +126,19 @@ try {
     Assert-True (($advisorUpgradeResult.Conflicts -contains '.agents/skills/frontend-design') -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Preserve an existing customized advisor.'
     Write-Output 'PASS known design guidance upgrades and customized advisor preservation'
 
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-quality-first.md') -Destination $priorRouter -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-quality-first.md') -Destination $priorChief -Force
+    $qualityUpgrade = & $apply -Path $advisorUpgrade
+    foreach ($name in @('smart-routing', 'design-chief')) {
+        $path = ".agents/skills/$name"
+        Assert-True ($qualityUpgrade.Updated -contains $path) "Upgrade $name to the current design guidance."
+        $actual = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade "$path/SKILL.md")).Hash
+        $expected = (Get-FileHash -LiteralPath (Join-Path $fresh "$path/SKILL.md")).Hash
+        Assert-True ($actual -eq $expected) "Upgraded $name must match a fresh install."
+    }
+    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Design guidance upgrades must preserve custom advisor content.'
+    Write-Output 'PASS quality-first guidance upgrades existing design bundles'
+
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {
         $reserved = Join-Path $blockedMapUpgrade "$native/skills/efes-code-map"
@@ -141,6 +154,11 @@ try {
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($withoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'material UI' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade the exact old routing rule without enabling an unavailable map helper.'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination $noMapRules -Force
+    $olderWithoutMap = & $apply -Path $blockedMapUpgrade
+    $guidance = [IO.File]::ReadAllText($noMapRules)
+    Assert-True (($olderWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'standalone design review' -and
+        $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade any recognized stock rules when map helpers are unavailable.'
     Write-Output 'PASS generated design routing upgrade without an available map helper'
 
     $upgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design chief upgrade')).FullName

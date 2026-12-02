@@ -13,9 +13,9 @@ For work that needs design direction, reuse an accepted brief or shape one using
 
 ## Review the delivered experience
 
-Use [Impeccable's review excerpts](impeccable-review.md) for one focused critique, audit, or polish review against the accepted brief. An explicit standalone review starts from the requested surface, user task, and current design conventions and requires no new brief.
+Use [Impeccable's review excerpts](impeccable-review.md) to critique, audit, or polish the delivered experience against the accepted brief. An explicit standalone review starts from the requested surface, user task, and current design conventions and requires no new brief.
 
-Read existing QA findings, screenshots, and interaction evidence if available. Inspect relevant source and, when available, the already-running local surface. Follow the representative task through supported sizes, input methods, and important states. Cite the source or rendered evidence for each finding and name checks the evidence could not establish. For each issue, give severity, affected state, user impact, a concrete correction, and how to verify it. End with a verdict and lead-owned follow-up.
+Read existing QA findings, screenshots, and interaction evidence if available. Inspect relevant source and, when available, the already-running local surface. Follow the representative task through supported sizes, input methods, and important states. Check that hierarchy and copy make the primary task clear and that typography, spacing, alignment, and interaction states have a consistent, professional finish. Verify accessibility across supported inputs and sizes. Cite the source or rendered evidence for each finding and name checks the evidence could not establish. For each issue, give severity, affected state, user impact, a concrete correction, and how to verify it. End with a verdict and lead-owned follow-up. When material gaps remain, the lead makes targeted corrections and rechecks the affected states until the brief is met or a blocker is identified.
 
 Keep reviews local and read-only. Deliver the review in chat. Do not write reports or snapshots, use the network, run Impeccable CLI, engine, or hooks, or dispatch reviewers. Limit polish recommendations to the accepted scope.
 

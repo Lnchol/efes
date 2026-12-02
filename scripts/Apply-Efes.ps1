@@ -142,7 +142,10 @@ function Set-ProjectInstructions([string] $Name) {
             $digest = Get-NormalizedTextHash $trimmed
             if ($digest -in @(
                 '818ABD60F51A796A361A0580FD9071E9FCBA3287B202121E096679206722D384',
-                'A7D67FA2F31BE5BA9DAD97E141482F2C6B95B8C230DA9C90D65DA0F2FDDF8E7F'
+                'A7D67FA2F31BE5BA9DAD97E141482F2C6B95B8C230DA9C90D65DA0F2FDDF8E7F',
+                '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
+                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A',
+                '1716B772F3F9B90A8F9381B231C68A990A315A550110F2CAF908B36666E90F83'
             )) {
                 $next = if ($queryReady) { $template } else { $withoutQuery }
                 Update-ProjectText $item.FullName $before $next
@@ -150,12 +153,7 @@ function Set-ProjectInstructions([string] $Name) {
                 return
             }
             if (-not $queryReady -or ($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
-            $known = $digest -in @(
-                '770B6FED4249A154BA80B095AA2CFEBB1DFA400010C6128A649E0B8DE8AFD873',
-                'CF7DA553834AA9FC2CC03E4DF3BC465EDA9AE9CC455F8B0453D3CF964D6A482A',
-                '1716B772F3F9B90A8F9381B231C68A990A315A550110F2CAF908B36666E90F83'
-            )
-            if ($trimmed -ceq $withoutQuery.Trim()) { $known = $true }
+            $known = $trimmed -ceq $withoutQuery.Trim()
             if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
                 $conflicts.Add($Name)
                 return
@@ -199,9 +197,10 @@ function Update-EfesSkill($Skill, [string] $Relative, $Files) {
             'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0',
             '32C4127EB099A5825E5AA5D6C44300B7AA758E1620E94106FF0CF8FD2983FC79',
             '31BD2B3B5FFFB1A2289B734CD7A259938C2BAF5179744D2BD62CA5DFEB4A1112',
-            '03A9C54A9B0A122B06CD0176246C1B157787EBFD7093CF5BE745E7592BA5C403'
+            '03A9C54A9B0A122B06CD0176246C1B157787EBFD7093CF5BE745E7592BA5C403',
+            '9FFB31BF64B443D1E7B7287763CA2E6DCAF7C1DD66385FDB0AAE596463A8B8AE'
         )
-        'design-chief' = @('8FD0BD8518173CA1955ED83D59165D0321FD7FA9801424EE1D7F0FBC32D3FEF6')
+        'design-chief' = @('8FD0BD8518173CA1955ED83D59165D0321FD7FA9801424EE1D7F0FBC32D3FEF6', '2E3D8E1EA05C2494F0E75D0C501CC686F47627B609741DE221CF7178FD7DC316')
         'wrap-session' = @(
             '07AF31B37CE4BC3F0A205DF45A2BEAD8E1200B20F1CBB1D930E2AEE2DC9A5C5E',
             'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B',
