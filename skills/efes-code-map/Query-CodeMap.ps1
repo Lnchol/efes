@@ -108,3 +108,4 @@ if (-not $written) {
     Write-Output 'No useful graph match. Use targeted source search.'
     exit 1
 }
+exit 0

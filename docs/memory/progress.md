@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Secure Graphify + Gemini integration (Phase 1)
+
+Added secure, opt-in Gemini semantic extraction on top of EFES's local Graphify AST pipeline (`graphify 0.9.125`): created `skills/efes-code-map/Manage-GeminiSecret.ps1` (Windows DPAPI `CurrentUser` storage under `%LOCALAPPDATA%\efes\secrets\gemini-api-key.dpapi`, supporting `Set`/`Status`/`Rotate`/`Revoke` with hidden input and 8-char SHA-256 fingerprint only), hardened `GraphifyCli.ps1` (`ProcessStartInfo` child-only `GEMINI_API_KEY` injection, stripping of `GOOGLE_API_KEY`/`OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`DEEPSEEK_API_KEY`/`MOONSHOT_API_KEY`, output/error redaction, expanded IPTV/DB/userdata/secret exclusions, and `Test-EfesSemanticSafety` pre-transmission content screen), extended `Update-CodeMap.ps1` with AST-first + bounded `-Semantic` flow (`model: null` delegating to Graphify's built-in free-tier default `gemini-3-flash-preview` since `gemini-2.5-flash` is deprecated; clean local-AST fallback on denied consent, missing/revoked key, HTTP 429 quota, or secret-screen trip), updated `Apply-Efes.ps1` (pinned `graphifyy==0.9.125` install, default-off `graphify` consent block in `docs/memory/project.json`, stock `efes-code-map` upgrade hashes), and added full DPAPI/redaction/screening/consent/quota/isolation tests in `tests/Test-Efes.ps1`. Documented in `docs/features/graphify-gemini-integration.md` and `ADR-0020`.
+
+Verified dual-shell `./tests/Test-Efes.ps1 -WithGraphify` (`pwsh` + Windows PowerShell 5.1), link checks, and clean diff scope.
+
+Next step: Stage 2 pilot — run `Manage-GeminiSecret.ps1 -Action Set` with a dedicated free-tier API-restricted Gemini key and run a paired comparison on a non-sensitive fixture before enabling `semanticConsent` on any downstream project.
+
 ## 2026-12-02 — Smart Version Control and Self-Update
 
 Extended `scripts/Apply-Efes.ps1` with `scripts/EfesUpdate.ps1`, `efes-release.json` (`schemaVersion: 1`, `version: 0.8.0`), and target-project `docs/efes/manifest.json` (`schemaVersion: 1`) so new and existing projects can inspect (`-DryRun` / `-Mode Check`) and safely update EFES from local or upstream Git refs (`-Channel stable|main`, `-Ref`, `-UpstreamUrl`, `-ExcludeComponents`, `-AllowBreaking`). Upstream fetches pin exact commit SHAs, cache declarative trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/`, and never execute remote scripts. Added 7-state 3-way component diffing (`missing`, `outdated`, `current`, `locally_modified`, `incompatible`, `obsolete`, `unknown`, plus `excluded`), journaled backup/rollback transactions (`.efes-update-<guid>/`), post-apply smoke validation, and `-Scope Update` tests in `tests/Test-Efes.ps1` covering all 10 acceptance scenarios. Documented in `docs/features/self-update.md` and `ADR-0019`.

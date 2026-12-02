@@ -28,6 +28,7 @@ Who writes what:
 | `features/founder-skill.md` | Founder eligibility, routing, guardrails, worked samples, and context overhead. |
 | `features/incremental-indexing.md` | Content-hash incremental indexing, invalidation policy, atomic updates, and rebuild command. |
 | `features/self-update.md` | Smart version control, upstream resolution, 3-way manifest diff, dry-run, and transactional rollback. |
+| `features/graphify-gemini-integration.md` | Secure DPAPI Gemini credential setup, per-project consent, secret screening, and AST-first semantic fallback. |
 | `features/_template.md`  | Spec-before-code template.                       |
 | `memory/`                | Living state: progress · context · decisions.    |
 | `../skills/`             | Portable, tool-agnostic `SKILL.md` capabilities. |

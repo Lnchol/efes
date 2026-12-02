@@ -96,7 +96,8 @@ $knownLegacySkillHashes = @{
     'efes-code-map' = @(
         '10794073FCAA9D100AA63198A3D70718C22F69F52C05595C361831B28CE8D828',
         '13B036BA710FF893A1E485FE22465F788C9165C36639CA0ED7FE0971D7E79066',
-        '939ACA9F82832409502CCFFAA3AFE2B0F64941368F93D2365C88734CF67A549B'
+        '939ACA9F82832409502CCFFAA3AFE2B0F64941368F93D2365C88734CF67A549B',
+        'EF918BD29B58BC6379CB96A129577E145A53F4CF6005C9F6B5ED36CF737A977E'
     )
     'smart-routing' = @(
         'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0',
@@ -115,8 +116,17 @@ $knownLegacySkillHashes = @{
 }
 $knownLegacyCompanionHashes = @{
     'efes-code-map' = @{
-        'GraphifyCli.ps1' = @('6A032448C22D0EAF679705B6379DB9FE060C95F71AF2DBDD397F42B409A49E89')
-        'Query-CodeMap.ps1' = @('F30C1640AEFCA9BC93EEEE97A5411800D54DE53F234A9019A495DF2216222CD9')
+        'GraphifyCli.ps1' = @(
+            '6A032448C22D0EAF679705B6379DB9FE060C95F71AF2DBDD397F42B409A49E89',
+            '4F8638F72780C99D69B61AA4C11832F49FBCD0DDF42EE7A0F528EC58740CD668'
+        )
+        'Query-CodeMap.ps1' = @(
+            'F30C1640AEFCA9BC93EEEE97A5411800D54DE53F234A9019A495DF2216222CD9',
+            '3FE46310BEB3770EE62693B873BBE909DCB344B7BB8EB9B609860EC70EC494C2'
+        )
+        'Update-CodeMap.ps1' = @(
+            '250CB951CF27D0980F3A69977B2BA918EE40A1B01C8E89869F2DDE9ED9DFBCD8'
+        )
     }
 }
 
@@ -439,7 +449,8 @@ function Initialize-Graphify {
         }
 
         $ErrorActionPreference = 'SilentlyContinue'
-        $arguments = if ([IO.Path]::GetFileNameWithoutExtension($manager.Name) -eq 'uv') { @('tool', 'install', 'graphifyy') } else { @('install', 'graphifyy') }
+        $pinnedGraphify = 'graphifyy==0.9.125'
+        $arguments = if ([IO.Path]::GetFileNameWithoutExtension($manager.Name) -eq 'uv') { @('tool', 'install', $pinnedGraphify) } else { @('install', $pinnedGraphify) }
         try {
             $null = & $manager.Source @arguments 2>&1
             if ($LASTEXITCODE -eq 0) { $executable = Get-EfesGraphify }
@@ -514,7 +525,7 @@ try {
     Add-ProjectFile 'docs/memory/progress.md' "# Progress`n`nSetup started.`n`nNext action: Choose the first useful step toward the goal.`n"
     Add-ProjectFile 'docs/memory/decisions.md' "# Decisions`n`nRecord decisions here when they affect future work.`n"
     $founderEnabled = if ($DisableFounder) { 'false' } else { 'null' }
-    $projectProfileJson = "{`n  `"schemaVersion`": 1,`n  `"intent`": `"$ProjectIntent`",`n  `"founder`": {`n    `"enabled`": $founderEnabled,`n    `"domain`": null`n  }`n}`n"
+    $projectProfileJson = "{`n  `"schemaVersion`": 1,`n  `"intent`": `"$ProjectIntent`",`n  `"founder`": {`n    `"enabled`": $founderEnabled,`n    `"domain`": null`n  },`n  `"graphify`": {`n    `"semanticConsent`": false,`n    `"freeTierAcknowledged`": false,`n    `"provider`": `"gemini`",`n    `"model`": null,`n    `"allowlist`": []`n  }`n}`n"
     Add-ProjectFile 'docs/memory/project.json' $projectProfileJson
     Add-ProjectFile '.gitignore' "/graphify-out/`n/docs/memory/checkpoints/`n/.efes-update-*/`n"
     Add-ProjectFile '.graphifyignore' (((Get-EfesDefaultIgnoreLines) -join "`n") + "`n")

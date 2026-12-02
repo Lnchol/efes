@@ -2,6 +2,11 @@
 param(
     [string] $Path = '.',
     [switch] $Rebuild,
+    [switch] $Semantic,
+    [string] $SecretPath,
+    [ValidateRange(2000, 120000)][int] $SemanticTokenBudget = 30000,
+    [ValidateRange(10, 300)][int] $SemanticTimeoutSeconds = 60,
+    [ValidateRange(0, 2)][int] $MaxSemanticRetries = 1,
     [switch] $Json
 )
 
@@ -23,14 +28,14 @@ function Write-UpdateResult($Result, [int] $ExitCode) {
 
 $project = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
 if (-not $project -or -not $project.PSIsContainer -or ($project.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-    Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'invalid-path'; Reason = 'Choose a real project folder.'; FallbackReason = $null; ReparsedCount = 0 }) 1
+    Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'invalid-path'; Reason = 'Choose a real project folder.'; FallbackReason = $null; ReparsedCount = 0; SemanticStatus = 'not-requested' }) 1
 }
 $root = $project.FullName
 
 $graphify = Get-EfesGraphify
 $indexerVersion = Get-EfesGraphifyVersion $graphify
 if (-not $graphify -or -not $indexerVersion) {
-    Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'unavailable'; Reason = 'Graphify CLI is unavailable.'; FallbackReason = $null; ReparsedCount = 0 }) 1
+    Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'unavailable'; Reason = 'Graphify CLI is unavailable.'; FallbackReason = $null; ReparsedCount = 0; SemanticStatus = 'not-requested' }) 1
 }
 
 # Verify Git output safety before touching graphify-out/.
@@ -48,7 +53,7 @@ if ($git) {
             $t1 + $t2
         }
         if ($tracked.Count -gt 0) {
-            Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'blocked'; Reason = 'graphify-out contains tracked Git paths.'; FallbackReason = $null; ReparsedCount = 0 }) 1
+            Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'blocked'; Reason = 'graphify-out contains tracked Git paths.'; FallbackReason = $null; ReparsedCount = 0; SemanticStatus = 'not-requested' }) 1
         }
         $ignored = & {
             $ErrorActionPreference = 'SilentlyContinue'
@@ -56,7 +61,7 @@ if ($git) {
             $LASTEXITCODE -eq 0
         }
         if (-not $ignored) {
-            Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'blocked'; Reason = 'graphify-out is not excluded by Git ignore rules.'; FallbackReason = $null; ReparsedCount = 0 }) 1
+            Write-UpdateResult ([pscustomobject]@{ Status = 'pending'; Mode = 'blocked'; Reason = 'graphify-out is not excluded by Git ignore rules.'; FallbackReason = $null; ReparsedCount = 0; SemanticStatus = 'not-requested' }) 1
         }
     }
 }
@@ -69,28 +74,11 @@ $configHash = Get-EfesIndexConfigHash $root
 $ignorePatterns = Get-EfesIgnorePatterns $root
 $currentFiles = Get-EfesIndexSnapshot $root $(if ($prevState) { $prevState.files } else { $null })
 $diff = Compare-EfesIndexSnapshots $(if ($prevState) { $prevState.files } else { $null }) $currentFiles
+$consent = Get-EfesProjectGraphifyConsent $root
 
 $stateValid = $null -ne $existingMap -and $null -ne $prevState -and
     $prevState.schemaVersion -eq 1 -and $prevState.wrapperVersion -eq 1 -and
     $prevState.indexerVersion -ceq $indexerVersion -and $prevState.configHash -ceq $configHash
-
-$changedCount = $diff.Added.Count + $diff.Modified.Count + $diff.Deleted.Count + $diff.Renamed.Count
-if (-not $Rebuild -and $stateValid -and $changedCount -eq 0) {
-    Write-UpdateResult ([pscustomobject]@{
-        Status = 'ready'
-        Mode = 'noop'
-        Recovered = $repair.Recovered
-        IndexerVersion = $indexerVersion
-        ConfigHash = $configHash
-        Added = @()
-        Modified = @()
-        Deleted = @()
-        Renamed = @()
-        UnchangedCount = $diff.Unchanged.Count
-        ReparsedCount = 0
-        FallbackReason = $null
-    }) 0
-}
 
 function Test-StagedGraph([string] $StagedOut, [string[]] $RemovedPaths) {
     $map = Get-EfesMapFiles $StagedOut $root
@@ -130,72 +118,7 @@ function Test-StagedGraph([string] $StagedOut, [string[]] $RemovedPaths) {
     return [pscustomobject]@{ Valid = $true; Reason = $null }
 }
 
-$removedPaths = @($diff.Deleted) + @($diff.Renamed | ForEach-Object { $_.from })
-$mode = 'incremental'
-$fallbackReason = $null
-if ($Rebuild) {
-    $mode = 'rebuild'
-    $fallbackReason = 'explicit-rebuild'
-} elseif (-not $existingMap) {
-    $mode = 'rebuild'
-    $fallbackReason = 'missing-map'
-} elseif (-not $prevState) {
-    $mode = 'rebuild'
-    $fallbackReason = 'missing-state'
-} elseif ($prevState.indexerVersion -cne $indexerVersion) {
-    $mode = 'rebuild'
-    $fallbackReason = 'indexer-version-changed'
-} elseif ($prevState.configHash -cne $configHash) {
-    $mode = 'rebuild'
-    $fallbackReason = 'config-hash-changed'
-}
-
-$stageName = '.efes-map-stage-' + [Guid]::NewGuid().ToString('N')
-$stageRoot = Join-Path $root $stageName
-$stagedOut = Join-Path $stageRoot 'graphify-out'
-$stagedRelOut = "$stageName/graphify-out"
-$null = [IO.Directory]::CreateDirectory($stageRoot)
-
-try {
-    if ($mode -eq 'incremental') {
-        Copy-Item -LiteralPath $liveDir -Destination $stagedOut -Recurse -Force
-        Push-Location -LiteralPath $root
-        try {
-            $incEnv = @{ GRAPHIFY_OUT = $stagedRelOut; GRAPHIFY_FORCE = '1' }
-            $run = Invoke-EfesGraphify $graphify @('update', '.', '--force') $incEnv
-        } finally { Pop-Location }
-        $check = if ($run.ExitCode -eq 0) { Test-StagedGraph $stagedOut $removedPaths } else { [pscustomobject]@{ Valid = $false; Reason = "graphify update exited $($run.ExitCode)." } }
-        if (-not $check.Valid) {
-            $mode = 'rebuild'
-            $fallbackReason = "incremental-fallback: $($check.Reason)"
-            Remove-EfesRegularDir $stagedOut
-        }
-    }
-
-    if ($mode -eq 'rebuild') {
-        Push-Location -LiteralPath $root
-        try {
-            $rebEnv = @{ GRAPHIFY_OUT = 'graphify-out' }
-            $run = Invoke-EfesGraphify $graphify @('extract', '.', '--code-only', '--out', $stageRoot) $rebEnv
-        } finally { Pop-Location }
-        $check = if ($run.ExitCode -eq 0) { Test-StagedGraph $stagedOut $removedPaths } else { [pscustomobject]@{ Valid = $false; Reason = "graphify extract exited $($run.ExitCode)." } }
-        if (-not $check.Valid) {
-            Write-UpdateResult ([pscustomobject]@{
-                Status = 'pending'
-                Mode = 'failed'
-                Recovered = $repair.Recovered
-                IndexerVersion = $indexerVersion
-                ConfigHash = $configHash
-                Reason = $check.Reason
-                FallbackReason = $fallbackReason
-                ReparsedCount = 0
-            }) 1
-        }
-    }
-
-    Write-EfesIndexState $stagedOut $indexerVersion $configHash $currentFiles
-
-    # Atomic directory swap with backup rollback.
+function Invoke-AtomicMapSwap([string] $StagedOut) {
     $backupDir = Join-Path $root ('.efes-map-backup-' + [Guid]::NewGuid().ToString('N'))
     $movedLive = $false
     try {
@@ -203,7 +126,7 @@ try {
             [IO.Directory]::Move($liveDir, $backupDir)
             $movedLive = $true
         }
-        [IO.Directory]::Move($stagedOut, $liveDir)
+        [IO.Directory]::Move($StagedOut, $liveDir)
     } catch {
         if ($movedLive -and -not (Test-Path -LiteralPath $liveDir) -and (Test-Path -LiteralPath $backupDir)) {
             [IO.Directory]::Move($backupDir, $liveDir)
@@ -212,11 +135,174 @@ try {
     } finally {
         if (Test-Path -LiteralPath $backupDir) { Remove-EfesRegularDir $backupDir }
     }
-} finally {
-    Remove-EfesRegularDir $stageRoot
 }
 
-$reparsedCount = if ($mode -eq 'rebuild') { $currentFiles.Count } else { $diff.Added.Count + $diff.Modified.Count + $diff.Renamed.Count }
+$removedPaths = @($diff.Deleted) + @($diff.Renamed | ForEach-Object { $_.from })
+$changedCount = $diff.Added.Count + $diff.Modified.Count + $diff.Deleted.Count + $diff.Renamed.Count
+$mode = 'noop'
+$fallbackReason = $null
+$reparsedCount = 0
+
+if ($Rebuild -or -not $stateValid -or $changedCount -gt 0) {
+    $mode = 'incremental'
+    if ($Rebuild) {
+        $mode = 'rebuild'
+        $fallbackReason = 'explicit-rebuild'
+    } elseif (-not $existingMap) {
+        $mode = 'rebuild'
+        $fallbackReason = 'missing-map'
+    } elseif (-not $prevState) {
+        $mode = 'rebuild'
+        $fallbackReason = 'missing-state'
+    } elseif ($prevState.indexerVersion -cne $indexerVersion) {
+        $mode = 'rebuild'
+        $fallbackReason = 'indexer-version-changed'
+    } elseif ($prevState.configHash -cne $configHash) {
+        $mode = 'rebuild'
+        $fallbackReason = 'config-hash-changed'
+    }
+
+    $stageName = '.efes-map-stage-' + [Guid]::NewGuid().ToString('N')
+    $stageRoot = Join-Path $root $stageName
+    $stagedOut = Join-Path $stageRoot 'graphify-out'
+    $stagedRelOut = "$stageName/graphify-out"
+    $null = [IO.Directory]::CreateDirectory($stageRoot)
+    try {
+        if ($mode -eq 'incremental') {
+            Copy-Item -LiteralPath $liveDir -Destination $stagedOut -Recurse -Force
+            Push-Location -LiteralPath $root
+            try {
+                $incEnv = @{ GRAPHIFY_OUT = $stagedRelOut; GRAPHIFY_FORCE = '1' }
+                $run = Invoke-EfesGraphify $graphify @('update', '.', '--force') $incEnv
+            } finally { Pop-Location }
+            $check = if ($run.ExitCode -eq 0) { Test-StagedGraph $stagedOut $removedPaths } else { [pscustomobject]@{ Valid = $false; Reason = "graphify update exited $($run.ExitCode)." } }
+            if (-not $check.Valid) {
+                $mode = 'rebuild'
+                $fallbackReason = "incremental-fallback: $($check.Reason)"
+                Remove-EfesRegularDir $stagedOut
+            }
+        }
+
+        if ($mode -eq 'rebuild') {
+            Push-Location -LiteralPath $root
+            try {
+                $rebEnv = @{ GRAPHIFY_OUT = 'graphify-out' }
+                $run = Invoke-EfesGraphify $graphify @('extract', '.', '--code-only', '--out', $stageRoot) $rebEnv
+            } finally { Pop-Location }
+            $check = if ($run.ExitCode -eq 0) { Test-StagedGraph $stagedOut $removedPaths } else { [pscustomobject]@{ Valid = $false; Reason = "graphify extract exited $($run.ExitCode)." } }
+            if (-not $check.Valid) {
+                Write-UpdateResult ([pscustomobject]@{
+                    Status = 'pending'
+                    Mode = 'failed'
+                    Recovered = $repair.Recovered
+                    IndexerVersion = $indexerVersion
+                    ConfigHash = $configHash
+                    Reason = $check.Reason
+                    FallbackReason = $fallbackReason
+                    ReparsedCount = 0
+                    SemanticStatus = 'not-requested'
+                }) 1
+            }
+        }
+
+        $prevSemHash = if ($prevState -and $prevState.semanticHash -and $mode -eq 'incremental') { [string]$prevState.semanticHash } else { $null }
+        $prevSemBack = if ($prevState -and $prevState.semanticBackend -and $mode -eq 'incremental') { [string]$prevState.semanticBackend } else { $null }
+        Write-EfesIndexState $stagedOut $indexerVersion $configHash $currentFiles $prevSemHash $prevSemBack
+        Invoke-AtomicMapSwap $stagedOut
+    } finally {
+        Remove-EfesRegularDir $stageRoot
+    }
+    $reparsedCount = if ($mode -eq 'rebuild') { $currentFiles.Count } else { $diff.Added.Count + $diff.Modified.Count + $diff.Renamed.Count }
+}
+
+# Optional bounded Gemini semantic enrichment (AST-first; always falls back cleanly to live local AST graph).
+$semanticStatus = 'not-requested'
+$semanticReason = $null
+$semanticBlocked = @()
+$semanticModel = if ($consent.Model) { $consent.Model } else { 'graphify-default' }
+
+if ($Semantic) {
+    if (-not $consent.SemanticConsent -or -not $consent.FreeTierAcknowledged) {
+        $semanticStatus = 'skipped-no-consent'
+        $semanticReason = 'Per-project semanticConsent and freeTierAcknowledged must both be true in docs/memory/project.json.'
+    } elseif ($consent.Provider -cne 'gemini') {
+        $semanticStatus = 'skipped-unsupported-provider'
+        $semanticReason = "Unsupported semantic provider '$($consent.Provider)'; only explicit 'gemini' is allowed."
+    } else {
+        $secretVal = Read-EfesGeminiSecretBytes $SecretPath
+        try {
+            if ([string]::IsNullOrEmpty($secretVal)) {
+                $semanticStatus = 'skipped-no-key'
+                $semanticReason = 'No user-scoped DPAPI Gemini key is configured. Run Manage-GeminiSecret.ps1 -Action Set.'
+            } else {
+                $screen = Test-EfesSemanticSafety $root $consent.Allowlist
+                if (-not $screen.Safe) {
+                    $semanticStatus = 'blocked-secret-screen'
+                    $semanticBlocked = $screen.BlockedFiles
+                    $semanticReason = $screen.Reason
+                } else {
+                    $fileDigest = ($currentFiles.Keys | Sort-Object | ForEach-Object { "$_=$($currentFiles[$_].sha256)" }) -join '|'
+                    $semHash = Get-EfesTextSha256 "v1|$indexerVersion|$configHash|$semanticModel|$($consent.Allowlist -join ',')|$fileDigest"
+                    $latestState = Read-EfesIndexState $liveDir
+                    if (-not $Rebuild -and $latestState -and $latestState.semanticHash -ceq $semHash -and $latestState.semanticBackend -ceq 'gemini') {
+                        $semanticStatus = 'cached'
+                        $semanticReason = 'Semantic graph is already current for this revision.'
+                    } else {
+                        $semStageName = '.efes-map-stage-' + [Guid]::NewGuid().ToString('N')
+                        $semStageRoot = Join-Path $root $semStageName
+                        $semStagedOut = Join-Path $semStageRoot 'graphify-out'
+                        $null = [IO.Directory]::CreateDirectory($semStageRoot)
+                        try {
+                            $semArgs = @('extract', '.', '--backend', 'gemini', '--token-budget', "$SemanticTokenBudget", '--max-concurrency', '1', '--api-timeout', "$SemanticTimeoutSeconds", '--out', $semStageRoot)
+                            if ($consent.Model) { $semArgs += @('--model', $consent.Model) }
+                            $attempts = 0
+                            $semRun = $null
+                            do {
+                                $attempts++
+                                Push-Location -LiteralPath $root
+                                try {
+                                    $semRun = Invoke-EfesGraphify $graphify $semArgs @{ GRAPHIFY_OUT = 'graphify-out' } $secretVal ($SemanticTimeoutSeconds + 15)
+                                } finally { Pop-Location }
+                                if ($semRun.ExitCode -eq 0) { break }
+                                $combined = "$($semRun.Output)`n$($semRun.Stderr)"
+                                if ($combined -match '(?i)429|RESOURCE_EXHAUSTED|quota|rate.?limit') {
+                                    $semanticStatus = 'fallback-quota'
+                                    $semanticReason = 'Gemini free-tier quota or rate limit reached; retained local AST graph.'
+                                    break
+                                }
+                                if ($combined -match '(?i)401|403|API_KEY_INVALID|invalid.*api.?key|permission.?denied') {
+                                    $semanticStatus = 'fallback-auth'
+                                    $semanticReason = 'Gemini authentication failed (invalid or revoked key); retained local AST graph.'
+                                    break
+                                }
+                            } while ($attempts -le $MaxSemanticRetries)
+
+                            if ($semRun -and $semRun.ExitCode -eq 0) {
+                                $semCheck = Test-StagedGraph $semStagedOut $removedPaths
+                                if ($semCheck.Valid) {
+                                    Write-EfesIndexState $semStagedOut $indexerVersion $configHash $currentFiles $semHash 'gemini'
+                                    Invoke-AtomicMapSwap $semStagedOut
+                                    $semanticStatus = 'applied'
+                                } else {
+                                    $semanticStatus = 'fallback-error'
+                                    $semanticReason = "Semantic output rejected before commit: $($semCheck.Reason)"
+                                }
+                            } elseif ($semanticStatus -eq 'not-requested') {
+                                $semanticStatus = 'fallback-error'
+                                $semanticReason = Protect-EfesRedactedText "Gemini semantic extraction failed (exit $($semRun.ExitCode)); retained local AST graph." $secretVal
+                            }
+                        } finally {
+                            Remove-EfesRegularDir $semStageRoot
+                        }
+                    }
+                }
+            }
+        } finally {
+            $secretVal = $null
+        }
+    }
+}
+
 Write-UpdateResult ([pscustomobject]@{
     Status = 'ready'
     Mode = $mode
@@ -230,4 +316,8 @@ Write-UpdateResult ([pscustomobject]@{
     UnchangedCount = $diff.Unchanged.Count
     ReparsedCount = $reparsedCount
     FallbackReason = $fallbackReason
+    SemanticStatus = $semanticStatus
+    SemanticModel = $semanticModel
+    SemanticBlockedFiles = $semanticBlocked
+    SemanticReason = $semanticReason
 }) 0
