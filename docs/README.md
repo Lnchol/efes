@@ -25,6 +25,8 @@ Who writes what:
 | `process/model-routing.md` | Applying task-assessed model/effort and delegation policy. |
 | `process/efes-dev-policy.md` | EFES-only research-first development and evaluation budget (not exported downstream). |
 | `features/design-advisor-routing.md` | Design routing, source provenance, and evaluation. |
+| `features/founder-skill.md` | Founder eligibility, routing, guardrails, worked samples, and context overhead. |
+| `features/incremental-indexing.md` | Content-hash incremental indexing, invalidation policy, atomic updates, and rebuild command. |
 | `features/_template.md`  | Spec-before-code template.                       |
 | `memory/`                | Living state: progress · context · decisions.    |
 | `../skills/`             | Portable, tool-agnostic `SKILL.md` capabilities. |

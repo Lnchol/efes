@@ -1,6 +1,6 @@
 param(
     [switch] $WithGraphify,
-    [ValidateSet('All', 'Core', 'Design', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
+    [ValidateSet('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
     [string] $Scope = 'All'
 )
 
@@ -17,7 +17,7 @@ function Assert-True($Condition, $Message) {
 
 try {
     $env:PATH = ''
-    if ($Scope -in @('All', 'Core', 'Design', 'Upgrades', 'Rules')) {
+    if ($Scope -in @('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules')) {
     $fresh = (New-Item -ItemType Directory -Path (Join-Path $root 'new project')).FullName
     $first = & $apply -Path $fresh -Goal 'Plot a CSV with spaces.'
     Assert-True ($first.Map.Status -eq 'pending') 'Missing Graphify should leave the map pending.'
@@ -123,6 +123,136 @@ try {
     Write-Output 'PASS design route scope, role exclusions, and native advisor bundles'
     }
 
+    if ($Scope -in @('All', 'Founder')) {
+    $freshProfilePath = Join-Path $fresh 'docs/memory/project.json'
+    Assert-True (Test-Path -LiteralPath $freshProfilePath -PathType Leaf) 'Fresh setup must create docs/memory/project.json.'
+    $freshProfile = [IO.File]::ReadAllText($freshProfilePath) | ConvertFrom-Json
+    Assert-True ($freshProfile.schemaVersion -eq 1 -and $freshProfile.intent -eq 'unknown' -and $null -eq $freshProfile.founder.enabled) 'Fresh project profile must default to unknown intent with Founder off by default.'
+
+    $efesProfilePath = Join-Path $source 'docs/memory/project.json'
+    Assert-True (Test-Path -LiteralPath $efesProfilePath -PathType Leaf) 'EFES checkout must declare its own docs/memory/project.json.'
+    $efesProfile = [IO.File]::ReadAllText($efesProfilePath) | ConvertFrom-Json
+    Assert-True ($efesProfile.intent -eq 'personal_internal' -and $efesProfile.founder.enabled -eq $false) 'EFES itself must disable automatic Founder activation.'
+
+    $founderAgent = Join-Path $fresh '.agents/skills/founder'
+    $founderClaude = Join-Path $fresh '.claude/skills/founder'
+    foreach ($rel in @('SKILL.md', 'agents/openai.yaml', 'references/marketing.md', 'references/synthetic-users.md', 'references/b2b-engineering.md', 'references/b2c-consumer.md')) {
+        $left = Join-Path $founderAgent $rel
+        $right = Join-Path $founderClaude $rel
+        Assert-True ((Test-Path -LiteralPath $left -PathType Leaf) -and (Test-Path -LiteralPath $right -PathType Leaf)) "Missing Founder bundle file $rel."
+        Assert-True ((Get-FileHash -LiteralPath $left).Hash -eq (Get-FileHash -LiteralPath $right).Hash) "Founder bundle differs across native layouts for $rel."
+    }
+    $founderPolicy = [IO.File]::ReadAllText((Join-Path $founderAgent 'agents/openai.yaml'))
+    Assert-True ($founderPolicy -match 'allow_implicit_invocation:\s*false') 'Founder skill must stay explicit-only in Codex.'
+    $founderSkillText = [IO.File]::ReadAllText((Join-Path $founderAgent 'SKILL.md'))
+    Assert-True ($founderSkillText -match '\[Observed\]' -and $founderSkillText -match '\[Simulated\]' -and $founderSkillText -match 'Must-fix' -and $founderSkillText -match 'Linked Big Goal') 'Founder skill must enforce Observed vs Simulated separation and prioritized feedback fields.'
+
+    $founderRouterPath = Join-Path $fresh '.agents/skills/smart-routing/founder-routes.json'
+    Assert-True (Test-Path -LiteralPath $founderRouterPath -PathType Leaf) 'Fresh setup must install founder-routes.json.'
+    $founderRoutesRaw = [IO.File]::ReadAllText($founderRouterPath)
+    Assert-True ($founderRoutesRaw -notmatch 'efes-dev-policy|EFES-only evaluation budget') 'Downstream founder-routes.json must not reference EFES-only dev policy.'
+    $founderRoutes = $founderRoutesRaw | ConvertFrom-Json
+    Assert-True ($founderRoutes.schemaVersion -eq 1 -and $founderRoutes.projectConfigPath -eq 'docs/memory/project.json') 'founder-routes.json must declare schemaVersion 1 and projectConfigPath.'
+    foreach ($rule in $founderRoutes.rules) {
+        Assert-True (@($rule.when).Count -gt 0) "Missing conditions for $($rule.role)."
+        foreach ($clause in $rule.when) {
+            Assert-True (-not @($clause.all | Where-Object { $_ -cnotin $founderRoutes.facts }).Count) 'A Founder route uses an unknown fact.'
+        }
+    }
+
+    function Resolve-FounderRoute($ProfileObj, [string[]] $TaskFacts) {
+        $isEligible = ($ProfileObj.intent -cin $founderRoutes.eligibleIntents) -and ($ProfileObj.founder.enabled -ne $false)
+        $facts = [System.Collections.Generic.List[string]]::new()
+        if ($isEligible) { $facts.Add('eligibleProject') }
+        if ($ProfileObj.founder.enabled -eq $false) { $facts.Add('explicitOptOut') }
+        foreach ($f in $TaskFacts) { if ($f) { $facts.Add($f) } }
+        $selectedRoles = @()
+        foreach ($rule in $founderRoutes.rules) {
+            $excluded = @($rule.unless | Where-Object { $_ -cin $facts }).Count -gt 0
+            if ($excluded) { continue }
+            foreach ($clause in $rule.when) {
+                if (-not @($clause.all | Where-Object { $_ -cnotin $facts }).Count) { $selectedRoles += $rule.role; break }
+            }
+        }
+        $selectedModules = @()
+        if ($selectedRoles -contains 'founder') {
+            foreach ($mod in $founderRoutes.modules) {
+                foreach ($clause in $mod.when) {
+                    if (-not @($clause.all | Where-Object { $_ -cnotin $facts }).Count) { $selectedModules += $mod.path; break }
+                }
+            }
+        }
+        [pscustomobject]@{ Roles = ($selectedRoles -join ','); Modules = ($selectedModules -join ',') }
+    }
+
+    $cmmProfile = [pscustomobject]@{ intent = 'commercial_product'; founder = [pscustomobject]@{ enabled = $null } }
+    $ekiptvProfile = [pscustomobject]@{ intent = 'external_user_product'; founder = [pscustomobject]@{ enabled = $null } }
+    $unknownProfile = [pscustomobject]@{ intent = 'unknown'; founder = [pscustomobject]@{ enabled = $null } }
+    $optOutCommercial = [pscustomobject]@{ intent = 'commercial_product'; founder = [pscustomobject]@{ enabled = $false } }
+
+    $founderCases = @(
+        @{ Name='CMM positioning'; Profile=$cmmProfile; Facts=@('positioningMarketing','b2bEngineering'); Roles='founder'; Modules='references/marketing.md,references/b2b-engineering.md' }
+        @{ Name='CMM synthetic review'; Profile=$cmmProfile; Facts=@('syntheticUserResearch','b2bEngineering','runnableTarget'); Roles='founder'; Modules='references/synthetic-users.md,references/b2b-engineering.md' }
+        @{ Name='EKIptv onboarding research'; Profile=$ekiptvProfile; Facts=@('syntheticUserResearch','b2cConsumer','runnableTarget'); Roles='founder'; Modules='references/synthetic-users.md,references/b2c-consumer.md' }
+        @{ Name='EKIptv unavailable runtime'; Profile=$ekiptvProfile; Facts=@('productMilestoneReview','b2cConsumer'); Roles='founder'; Modules='references/synthetic-users.md,references/b2c-consumer.md' }
+        @{ Name='EFES personal marketing'; Profile=$efesProfile; Facts=@('positioningMarketing'); Roles=''; Modules='' }
+        @{ Name='Unknown default strategy'; Profile=$unknownProfile; Facts=@('productStrategy'); Roles=''; Modules='' }
+        @{ Name='CMM routine bugfix'; Profile=$cmmProfile; Facts=@('routineMaintenance','productStrategy','b2bEngineering'); Roles=''; Modules='' }
+        @{ Name='Commercial config opt-out'; Profile=$optOutCommercial; Facts=@('positioningMarketing','b2bEngineering'); Roles=''; Modules='' }
+        @{ Name='Commercial task opt-out'; Profile=$cmmProfile; Facts=@('explicitOptOut','positioningMarketing'); Roles=''; Modules='' }
+        @{ Name='Personal explicit opt-in'; Profile=$efesProfile; Facts=@('explicitOptIn','productStrategy'); Roles=''; Modules='' }
+        @{ Name='Unknown explicit opt-in'; Profile=$unknownProfile; Facts=@('explicitOptIn','productStrategy'); Roles='founder'; Modules='references/marketing.md' }
+    )
+    foreach ($case in $founderCases) {
+        $res = Resolve-FounderRoute $case.Profile $case.Facts
+        Assert-True ($res.Roles -ceq $case.Roles -and $res.Modules -ceq $case.Modules) "Unexpected Founder route for $($case.Name): roles='$($res.Roles)' modules='$($res.Modules)'."
+    }
+    $personalNoDisable = [pscustomobject]@{ intent = 'personal_internal'; founder = [pscustomobject]@{ enabled = $null } }
+    $scopedOptIn = Resolve-FounderRoute $personalNoDisable @('explicitOptIn','productMilestoneReview')
+    Assert-True ($scopedOptIn.Roles -ceq 'founder' -and $scopedOptIn.Modules -ceq 'references/synthetic-users.md') 'Explicit opt-in on personal_internal must allow one scoped analysis.'
+
+    # Intent transition and mixed UI + Founder boundary check
+    $changingProfile = [pscustomobject]@{ intent = 'unknown'; founder = [pscustomobject]@{ enabled = $null } }
+    Assert-True ((Resolve-FounderRoute $changingProfile @('productStrategy')).Roles -ceq '') 'Unknown intent must start off.'
+    $changingProfile.intent = 'commercial_product'
+    Assert-True ((Resolve-FounderRoute $changingProfile @('productStrategy')).Roles -ceq 'founder') 'Changing intent to commercial_product must enable Founder.'
+    $changingProfile.intent = 'personal_internal'
+    Assert-True ((Resolve-FounderRoute $changingProfile @('productStrategy')).Roles -ceq '') 'Changing intent back to personal_internal must disable Founder.'
+
+    $designRouterForMixed = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/design-routes.json')) | ConvertFrom-Json
+    $mixedDesignFacts = @('materialUi', 'runnableWebUi')
+    $mixedDesignRoles = foreach ($r in $designRouterForMixed.rules) {
+        foreach ($cl in $r.when) { if (-not @($cl.all | Where-Object { $_ -cnotin $mixedDesignFacts }).Count) { $r.role; break } }
+    }
+    $mixedFounder = Resolve-FounderRoute $ekiptvProfile @('syntheticUserResearch', 'b2cConsumer', 'runnableTarget')
+    Assert-True ((($mixedDesignRoles -join ',') -ceq 'design-chief,frontend-design,webapp-testing') -and $mixedFounder.Roles -ceq 'founder' -and $founderRoutes.boundaries.'design-chief' -match 'single design review') 'Mixed UI + Founder task must keep single Design Chief review and non-overlapping boundaries.'
+
+    # Bootstrap -ProjectIntent, -DisableFounder, and preservation on repeat run
+    $commercialRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'cmm-commercial')).FullName
+    $null = & $apply -Path $commercialRepo -Goal 'CMM metrology assistant.' -ProjectIntent commercial_product
+    $cmmJsonPath = Join-Path $commercialRepo 'docs/memory/project.json'
+    $cmmJsonBefore = [IO.File]::ReadAllText($cmmJsonPath)
+    $cmmParsed = $cmmJsonBefore | ConvertFrom-Json
+    Assert-True ($cmmParsed.intent -eq 'commercial_product' -and $null -eq $cmmParsed.founder.enabled) 'Apply-Efes -ProjectIntent commercial_product must record commercial_product.'
+    $cmmRepeat = & $apply -Path $commercialRepo -Goal 'New goal' -ProjectIntent personal_internal
+    Assert-True ($cmmRepeat.Preserved -contains 'docs/memory/project.json' -and ([IO.File]::ReadAllText($cmmJsonPath) -ceq $cmmJsonBefore)) 'Repeat setup must preserve existing docs/memory/project.json.'
+
+    $optOutRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'ekiptv-optout')).FullName
+    $null = & $apply -Path $optOutRepo -Goal 'EKIptv player.' -ProjectIntent external_user_product -DisableFounder
+    $optOutParsed = [IO.File]::ReadAllText((Join-Path $optOutRepo 'docs/memory/project.json')) | ConvertFrom-Json
+    Assert-True ($optOutParsed.intent -eq 'external_user_product' -and $optOutParsed.founder.enabled -eq $false) 'Apply-Efes -DisableFounder must set founder.enabled to false.'
+
+    # Upgrade from pre-Founder smart-routing and AGENTS.md
+    $founderUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'founder-upgrade')).FullName
+    $null = [IO.Directory]::CreateDirectory((Join-Path $founderUpgrade '.agents/skills/smart-routing'))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-founder.md') -Destination (Join-Path $founderUpgrade 'AGENTS.md')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-founder.md') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/SKILL.md')
+    Copy-Item -LiteralPath (Join-Path $source 'skills/smart-routing/design-routes.json') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/design-routes.json')
+    $founderUpgradeRes = & $apply -Path $founderUpgrade
+    Assert-True (($founderUpgradeRes.Updated -contains 'AGENTS.md') -and ($founderUpgradeRes.Updated -contains '.agents/skills/smart-routing') -and ($founderUpgradeRes.Added -contains '.agents/skills/founder') -and (Test-Path -LiteralPath (Join-Path $founderUpgrade '.agents/skills/smart-routing/founder-routes.json') -PathType Leaf)) 'Pre-Founder starter must upgrade cleanly and install founder-routes.json and founder skill.'
+    Write-Output 'PASS Founder eligibility, routing matrix, opt-in/opt-out, mixed boundaries, and upgrades'
+    }
+
     if ($Scope -in @('All', 'Upgrades')) {
     $advisorUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'advisor upgrade')).FullName
     foreach ($name in @('smart-routing', 'design-chief', 'frontend-design')) {
@@ -211,7 +341,21 @@ try {
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/design-chief') -and [IO.File]::ReadAllText($ownChief) -ceq 'Project-defined design workflow.') 'Upgrade must report a custom Design Chief and preserve its content.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/wrap-session') -and [IO.File]::ReadAllText($ownWrap) -ceq 'Project-defined handoff workflow.') 'Upgrade must report a custom wrap-session and preserve its content.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/efficient-codebase-navigation') -and [IO.File]::ReadAllText($ownNav) -ceq 'Project-defined navigation workflow.') 'Upgrade must report a custom navigation skill and preserve its content.'
-    Write-Output 'PASS Design Chief, navigation, and wrap-session upgrade preserves customized workflows'
+
+    $codeMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'codemap-upgrade')).FullName
+    foreach ($layout in @('.agents/skills/efes-code-map', '.claude/skills/efes-code-map')) {
+        $dir = Join-Path $codeMapUpgrade $layout
+        $null = [IO.Directory]::CreateDirectory($dir)
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-SKILL.md') -Destination (Join-Path $dir 'SKILL.md')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-GraphifyCli.ps1') -Destination (Join-Path $dir 'GraphifyCli.ps1')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-Query-CodeMap.ps1') -Destination (Join-Path $dir 'Query-CodeMap.ps1')
+    }
+    $customQueryPath = Join-Path $codeMapUpgrade '.claude/skills/efes-code-map/Query-CodeMap.ps1'
+    [IO.File]::WriteAllText($customQueryPath, '# Project-customized query helper')
+    $cmUp = & $apply -Path $codeMapUpgrade
+    Assert-True (($cmUp.Updated -contains '.agents/skills/efes-code-map') -and (Test-Path -LiteralPath (Join-Path $codeMapUpgrade '.agents/skills/efes-code-map/Update-CodeMap.ps1') -PathType Leaf)) 'Stock prior efes-code-map bundle must upgrade cleanly and add Update-CodeMap.ps1.'
+    Assert-True (($cmUp.Conflicts -contains '.claude/skills/efes-code-map') -and [IO.File]::ReadAllText($customQueryPath) -ceq '# Project-customized query helper') 'Customized efes-code-map companion script must be preserved as a conflict.'
+    Write-Output 'PASS Design Chief, navigation, wrap-session, and code-map upgrade preserves customized workflows'
     }
 
     if ($Scope -in @('All', 'Rules')) {
@@ -354,7 +498,46 @@ try {
         $env:PATH = ''
         $unavailable = & $apply -Path $installRoot -InstallGraphify
         Assert-True ($unavailable.Graphify.Status -eq 'unavailable' -and $unavailable.Map.Status -eq 'pending') 'Setup should handle a missing package manager.'
-        Write-Output 'PASS declined, failed, accepted and unavailable Graphify install'
+
+        # Offline incremental index unit checks (content hashes, renames, exclusions, config hash, interrupted swap recovery)
+        $incUnit = (New-Item -ItemType Directory -Path (Join-Path $root 'inc-unit')).FullName
+        [IO.File]::WriteAllText((Join-Path $incUnit 'a.py'), "def a():`n    return 1`n")
+        [IO.File]::WriteAllText((Join-Path $incUnit 'b.py'), "def b():`n    return 2`n")
+        [IO.File]::WriteAllText((Join-Path $incUnit '.env'), "SECRET=1`n")
+        [IO.File]::WriteAllText((Join-Path $incUnit 'priv.key'), "PRIVATE`n")
+        $null = [IO.Directory]::CreateDirectory((Join-Path $incUnit 'node_modules'))
+        [IO.File]::WriteAllText((Join-Path $incUnit 'node_modules/pkg.js'), "export const x = 1;`n")
+        $null = [IO.Directory]::CreateDirectory((Join-Path $incUnit 'dist'))
+        [IO.File]::WriteAllText((Join-Path $incUnit 'dist/out.js'), "console.log(1);`n")
+        $snap1 = Get-EfesIndexSnapshot $incUnit
+        Assert-True ($snap1.Count -eq 2 -and $snap1.Contains('a.py') -and $snap1.Contains('b.py')) 'Snapshot must include code files and exclude secrets and generated directories.'
+        $cfg1 = Get-EfesIndexConfigHash $incUnit
+        [IO.File]::WriteAllText((Join-Path $incUnit '.graphifyignore'), "custom_gen/`n")
+        $cfg2 = Get-EfesIndexConfigHash $incUnit
+        Assert-True ($cfg1 -cne $cfg2) 'Changing .graphifyignore must change the index config hash.'
+        # Touch-only mtime bump keeps identical content hash
+        [IO.File]::SetLastWriteTimeUtc((Join-Path $incUnit 'a.py'), [DateTime]::UtcNow.AddMinutes(2))
+        $snapTouch = Get-EfesIndexSnapshot $incUnit $snap1
+        $diffTouch = Compare-EfesIndexSnapshots $snap1 $snapTouch
+        Assert-True (($diffTouch.Added.Count + $diffTouch.Modified.Count + $diffTouch.Deleted.Count + $diffTouch.Renamed.Count) -eq 0) 'Touch-only mtime change must not produce content diff.'
+        # Add + modify + rename + delete
+        [IO.File]::WriteAllText((Join-Path $incUnit 'a.py'), "def a():`n    return 99`n")
+        [IO.File]::Move((Join-Path $incUnit 'b.py'), (Join-Path $incUnit 'b_renamed.py'))
+        [IO.File]::WriteAllText((Join-Path $incUnit 'c.py'), "def c():`n    return 3`n")
+        $snap2 = Get-EfesIndexSnapshot $incUnit $snap1
+        $diff2 = Compare-EfesIndexSnapshots $snap1 $snap2
+        Assert-True ($diff2.Modified -contains 'a.py' -and $diff2.Added -contains 'c.py' -and $diff2.Renamed.Count -eq 1 -and $diff2.Renamed[0].from -eq 'b.py' -and $diff2.Renamed[0].to -eq 'b_renamed.py') 'Snapshot diff must classify modify, add, and content-hash rename.'
+        # Interrupted swap recovery
+        $stageLeft = Join-Path $incUnit '.efes-map-stage-stale'
+        $backupLeft = Join-Path $incUnit '.efes-map-backup-valid'
+        $null = [IO.Directory]::CreateDirectory($stageLeft)
+        $null = [IO.Directory]::CreateDirectory($backupLeft)
+        [IO.File]::WriteAllText((Join-Path $backupLeft '.graphify_root'), '.')
+        [IO.File]::WriteAllText((Join-Path $backupLeft 'manifest.json'), '{"a.py":{"mtime":0}}')
+        [IO.File]::WriteAllText((Join-Path $backupLeft 'graph.json'), '{"nodes":[{"id":"a"}]}')
+        $rep = Repair-EfesInterruptedMapSwap $incUnit
+        Assert-True ($rep.Recovered -and -not (Test-Path -LiteralPath $stageLeft) -and -not (Test-Path -LiteralPath $backupLeft) -and (Test-Path -LiteralPath (Join-Path $incUnit 'graphify-out/graph.json') -PathType Leaf)) 'Interrupted swap recovery must restore backup to graphify-out and remove stale staging.'
+        Write-Output 'PASS declined, failed, accepted, unavailable Graphify install and offline incremental index checks'
     }
 
 
@@ -506,9 +689,10 @@ try {
         [IO.File]::WriteAllText($src, 'namespace Demo; public class Routes { public string OldRoute() => "old"; }')
         $firstMap = & $apply -Path $mapRoot
         Assert-True ($firstMap.Map.Status -eq 'ready') "Map should build after adding code: $($firstMap.Map.Reason)"
+        $updateHelper = Join-Path $mapRoot '.agents/skills/efes-code-map/Update-CodeMap.ps1'
         [IO.File]::WriteAllText($src, 'namespace Demo; public class Routes { public string OldRoute() => "old"; public string FreshRoute() => "fresh"; }')
-        $null = & graphify update $mapRoot
-        Assert-True ($LASTEXITCODE -eq 0) 'Graphify refresh failed.'
+        $incRefresh = & $updateHelper -Path $mapRoot
+        Assert-True ($LASTEXITCODE -eq 0 -and $incRefresh.Status -eq 'ready') 'Incremental code-map refresh failed.'
         $answer = & graphify query FreshRoute --graph (Join-Path $mapRoot 'graphify-out/graph.json') --budget 200
         Assert-True ($LASTEXITCODE -eq 0 -and ($answer -join ' ') -match 'Routes.FreshRoute') 'The refreshed map did not return the new method.'
 
@@ -526,11 +710,16 @@ try {
             [IO.File]::SetLastWriteTimeUtc($guidance, $guidanceTime)
         }
         $sourceTime = [IO.File]::GetLastWriteTimeUtc($src)
+        $sourceText = [IO.File]::ReadAllText($src)
         try {
             [IO.File]::SetLastWriteTimeUtc($src, [DateTime]::UtcNow.AddMinutes(1))
+            $touchAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
+            Assert-True ($LASTEXITCODE -eq 0 -and $touchAnswer -match 'FreshRoute') 'Touch-only mtime bump without content change must stay fresh.'
+            [IO.File]::WriteAllText($src, $sourceText + ' // edited')
             $staleAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
-            Assert-True ($LASTEXITCODE -ne 0 -and $staleAnswer -match 'stale') 'A graph should reject a changed indexed file.'
+            Assert-True ($LASTEXITCODE -ne 0 -and $staleAnswer -match 'stale') 'A graph should reject a content-changed indexed file.'
         } finally {
+            [IO.File]::WriteAllText($src, $sourceText)
             [IO.File]::SetLastWriteTimeUtc($src, $sourceTime)
         }
 
@@ -579,6 +768,78 @@ try {
         Assert-True (-not (Test-Path -LiteralPath $deletedRule)) 'Setup restored a locally deleted tracked file.'
         Assert-True ($afterDeletion.Conflicts -contains 'AGENTS.md') 'Setup should report a protected deletion.'
         Write-Output 'PASS locally deleted tracked file stays deleted'
+
+        # End-to-end real Graphify incremental indexing: add/modify/delete/rename equivalence, noop, exclusions, config invalidation, and crash recovery
+        $incRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'incremental-real')).FullName
+        & git -C $incRepo init -q
+        [IO.File]::WriteAllText((Join-Path $incRepo 'alpha.py'), "def alpha_keep():`n    return 1`n")
+        [IO.File]::WriteAllText((Join-Path $incRepo 'beta.py'), "from alpha import alpha_keep`n`ndef beta_edit():`n    return alpha_keep() + 1`n")
+        [IO.File]::WriteAllText((Join-Path $incRepo 'gamma.py'), "def gamma_delete():`n    return 3`n")
+        [IO.File]::WriteAllText((Join-Path $incRepo 'delta.py'), "def delta_rename():`n    return 4`n")
+        [IO.File]::WriteAllText((Join-Path $incRepo '.env'), "API_KEY=secret`n")
+        [IO.File]::WriteAllText((Join-Path $incRepo 'cert.key'), "KEYDATA`n")
+        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo 'node_modules'))
+        [IO.File]::WriteAllText((Join-Path $incRepo 'node_modules/vendor_mod.py'), "def vendor_secret():`n    return 0`n")
+        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo 'dist'))
+        [IO.File]::WriteAllText((Join-Path $incRepo 'dist/gen_mod.py'), "def generated_fn():`n    return 0`n")
+        $incInit = & $apply -Path $incRepo -Goal 'Incremental test repo.'
+        Assert-True ($incInit.Map.Status -eq 'ready') "Initial map build failed: $($incInit.Map.Reason)"
+
+        $incUpdater = Join-Path $incRepo '.agents/skills/efes-code-map/Update-CodeMap.ps1'
+        $incQuery = Join-Path $incRepo '.agents/skills/efes-code-map/Query-CodeMap.ps1'
+        $initGraphRaw = [IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json'))
+        Assert-True ($initGraphRaw -notmatch 'API_KEY|cert\.key|vendor_secret|generated_fn') 'Secrets and generated files must never enter graph.json.'
+
+        # No-op fast path
+        $noopRes = & $incUpdater -Path $incRepo
+        Assert-True ($LASTEXITCODE -eq 0 -and $noopRes.Mode -eq 'noop' -and $noopRes.ReparsedCount -eq 0) 'Unchanged repo must take the noop fast path without reparsing.'
+
+        # Record unchanged file ast_hash before incremental edit
+        $manifestBefore = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/manifest.json')))
+        $alphaHashBefore = $manifestBefore.'alpha.py'.ast_hash
+
+        # Apply add + modify + delete + rename
+        [IO.File]::WriteAllText((Join-Path $incRepo 'beta.py'), "from alpha import alpha_keep`n`ndef beta_edit():`n    return alpha_keep() + 2`n`ndef beta_added_fn():`n    return 22`n")
+        [IO.File]::Delete((Join-Path $incRepo 'gamma.py'))
+        [IO.File]::Move((Join-Path $incRepo 'delta.py'), (Join-Path $incRepo 'delta_moved.py'))
+        [IO.File]::WriteAllText((Join-Path $incRepo 'epsilon.py'), "def epsilon_new():`n    return 5`n")
+
+        $incRes = & $incUpdater -Path $incRepo
+        Assert-True ($LASTEXITCODE -eq 0 -and $incRes.Status -eq 'ready' -and $incRes.UnchangedCount -ge 1) 'Incremental update must succeed after add/modify/delete/rename.'
+        $manifestAfter = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/manifest.json')))
+        Assert-True ($manifestAfter.'alpha.py'.ast_hash -ceq $alphaHashBefore) 'Unchanged alpha.py must retain its cached AST hash.'
+
+        $incGraph = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json')))
+        $incNodes = @($incGraph.nodes | ForEach-Object { "$($_.source_file)|$($_.label)" } | Sort-Object -Unique)
+        $incLinks = @($incGraph.links | ForEach-Object { "$($_.source_file)|$($_.relation)" } | Sort-Object)
+        Assert-True (($incNodes -join "`n") -notmatch 'gamma\.py|gamma_delete|delta\.py') 'Deleted and old-renamed symbols must disappear from the incremental graph.'
+        Assert-True (($incNodes -join "`n") -match 'beta_added_fn' -and ($incNodes -join "`n") -match 'delta_moved\.py' -and ($incNodes -join "`n") -match 'epsilon_new') 'Added, modified, and renamed symbols must appear in the incremental graph.'
+        $delQuery = & $incQuery -Path $incRepo -Query 'gamma_delete'
+        Assert-True ($LASTEXITCODE -ne 0) 'Querying a deleted symbol must not return a hit.'
+        $newQuery = & $incQuery -Path $incRepo -Query 'epsilon_new'
+        Assert-True ($LASTEXITCODE -eq 0 -and ($newQuery -join ' ') -match 'epsilon\.py:\d+.*epsilon_new') 'Querying an added symbol must return a verified source reference.'
+
+        # Compare incremental graph against clean -Rebuild
+        $rebRes = & $incUpdater -Path $incRepo -Rebuild
+        Assert-True ($LASTEXITCODE -eq 0 -and $rebRes.Mode -eq 'rebuild') 'Explicit -Rebuild must perform a clean rebuild.'
+        $rebGraph = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json')))
+        $rebNodes = @($rebGraph.nodes | ForEach-Object { "$($_.source_file)|$($_.label)" } | Sort-Object -Unique)
+        $rebLinks = @($rebGraph.links | ForEach-Object { "$($_.source_file)|$($_.relation)" } | Sort-Object)
+        Assert-True ((($incNodes -join "`n") -ceq ($rebNodes -join "`n")) -and (($incLinks -join "`n") -ceq ($rebLinks -join "`n"))) 'Incremental graph nodes and dependency edges must match a clean rebuild.'
+
+        # Config invalidation when .graphifyignore changes
+        [IO.File]::AppendAllText((Join-Path $incRepo '.graphifyignore'), "ignored_extra/`n")
+        $cfgStale = & $incQuery -Path $incRepo -Query 'epsilon_new'
+        Assert-True ($LASTEXITCODE -ne 0 -and $cfgStale -match 'stale') 'Changing .graphifyignore must mark the map stale.'
+        $cfgReb = & $incUpdater -Path $incRepo
+        Assert-True ($LASTEXITCODE -eq 0 -and $cfgReb.Mode -eq 'rebuild' -and $cfgReb.FallbackReason -eq 'config-hash-changed') 'Config change must trigger automatic clean rebuild.'
+
+        # Interrupted update recovery on live repo
+        [IO.Directory]::Move((Join-Path $incRepo 'graphify-out'), (Join-Path $incRepo '.efes-map-backup-crash'))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo '.efes-map-stage-crash'))
+        $recQuery = & $incQuery -Path $incRepo -Query 'epsilon_new'
+        Assert-True ($LASTEXITCODE -eq 0 -and ($recQuery -join ' ') -match 'epsilon\.py:\d+.*epsilon_new' -and -not (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-stage-crash'))) 'Query must recover live map from backup after an interrupted update.'
+        Write-Output 'PASS real Graphify incremental equivalence, noop, exclusions, config invalidation, and crash recovery'
     }
     $global:LASTEXITCODE = 0
 } finally {

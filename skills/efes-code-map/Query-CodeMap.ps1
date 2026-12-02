@@ -14,7 +14,9 @@ if (-not $project -or -not $project.PSIsContainer -or ($project.Attributes -band
     exit 1
 }
 
-try { $map = Get-EfesMapFiles (Join-Path $project.FullName 'graphify-out') $project.FullName } catch { $map = $null }
+try { $null = Repair-EfesInterruptedMapSwap $project.FullName } catch { }
+$mapDir = Join-Path $project.FullName 'graphify-out'
+try { $map = Get-EfesMapFiles $mapDir $project.FullName } catch { $map = $null }
 if (-not $map) {
     Write-Output 'Map unavailable. Use targeted source search.'
     exit 1
@@ -26,19 +28,25 @@ if (-not $graphify) {
     exit 1
 }
 
+$ignorePatterns = Get-EfesIgnorePatterns $project.FullName
+
 function Get-LocalSource([string] $Relative) {
-    if ([IO.Path]::IsPathRooted($Relative)) { return }
-    try {
-        $fullPath = [IO.Path]::GetFullPath((Join-Path $project.FullName $Relative))
-        if (-not $fullPath.StartsWith($rootPrefix, $pathComparison) -or -not [IO.File]::Exists($fullPath)) { return }
-        for ($item = $fullPath; -not $item.Equals($project.FullName, $pathComparison); $item = [IO.Path]::GetDirectoryName($item)) {
-            if ([IO.File]::GetAttributes($item) -band [IO.FileAttributes]::ReparsePoint) { return }
-        }
-        return $fullPath
-    } catch { return }
+    Get-EfesLocalFile $project.FullName $Relative
 }
 
 function Test-CurrentMap {
+    $state = Read-EfesIndexState $mapDir
+    if ($state) {
+        if ($state.wrapperVersion -ne 1) { return $false }
+        $version = Get-EfesGraphifyVersion $graphify
+        if (-not $version -or $state.indexerVersion -cne $version) { return $false }
+        if ($state.configHash -cne (Get-EfesIndexConfigHash $project.FullName)) { return $false }
+        $currentFiles = Get-EfesIndexSnapshot $project.FullName $state.files
+        $diff = Compare-EfesIndexSnapshots $state.files $currentFiles
+        return ($diff.Added.Count + $diff.Modified.Count + $diff.Deleted.Count + $diff.Renamed.Count) -eq 0
+    }
+
+    # Backward-compatible mtime check for legacy maps without efes-index-state.json.
     $indexed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $extensions = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($entry in $map.Entries) {
@@ -64,8 +72,6 @@ function Test-CurrentMap {
     return $true
 }
 
-$rootPrefix = $project.FullName.TrimEnd([char[]] @('\', '/')) + [IO.Path]::DirectorySeparatorChar
-$pathComparison = if ([IO.Path]::DirectorySeparatorChar -eq '\') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 try { $current = Test-CurrentMap } catch { $current = $false }
 if (-not $current) {
     Write-Output 'Map is stale or its freshness is unknown. Use targeted source search.'
@@ -79,7 +85,9 @@ try {
 
 $references = foreach ($line in ($answer.Output -split '\r?\n')) {
     if ($line -match '^NODE (.+?) \[src=(.+?) loc=L?(\d+)(?:-L?\d+)? community=') {
-        if (Get-LocalSource $Matches[2]) { '{0}:{1} {2}' -f $Matches[2], $Matches[3], $Matches[1] }
+        if (-not (Test-EfesExcludedPath $Matches[2] $ignorePatterns) -and (Get-LocalSource $Matches[2])) {
+            '{0}:{1} {2}' -f $Matches[2], $Matches[3], $Matches[1]
+        }
     }
 }
 if ($answer.ExitCode -ne 0 -or -not $references) {

@@ -20,7 +20,7 @@ skills/
 
 ## Built-in (general, project-agnostic)
 
-These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, Graphify, and Superpowers.
+These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Founder (explicit-only, gated by project intent), Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, Graphify, and Superpowers.
 
 - **`wrap-session`** — end-of-session handoff plus compact, local, versioned task checkpoints (`docs/memory/checkpoints/`) with stale-state verification on resume.
 - **`write-adr`** — scaffold a numbered ADR from the template.
@@ -51,6 +51,7 @@ Edit the source under `skills/`, then apply the starter in a fresh project to te
 
 - **smart-routing** — choose a current verified worker and effort for a scoped assignment.
 - **[design-chief](./design-chief/SKILL.md)** — use pinned Impeccable guidance for direction and a single final design review.
+- **[founder](./founder/SKILL.md)** — product positioning, marketing hypotheses, and synthetic user walkthroughs for eligible commercial or external-user products (explicit-only, gated by `docs/memory/project.json`).
 - **[frontend-design](./frontend-design/SKILL.md)** — implement a validated UI brief with pinned Anthropic guidance.
 - **[remotion-best-practices](./remotion-best-practices/SKILL.md)** — use scoped Remotion guidance for video compositions, motion, and captions.
 - **[webapp-testing](./webapp-testing/SKILL.md)** — reproduce and verify web behavior with browser evidence.

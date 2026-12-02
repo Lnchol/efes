@@ -2,6 +2,9 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Ship an optional native Founder skill gated by explicit `docs/memory/project.json` intent (`commercial_product` / `external_user_product`), lazy-loaded references, and strict Observed-vs-Simulated boundaries; keep disabled for EFES and unknown/personal projects.
+  [ADR-0018](../architecture/adr/0018-founder-product-validation-skill.md)
+
 - Route material design work through the Chief and applicable advisors. Clarity, accessibility, and professional finish determine design readiness.
   [ADR-0017](../architecture/adr/0017-design-advisor-routing.md)
 

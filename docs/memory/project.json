@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "intent": "personal_internal",
+  "founder": {
+    "enabled": false,
+    "domain": null
+  }
+}

@@ -8,6 +8,7 @@ Use these prompts when a choice affects the next action. Ask one useful question
 - **Product name** and **codename/folder**.
 - **One-sentence pitch** (what it is, in a single line).
 - **Current status** (what stage the project is at right now).
+- **Project intent** (`commercial_product`, `external_user_product`, `personal_internal`, or `unknown` — recorded in `docs/memory/project.json`; enables optional Founder product/synthetic-user advisory only for commercial or external-user products, never inferred from UI or stack).
 - **License + copyright holder** (default: this fork's own proprietary
   license/owner — offer to keep it or pick a different license for this
   project, e.g. MIT if it's meant to be shared). The skeleton ships

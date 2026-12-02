@@ -2,6 +2,32 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-02 — Incremental repository indexing
+
+Added atomic, content-hash-tracked incremental indexing and clean-rebuild fallback for EFES's optional local Graphify code map: created `skills/efes-code-map/Update-CodeMap.ps1` (`[-Path] [-Rebuild] [-Json]`), expanded `skills/efes-code-map/GraphifyCli.ps1` (SHA-256 file snapshots, add/modify/delete/rename diffing, `indexerVersion` + `configHash` tracking in `graphify-out/efes-index-state.json`, mandatory secret & generated-file exclusions, and `Repair-EfesInterruptedMapSwap`), updated `Query-CodeMap.ps1` (content-hash freshness with touch-only stability + legacy mtime fallback), updated `skills/efes-code-map/SKILL.md`, `.graphifyignore`, and `scripts/Apply-Efes.ps1` (expanded `.graphifyignore` seed, state ledger write on initial build, and stock `efes-code-map` companion upgrade hashes). Documented invalidation policy, rebuild command, and measured runtime in `docs/features/incremental-indexing.md`.
+
+Measured on a 49-file EFES copy (`graphify 0.9.120`): cold rebuild `4.510 s`, zero-change `noop` `0.539 s` (-88.0%, 0 reparsed), 1-file `incremental` `2.910 s` (1 reparsed / 48 unchanged), warm clean rebuild `2.932 s`. Verified full dual-shell `./tests/Test-Efes.ps1 -WithGraphify` (`pwsh` + `powershell.exe`), link checks, and diff scope.
+
+Next step: Use `Update-CodeMap.ps1` for atomic refreshes on projects that opt into a local code map, and `-Rebuild` whenever forcing a clean extract.
+
+## 2026-12-02 — Founder skill (commercial product and synthetic user validation)
+
+Added the native, optional `founder` skill (`skills/founder/SKILL.md`, `agents/openai.yaml` with `allow_implicit_invocation: false`, and 4 lazy-loaded reference modules: `marketing.md`, `synthetic-users.md`, `b2b-engineering.md`, `b2c-consumer.md`) plus sibling route table `skills/smart-routing/founder-routes.json` and `docs/memory/project.json` (`schemaVersion: 1`) project-intent gating. EFES itself declares `intent: "personal_internal"` and `founder.enabled: false`. Updated `skills/smart-routing/SKILL.md`, `templates/project/AGENTS.md` (+34 B startup delta), `scripts/Apply-Efes.ps1` (`-ProjectIntent`, `-DisableFounder`, upgrade SHA-256 hashes), `tests/Test-Efes.ps1` (`-Scope Founder` + pre-Founder upgrade fixtures), `docs/features/founder-skill.md` (worked B2B CMM & B2C EKIptv reports + measured byte overhead), `docs/architecture/adr/0018-founder-product-validation-skill.md`, `docs/memory/decisions.md`, `docs/memory/context.md`, `docs/process/project-interview.md`, `skills/README.md`, `docs/architecture/repo-map.md`, `docs/README.md`, and `AGENTS.md` §6.
+
+Verified full base starter suite in `pwsh` and Founder slice in Windows PowerShell 5.1 (`powershell.exe`), link checks, and diff scope (exact results reported in session summary; `-WithGraphify` omitted because Graphify code was unchanged).
+
+Next step: Use `-ProjectIntent commercial_product` / `external_user_product` when applying EFES to CMM/MeasureMate or EKIptv; keep Founder off for EFES and unknown/personal projects.
+
+## 2026-12-02 — Graphify evaluation for Codex and Claude Code
+
+Consolidated the Graphify (`graphifyy==0.9.120`, `Graphify-Labs/graphify`, Apache-2.0 with MIT `NOTICE`) evaluation for Codex and Claude Code in `docs/features/graphify-client-evaluation.md` and updated `docs/memory/context.md` without modifying installer scripts, templates, or skills and without adding any mandatory dependency. Reused verified host checks and existing live trial artifacts (`eg-codex-4a6bbc`, `eg-claude-fb242e`) per `docs/process/efes-dev-policy.md`.
+
+Measured live Codex (`codex-cli 0.146.0`, `gpt-5.6-sol`, `low` effort) across 4 completed ready-map pairs (`efes-preserve`, `click-defaults`): equal correctness (`4/4` vs `4/4` under sensitivity re-grade allowing `tests/test_commands.py`; `2/4` vs `3/4` under original strict scope; `0` regressions), but **+16.77% total tokens** (`3,374,292` vs `2,889,599`), **-4.64% uncached+output** (`219,220` vs `229,887`), **+6.41% agent wall time** (`702.512 s` vs `660.185 s`), and `20.668 s` local setup (`15.285 s` cold builds). Session 9 (`click-cleanup` r1 baseline) hit Codex account quota, leaving stale/absent pairs unrun. Live Claude Code (`2.1.216`) remains blocked on sign-in (`claude auth status` -> `loggedIn: false`, `0/8` sessions). Issued a **No-Go** recommendation for default rollout; Graphify stays strictly optional.
+
+Verified `pwsh -NoProfile -File ./tests/Test-TokenBenchmark.ps1` (exit `0`, PASS), relative doc links/paths, and clean doc-only git diff. Omitted `Test-Efes.ps1` and live benchmark reruns (docs/memory-only change, per `docs/process/efes-dev-policy.md` Simple tier).
+
+Next step: Revisit rollout only after full 8/8 paired Codex runs (post-quota reset) and authenticated 8/8 Claude Code runs demonstrate net total-token reduction at equal correctness, ideally on a larger multi-module repo or comparing `graphify-mcp` vs CLI wrapper overhead.
+
 ## 2026-12-02 — EFES-only research-first development and evaluation budget
 
 Added an EFES-repo-only development and evaluation budget policy in `docs/process/efes-dev-policy.md` with an explicit repository-marker scope guard (`scripts/Apply-Efes.ps1`, `templates/project/AGENTS.md`, `tests/Test-Efes.ps1`) so downstream projects (including CMM and EKIptv) never inherit it. Wired references only in root `AGENTS.md` (§6, §9), `docs/process/automation.md`, `docs/architecture/repo-map.md`, and `docs/README.md`; left `templates/project/`, `scripts/Apply-Efes.ps1`, and all `skills/` untouched. Added `-Scope All|Core|Design|Upgrades|Rules|Safety|Graphify` and downstream-isolation assertions to `tests/Test-Efes.ps1`.

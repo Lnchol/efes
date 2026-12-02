@@ -1,6 +1,6 @@
 ---
 name: smart-routing
-description: Route material UI changes, standalone design review, programmatic video, and browser QA using scoped design skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
+description: Route material UI changes, standalone design review, programmatic video, browser QA, and eligible Founder product/user reviews using scoped skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
 ---
 
 # Smart routing
@@ -24,6 +24,15 @@ Use the bundled role paths from the active native skill layout. Reuse an already
 Apply these roles inline by default. Prioritize clarity, accessibility, and professional finish against the agreed brief. Use product requirements and accessibility to resolve stylistic trade-offs. Judge hierarchy, copy, consistency, and important interaction states on the rendered surface when available. Resolve material issues and recheck the affected states until the work meets the agreed quality bar or a concrete blocker remains.
 
 If distinct ownership or a fresh review materially helps, the lead may delegate through the existing access roles and verified model controls below. Workers receive their phase, brief, and evidence and do not delegate further.
+
+## Product and Founder advisory
+
+Use [founder-routes.json](founder-routes.json) only for product strategy, feature prioritization, customer experience, onboarding, pricing hypotheses, positioning, launch readiness, market research, or product milestone/feedback review. Routine bug fixes, internal refactors, dependency updates, and unrelated technical work skip this route completely.
+
+- Read `docs/memory/project.json` to determine `eligibleProject`: true only when `intent` is `commercial_product` or `external_user_product` and `founder.enabled` is not `false`. Default off for `personal_internal`, `unknown`, or a missing file. Never infer eligibility from a UI, repository visibility, or stack. Ask only when eligibility materially affects the task.
+- An explicit user request sets `explicitOptIn` for one scoped analysis without changing `docs/memory/project.json`. Respect explicit opt-out (`explicitOptOut` or `founder.enabled: false`).
+- When selected, open [Founder](../founder/SKILL.md) and lazy-load only the matching `skills/founder/references/*.md` modules from `founder-routes.json`.
+- On mixed UI and product tasks, `founder` advises product value and user-journey hypotheses, `design-chief` owns design direction and the single visual/UX design review, `webapp-testing` owns observed browser/runtime verification (or records runtime unavailability), and engineering agents own code and validation gates. Do not duplicate design reviews, auto-edit code, or recurse delegation.
 
 ## Delegation
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Founder"
+  short_description: "Product positioning and synthetic user feedback for eligible products"
+policy:
+  allow_implicit_invocation: false
