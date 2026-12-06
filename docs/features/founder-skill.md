@@ -28,6 +28,8 @@ Every starter checkout receives a small Git-tracked `docs/memory/project.json` (
 - **No inference:** Eligibility is never inferred from a UI, repository visibility, or technology stack.
 - **Scoped opt-in and opt-out:** An explicit user request authorizes one scoped Founder analysis without modifying `docs/memory/project.json`. Setting `founder.enabled: false` or opting out in the prompt disables Founder even on eligible projects.
 
+The [Windows Codex v1 bootstrap profile](project-bootstrap.md#profile-and-installed-wiring) narrows this policy to `commercial_product`. A project with `profile.wiring: codex-v1` also needs an enabled Founder entry in the installed receipt and no effective `skill:founder` exclusion. The installer preserves existing project intent and explicit opt-outs.
+
 ## Task routing and role boundaries
 
 Smart Routing evaluates [founder-routes.json](../../skills/smart-routing/founder-routes.json) only on product strategy, feature prioritization, customer experience, onboarding, pricing hypotheses, positioning, launch readiness, market research, or product milestone/feedback reviews. Routine bug fixes, internal refactors, dependency updates, and unrelated technical work skip Founder completely.

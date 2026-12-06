@@ -2,9 +2,9 @@
 
 ## Set up a project
 
-1. Keep one checkout of Efes. Open the target folder in Codex, Antigravity, or Claude Code.
-2. Say, “Apply Efes to this project using `<Efes folder>`. My goal is `<one sentence>`.”
-3. Read the result and the next action. Open a fresh session if your current session loaded before the skill files existed.
+1. Open the target Git repository at its root in Windows Codex.
+2. Paste the [one-line bootstrap instruction](./docs/features/project-bootstrap.md) with your approved EFES commit and goal. The same runbook covers offline development from a reviewed local checkout.
+3. Read the setup result and any conflicts. Client skill discovery is a separate check.
 
 For an existing project, Efes adds compatible pieces and reports conflicts. The project's current files take priority. Reuse the same prompt to fill missing pieces after an interrupted setup.
 

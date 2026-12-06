@@ -50,19 +50,56 @@ function Parse-EfesSemVer([string] $Tag) {
     return $null
 }
 
+function Invoke-EfesSourceGit([string] $Git, [bool] $LocalOnly, [string[]] $Arguments) {
+    $previousProtocols = $env:GIT_ALLOW_PROTOCOL
+    $previousLazyFetch = $env:GIT_NO_LAZY_FETCH
+    try {
+        if ($LocalOnly) {
+            $env:GIT_ALLOW_PROTOCOL = 'file'
+            $env:GIT_NO_LAZY_FETCH = '1'
+        }
+        & $Git @Arguments 2>$null
+    } finally {
+        if ($LocalOnly) {
+            $env:GIT_ALLOW_PROTOCOL = $previousProtocols
+            $env:GIT_NO_LAZY_FETCH = $previousLazyFetch
+        }
+    }
+}
+
 function Resolve-EfesUpstream(
     [string] $LocalSource,
     [string] $Channel,
     [string] $Ref,
     [string] $UpstreamUrl,
     [switch] $CheckUpstream,
+    [string] $ExpectedCommit,
+    [switch] $Offline,
     [string] $CacheRoot = (Join-Path ([IO.Path]::GetTempPath()) 'efes-upstream-cache')
 ) {
-    $localRelease = Read-EfesReleaseMetadata $LocalSource
-    $canonicalRepo = if ($localRelease) { [string] $localRelease.repository } else { 'https://github.com/Lnchol/efes.git' }
+    $canonicalRepo = 'https://github.com/Lnchol/efes.git'
+    $localRelease = if (-not $ExpectedCommit) { Read-EfesReleaseMetadata $LocalSource }
+    if ($localRelease) { $canonicalRepo = [string] $localRelease.repository }
     $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $useLocal = $Offline -or (-not $CheckUpstream -and -not $Channel -and -not $Ref -and -not $UpstreamUrl)
 
-    if (-not $CheckUpstream -and -not $Channel -and -not $Ref -and -not $UpstreamUrl) {
+    if ($Offline -and -not $ExpectedCommit) {
+        return [pscustomobject]@{ Ok = $false; Error = '-Offline requires an approved -ExpectedCommit.' }
+    }
+    if ($ExpectedCommit) {
+        if ($Channel -or $CheckUpstream -or $UpstreamUrl) {
+            return [pscustomobject]@{ Ok = $false; Error = 'An approved pin cannot be combined with a channel, an upstream check, or a source override.' }
+        }
+        $ExpectedCommit = $ExpectedCommit.ToLowerInvariant()
+        if (-not $Ref) { $Ref = $ExpectedCommit }
+        if ($Ref -match '\A[0-9a-f]{40}\z') { $Ref = $Ref.ToLowerInvariant() }
+        elseif ($Ref -cmatch '\A(?:refs/tags/)?(v[0-9]+\.[0-9]+\.[0-9]+)\z') { $Ref = $Matches[1] }
+        else {
+            return [pscustomobject]@{ Ok = $false; Error = 'An approved pin requires a release tag or a full commit ref.' }
+        }
+    }
+
+    if ($useLocal -and -not $ExpectedCommit) {
         $localCommit = 'local'
         if ($git) {
             $ErrorActionPreference = 'SilentlyContinue'
@@ -84,19 +121,24 @@ function Resolve-EfesUpstream(
     }
 
     if (-not $git) {
-        return [pscustomobject]@{ Ok = $false; Error = 'Git is required to resolve an upstream EFES release.' }
+        return [pscustomobject]@{ Ok = $false; Error = 'Git is required to resolve the EFES release.' }
     }
     $repoUrl = if ($UpstreamUrl) { $UpstreamUrl } else { $canonicalRepo }
-    $effectiveChannel = if ($Ref) { 'ref' } elseif ($Channel) { $Channel } else { 'stable' }
+    $effectiveChannel = if ($useLocal) { 'local' } elseif ($Ref) { 'ref' } elseif ($Channel) { $Channel } else { 'stable' }
+    $fetchSource = if ($useLocal) { $LocalSource } else { $repoUrl }
 
     $ErrorActionPreference = 'SilentlyContinue'
     $PSNativeCommandUseErrorActionPreference = $false
-    $lsOutput = @(& $git.Source ls-remote $repoUrl 2>$null)
-    if ($LASTEXITCODE -ne 0) {
-        return [pscustomobject]@{ Ok = $false; Error = "Could not reach EFES upstream '$repoUrl'." }
+    if ($useLocal) {
+        $lsOutput = @(Invoke-EfesSourceGit $git.Source $true @('--no-replace-objects', '-C', $LocalSource, 'show-ref', '--dereference'))
+    } else {
+        $lsOutput = @(& $git.Source ls-remote $repoUrl 2>$null)
+        if ($LASTEXITCODE -ne 0) {
+            return [pscustomobject]@{ Ok = $false; Error = "Could not reach EFES upstream '$repoUrl'." }
+        }
     }
 
-    $refs = @{}
+    $refs = if ($ExpectedCommit) { [hashtable]::new([StringComparer]::Ordinal) } else { @{} }
     foreach ($line in $lsOutput) {
         if ($line -match '^([0-9a-f]{40})\s+(.+)$') {
             $refs[$Matches[2].Trim()] = $Matches[1]
@@ -122,7 +164,7 @@ function Resolve-EfesUpstream(
             $resolvedRef = $Ref
             $resolvedCommit = $refs[$Ref]
         } else {
-            return [pscustomobject]@{ Ok = $false; Error = "Requested EFES ref '$Ref' was not found on '$repoUrl'." }
+            return [pscustomobject]@{ Ok = $false; Error = "Requested EFES ref '$Ref' was not found in '$fetchSource'." }
         }
     } elseif ($effectiveChannel -eq 'stable') {
         $candidates = @()
@@ -150,10 +192,17 @@ function Resolve-EfesUpstream(
         $resolvedCommit = $refs['refs/heads/main']
     }
 
+    if ($ExpectedCommit -and $resolvedCommit -cne $ExpectedCommit) {
+        return [pscustomobject]@{ Ok = $false; Error = "Resolved EFES ref '$resolvedRef' does not match the approved commit $ExpectedCommit." }
+    }
+
     $treesRoot = Join-Path $CacheRoot 'trees'
     $cachedTree = Join-Path $treesRoot $resolvedCommit
+    if ($ExpectedCommit -and (Test-Path -LiteralPath $cachedTree)) {
+        return [pscustomobject]@{ Ok = $false; Error = 'Approved EFES resolution requires a fresh source tree.' }
+    }
     $fromCache = $true
-    if (-not (Test-Path -LiteralPath (Join-Path $cachedTree 'efes-release.json') -PathType Leaf)) {
+    if ($ExpectedCommit -or -not (Test-Path -LiteralPath (Join-Path $cachedTree 'efes-release.json') -PathType Leaf)) {
         $fromCache = $false
         $null = [IO.Directory]::CreateDirectory($treesRoot)
         $stageDir = Join-Path $treesRoot ('.stage-' + [Guid]::NewGuid().ToString('N'))
@@ -164,25 +213,29 @@ function Resolve-EfesUpstream(
         $null = [IO.Directory]::CreateDirectory($extractDir)
         try {
             $null = & $git.Source -C $fetchRepo init --quiet 2>$null
-            $null = & $git.Source -C $fetchRepo fetch --quiet --depth=1 $repoUrl $resolvedCommit 2>$null
             if ($LASTEXITCODE -ne 0) {
-                $null = & $git.Source -C $fetchRepo fetch --quiet --depth=1 $repoUrl $resolvedRef 2>$null
+                return [pscustomobject]@{ Ok = $false; Error = 'Could not initialize the temporary EFES source repository.' }
+            }
+            $fetchArguments = @('-C', $fetchRepo, 'fetch', '--quiet', '--depth=1', '--no-recurse-submodules', $fetchSource)
+            $null = Invoke-EfesSourceGit $git.Source $useLocal ($fetchArguments + $resolvedCommit)
+            if ($LASTEXITCODE -ne 0) {
+                $null = Invoke-EfesSourceGit $git.Source $useLocal ($fetchArguments + $resolvedRef)
                 if ($LASTEXITCODE -ne 0) {
-                    return [pscustomobject]@{ Ok = $false; Error = "Failed to fetch pinned EFES commit $resolvedCommit from '$repoUrl'." }
+                    return [pscustomobject]@{ Ok = $false; Error = "Failed to fetch pinned EFES commit $resolvedCommit from '$fetchSource'." }
                 }
             }
-            $fetchedSha = (& $git.Source -C $fetchRepo rev-parse FETCH_HEAD 2>$null)
+            $fetchedSha = (& $git.Source --no-replace-objects -C $fetchRepo rev-parse 'FETCH_HEAD^{commit}' 2>$null)
             if ($LASTEXITCODE -ne 0 -or $fetchedSha.Trim() -cne $resolvedCommit) {
                 return [pscustomobject]@{ Ok = $false; Error = "Fetched commit did not match pinned commit $resolvedCommit." }
             }
             # Extract declarative release data, templates, and skills only (never execute remote scripts).
-            $null = & $git.Source -C $fetchRepo -c core.autocrlf=false archive --format=zip -o $zipPath FETCH_HEAD efes-release.json templates/project skills 2>$null
+            $null = & $git.Source --no-replace-objects -C $fetchRepo -c core.autocrlf=false archive --format=zip -o $zipPath $resolvedCommit efes-release.json templates/project skills 2>$null
             if ($LASTEXITCODE -ne 0) {
                 return [pscustomobject]@{ Ok = $false; Error = "Failed to archive declarative files from pinned EFES commit $resolvedCommit." }
             }
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
-            if (-not (Test-Path -LiteralPath $cachedTree)) {
+            if ($ExpectedCommit -or -not (Test-Path -LiteralPath $cachedTree)) {
                 [IO.Directory]::Move($extractDir, $cachedTree)
             }
         } finally {
@@ -194,6 +247,15 @@ function Resolve-EfesUpstream(
     if (-not $remoteRelease) {
         return [pscustomobject]@{ Ok = $false; Error = "Pinned EFES commit $resolvedCommit is missing valid efes-release.json metadata." }
     }
+    if ($ExpectedCommit -and ($remoteRelease.repository -cne $canonicalRepo -or
+        ($resolvedRef -clike 'refs/tags/v*' -and $resolvedRef -cne "refs/tags/v$($remoteRelease.version)"))) {
+        return [pscustomobject]@{ Ok = $false; Error = 'Pinned EFES release metadata does not match the approved repository or release tag.' }
+    }
+    if ($ExpectedCommit -and ($remoteRelease.version -isnot [string] -or $remoteRelease.breaking -isnot [bool] -or
+        $remoteRelease.minHostManifestSchema -notmatch '\A[1-9][0-9]*\z' -or
+        $remoteRelease.maxHostManifestSchema -notmatch '\A[1-9][0-9]*\z')) {
+        return [pscustomobject]@{ Ok = $false; Error = 'Pinned EFES release metadata is missing version or compatibility evidence.' }
+    }
     return [pscustomobject]@{
         Ok = $true
         SourceRoot = $cachedTree
@@ -203,11 +265,12 @@ function Resolve-EfesUpstream(
         Commit = $resolvedCommit
         Release = $remoteRelease
         FromCache = $fromCache
+        PinVerified = [bool] $ExpectedCommit
         Error = $null
     }
 }
 
-function Get-EfesProjectFilePath([string] $ProjectRoot, [string] $Relative, $CheckedDirectories) {
+function Get-EfesProjectFilePath([string] $ProjectRoot, [string] $Relative, $CheckedDirectories, [switch] $Directory) {
     $parts = $Relative.Split('/')
     $path = $ProjectRoot
     $parentExists = $true
@@ -216,7 +279,7 @@ function Get-EfesProjectFilePath([string] $ProjectRoot, [string] $Relative, $Che
         if (-not $part -or $part -match '[\\:*?"<>|\x00-\x1f]|[. ]$') { throw "Invalid project path: $Relative" }
         $path = [IO.Path]::Combine($path, $part)
         if (-not $parentExists) { continue }
-        $expectDirectory = $i -lt $parts.Length - 1
+        $expectDirectory = $Directory -or $i -lt $parts.Length - 1
         if ($expectDirectory -and $null -ne $CheckedDirectories -and $CheckedDirectories.ContainsKey($path)) {
             $parentExists = $CheckedDirectories[$path]
             continue
@@ -322,11 +385,8 @@ function Get-EfesUpdatePlan(
 ) {
     $release = $Upstream.Release
 
-    # Preserve existing exclusions and merge any newly requested exclusions.
+    # Apply resolves persisted choices and profile policy before constructing its target rules.
     $excludedSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if ($hostManifest -and $hostManifest.profile -and $hostManifest.profile.excludedComponents) {
-        foreach ($e in $hostManifest.profile.excludedComponents) { if ($e) { $null = $excludedSet.Add([string]$e) } }
-    }
     foreach ($e in $ExcludeComponents) { if ($e) { $null = $excludedSet.Add([string]$e) } }
     $excludedList = @($excludedSet | Sort-Object)
 
@@ -346,6 +406,7 @@ function Get-EfesUpdatePlan(
 
     $baseComponents = if ($hostManifest) { Get-EfesObjectMap $hostManifest.components } else { @{} }
     $items = [System.Collections.Generic.List[object]]::new()
+    $identities = [System.Collections.Generic.List[object]]::new()
     $checkedDirectories = @{}
 
     foreach ($id in $Catalog.Keys) {
@@ -354,7 +415,11 @@ function Get-EfesUpdatePlan(
         $paths = @($upFiles.Keys | Sort-Object)
 
         if ($excludedSet.Contains($id)) {
-            $items.Add([pscustomobject]@{ Id = $id; State = 'excluded'; Action = 'skip'; Paths = $paths; Reason = 'Excluded by project profile.' })
+            $present = @(foreach ($p in $paths) {
+                try { $full = Get-EfesProjectFilePath $ProjectRoot $p $checkedDirectories } catch { continue }
+                if ([IO.File]::Exists($full)) { $p }
+            })
+            $items.Add([pscustomobject]@{ Id = $id; State = 'excluded'; Action = 'skip'; Paths = $paths; PresentPaths = $present; Reason = 'Excluded by project profile.' })
             continue
         }
         if (-not $compatible) {
@@ -368,6 +433,22 @@ function Get-EfesUpdatePlan(
             try { $full = Get-EfesProjectFilePath $ProjectRoot $p $checkedDirectories } catch { $pathConflict = $_.Exception.Message; continue }
             if ([IO.File]::Exists($full)) { $localFiles[$p] = Get-EfesFileLfHash $full }
         }
+        $hasMismatch = $false
+        foreach ($p in $localFiles.Keys) {
+            if ($localFiles[$p] -cne $upFiles[$p]) { $hasMismatch = $true; break }
+        }
+        if ($Upstream.PinVerified) {
+            $identities.Add([pscustomobject]@{
+                Id = $id
+                Kind = 'sha256-files'
+                Expected = $comp.Files
+                Observed = $localFiles
+                Evidence = 'disk'
+                Status = if ($hasMismatch) { 'mismatch' }
+                         elseif ($localFiles.Count -ne $paths.Count) { 'missing_evidence' }
+                         else { 'match' }
+            })
+        }
         if ($localFiles.Count -eq 0) {
             if ($pathConflict) {
                 $items.Add([pscustomobject]@{ Id = $id; State = 'unknown'; Action = 'preserve'; Paths = $paths; Reason = $pathConflict })
@@ -377,12 +458,7 @@ function Get-EfesUpdatePlan(
             continue
         }
 
-        $allMatchUpstream = ($localFiles.Count -eq $paths.Count)
-        if ($allMatchUpstream) {
-            foreach ($p in $paths) {
-                if ($localFiles[$p] -cne $upFiles[$p]) { $allMatchUpstream = $false; break }
-            }
-        }
+        $allMatchUpstream = ($localFiles.Count -eq $paths.Count -and -not $hasMismatch)
         if ($allMatchUpstream) {
             $items.Add([pscustomobject]@{ Id = $id; State = 'current'; Action = 'noop'; Paths = $paths; Reason = 'Matches target release.' })
             continue
@@ -459,10 +535,22 @@ function Get-EfesUpdatePlan(
         ExcludedComponents = $excludedList
         Counts = [pscustomobject]$counts
         Items = $items.ToArray()
+        ComponentIdentities = $identities.ToArray()
     }
 }
 
-function Start-EfesTransaction([string] $ProjectRoot) {
+function Assert-EfesBootstrapWriteAccess([string] $ProjectRoot) {
+    $probePath = Join-Path $ProjectRoot ('.efes-bootstrap-probe-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        $probe = [IO.FileStream]::new($probePath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
+            [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
+        $probe.Dispose()
+    } catch {
+        throw "Codex needs project write access to '$ProjectRoot'. Open that repository in an authorized writable workspace and retry. $($_.Exception.Message)"
+    }
+}
+
+function Start-EfesTransaction([string] $ProjectRoot, [switch] $CheckWriteAccess) {
     $name = '.efes-update-' + [Guid]::NewGuid().ToString('N')
     $dir = Join-Path $ProjectRoot $name
     [pscustomobject]@{
@@ -470,6 +558,8 @@ function Start-EfesTransaction([string] $ProjectRoot) {
         JournalPath = Join-Path $dir 'journal.json'
         Added = [System.Collections.Generic.List[string]]::new()
         Backups = [ordered]@{}
+        CreatedDirectories = [System.Collections.Generic.List[string]]::new()
+        CheckWriteAccess = $CheckWriteAccess
     }
 }
 
@@ -479,6 +569,7 @@ function Save-EfesTxJournal($Tx, [string] $Status) {
         status = $Status
         added = @($Tx.Added.ToArray())
         backups = $Tx.Backups
+        createdDirectories = @($Tx.CreatedDirectories.ToArray())
     }
     Write-EfesJsonFile $Tx.JournalPath $payload
 }
@@ -488,6 +579,7 @@ function Backup-EfesTxFile($Tx, [string] $ProjectRoot, [string[]] $Relative) {
     foreach ($norm in $Relative) {
         if ($Tx.Backups.Contains($norm) -or $Tx.Added.Contains($norm)) { continue }
         if (-not [IO.Directory]::Exists($Tx.Dir)) {
+            if ($Tx.CheckWriteAccess) { Assert-EfesBootstrapWriteAccess $ProjectRoot }
             $null = [IO.Directory]::CreateDirectory($Tx.Dir)
             Save-EfesTxJournal $Tx 'in_progress'
         }
@@ -498,6 +590,12 @@ function Backup-EfesTxFile($Tx, [string] $ProjectRoot, [string[]] $Relative) {
             $Tx.Backups[$norm] = $backupName
         } else {
             $Tx.Added.Add($norm)
+            for ($parent = [IO.Path]::GetDirectoryName($norm); $parent; $parent = [IO.Path]::GetDirectoryName($parent)) {
+                $relativeParent = $parent.Replace('\', '/')
+                if ($Tx.CreatedDirectories.Contains($relativeParent) -or
+                    [IO.Directory]::Exists([IO.Path]::Combine($ProjectRoot, $relativeParent))) { break }
+                $Tx.CreatedDirectories.Add($relativeParent)
+            }
         }
         $changed = $true
     }
@@ -510,6 +608,9 @@ function Restore-EfesTransaction($Tx, [string] $ProjectRoot) {
     $destinations = @{}
     foreach ($rel in (@($backupMap.Keys) + @($Tx.Added))) {
         $destinations[$rel] = Get-EfesProjectFilePath $ProjectRoot $rel
+    }
+    $directories = foreach ($rel in $Tx.CreatedDirectories) {
+        Get-EfesProjectFilePath $ProjectRoot $rel -Directory
     }
     foreach ($name in $backupMap.Values) {
         if ($name -cnotmatch '^b-[a-f0-9]{32}\.bak$' -or -not [IO.File]::Exists((Get-EfesProjectFilePath $Tx.Dir $name))) {
@@ -525,6 +626,12 @@ function Restore-EfesTransaction($Tx, [string] $ProjectRoot) {
         $dest = $destinations[$rel]
         if ([IO.File]::Exists($dest)) { [IO.File]::Delete($dest) }
     }
+    foreach ($directory in ($directories | Sort-Object Length -Descending)) {
+        if ([IO.Directory]::Exists($directory) -and
+            -not ([IO.Directory]::EnumerateFileSystemEntries($directory) | Select-Object -First 1)) {
+            [IO.Directory]::Delete($directory)
+        }
+    }
     Complete-EfesTransaction $Tx
 }
 
@@ -534,7 +641,7 @@ function Complete-EfesTransaction($Tx) {
     Remove-Item -LiteralPath $Tx.Dir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-function Repair-EfesInterruptedUpdate([string] $ProjectRoot, [switch] $InspectOnly) {
+function Repair-EfesInterruptedUpdate([string] $ProjectRoot, [switch] $InspectOnly, [switch] $CheckWriteAccess) {
     $recovered = $false
     foreach ($dir in Get-ChildItem -LiteralPath $ProjectRoot -Directory -Filter '.efes-update-*' -Force -ErrorAction SilentlyContinue) {
         if ($dir.Name -cnotmatch '^\.efes-update-[a-f0-9]{32}$' -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
@@ -544,19 +651,31 @@ function Repair-EfesInterruptedUpdate([string] $ProjectRoot, [switch] $InspectOn
             $j = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($journalPath))
             if ($j.schemaVersion -ne 1 -or $j.status -cnotin @('in_progress', 'committed') -or
                 $j.added -isnot [array] -or $j.backups -isnot [pscustomobject]) { throw 'Invalid journal format.' }
+            $directoryEntries = $j.PSObject.Properties['createdDirectories']
+            $createdDirectories = [System.Collections.Generic.List[string]]::new()
+            if ($directoryEntries) {
+                if ($directoryEntries.Value -isnot [array] -or
+                    @($directoryEntries.Value | Where-Object { $_ -isnot [string] }).Count) { throw 'Invalid journal directory entries.' }
+                $createdDirectories.AddRange([string[]]$directoryEntries.Value)
+            }
         } catch {
             throw "Cannot read update journal '$journalPath'. The recovery files were preserved. $($_.Exception.Message)"
         }
+        if ($InspectOnly) {
+            if ($j.status -eq 'committed') { continue }
+            throw "An interrupted update needs recovery in '$ProjectRoot'. Run setup with -Mode Apply to recover it."
+        }
+        if ($CheckWriteAccess) { Assert-EfesBootstrapWriteAccess $ProjectRoot }
         if ($j.status -eq 'committed') {
-            if (-not $InspectOnly) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue
             continue
         }
-        if ($InspectOnly) { throw "An interrupted update needs recovery in '$ProjectRoot'. Run setup with -Mode Apply to recover it." }
         $tx = [pscustomobject]@{
             Dir = $dir.FullName
             JournalPath = $journalPath
             Added = [System.Collections.Generic.List[string]]::new([string[]]$j.added)
             Backups = $j.backups
+            CreatedDirectories = $createdDirectories
         }
         Restore-EfesTransaction $tx $ProjectRoot
         $recovered = $true

@@ -9,6 +9,8 @@ Advise on commercial product value, positioning, and user-journey friction for e
 
 ## 1. Eligibility gate
 
+Check the `profile` in `docs/efes/manifest.json` if present. Skip Founder if its ID `skill:founder` is in `excludedComponents` or `policyExcludedComponents`. With `wiring: codex-v1`, require both `founderEnabled: true` and a current `commercial_product` intent before acting, including on an explicit request.
+
 Read `docs/memory/project.json` before acting:
 - **Eligible:** `intent` is `commercial_product` or `external_user_product` (unless `founder.enabled` is `false`).
 - **Ineligible (default off):** `intent` is `personal_internal` or `unknown`, or `docs/memory/project.json` is missing. Do not infer eligibility from UI presence, repository visibility, or tech stack. Ask one focused question only when eligibility materially affects a product or user-research request.

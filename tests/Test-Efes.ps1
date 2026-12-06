@@ -1,21 +1,28 @@
 param(
     [switch] $WithGraphify,
-    [ValidateSet('All', 'Core', 'Design', 'Founder', 'Update', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
+    [ValidateSet('All', 'Core', 'Bootstrap', 'BootstrapRegression', 'Design', 'Founder', 'Update', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
     [string] $Scope = 'All'
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Scope -eq 'BootstrapRegression' -and [IO.Path]::DirectorySeparatorChar -ne '\') {
+    throw 'The bootstrap regression gate requires Windows.'
+}
 $source = Split-Path -Parent $PSScriptRoot
 $apply = Join-Path $source 'scripts/Apply-Efes.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('efes-test-' + [Guid]::NewGuid().ToString('N'))
-$null = [IO.Directory]::CreateDirectory($root)
+$fixtureTemp = [IO.Directory]::CreateDirectory((Join-Path $root 'temp')).FullName
 $originalPath = $env:PATH
+$originalTemp = $env:TEMP
+$originalTmp = $env:TMP
 
 function Assert-True($Condition, $Message) {
     if (-not $Condition) { throw $Message }
 }
 
 try {
+    $env:TEMP = $fixtureTemp
+    $env:TMP = $fixtureTemp
     $env:PATH = ''
     if ($Scope -in @('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules')) {
     $fresh = (New-Item -ItemType Directory -Path (Join-Path $root 'new project')).FullName
@@ -253,6 +260,13 @@ try {
     Write-Output 'PASS Founder eligibility, routing matrix, opt-in/opt-out, mixed boundaries, and upgrades'
     }
 
+    if ($Scope -in @('All', 'Bootstrap', 'BootstrapRegression') -and [IO.Path]::DirectorySeparatorChar -eq '\') {
+        $env:PATH = $originalPath
+        & (Join-Path $PSScriptRoot 'Test-ProjectBootstrap.ps1') -Source $source -FixtureRoot $root `
+            -RegressionGate:($Scope -eq 'BootstrapRegression')
+        $env:PATH = ''
+    }
+
     if ($Scope -in @('All', 'Update')) {
     $savedPathForUpdate = $env:PATH
     $env:PATH = $originalPath
@@ -271,13 +285,14 @@ try {
         # Release v1.0.0
         $relPath = Join-Path $upRepo 'efes-release.json'
         $utf8NoBom = [Text.UTF8Encoding]::new($false)
-        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='1.0.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        $canonicalUpstream = (Read-EfesReleaseMetadata $source).repository
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$canonicalUpstream; version='1.0.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
         & git -C $upRepo add -A
         & git -C $upRepo commit -q -m 'release v1.0.0'
-        & git -C $upRepo tag v1.0.0
+        & git -C $upRepo tag -a v1.0.0 -m 'Release v1.0.0'
 
         # Release v1.1.0 (updates grilling/SKILL.md and starter-check/SKILL.md)
-        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='1.1.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$canonicalUpstream; version='1.1.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
         [IO.File]::AppendAllText((Join-Path $upRepo 'skills/grilling/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
         [IO.File]::AppendAllText((Join-Path $upRepo 'skills/starter-check/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
         [IO.File]::WriteAllText((Join-Path $upRepo 'skills/grilling/extra.md'), '# Extra reference')
@@ -289,20 +304,89 @@ try {
         & git -C $upRepo tag v1.1.0
 
         # Prerelease v2.0.0-alpha.1 (must be ignored by -Channel stable)
-        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='2.0.0-alpha.1'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$canonicalUpstream; version='2.0.0-alpha.1'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
         & git -C $upRepo add -A
         & git -C $upRepo commit -q -m 'prerelease v2.0.0-alpha.1'
         & git -C $upRepo tag v2.0.0-alpha.1
 
         # Incompatible / breaking commit on main
-        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='3.0.0'; minHostManifestSchema=99; maxHostManifestSchema=99; breaking=$true } | ConvertTo-Json) + "`n", $utf8NoBom)
+        [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$canonicalUpstream; version='3.0.0'; minHostManifestSchema=99; maxHostManifestSchema=99; breaking=$true } | ConvertTo-Json) + "`n", $utf8NoBom)
         & git -C $upRepo add -A
         & git -C $upRepo commit -q -m 'breaking v3.0.0'
+
+        # A reviewed local checkout can supply the pin even when its working tree is ahead.
+        $pinnedCommit = (& git -C $upRepo rev-parse 'refs/tags/v1.0.0^{commit}').Trim()
+        $localScripts = Join-Path $upRepo 'scripts'
+        $null = [IO.Directory]::CreateDirectory($localScripts)
+        Copy-Item -LiteralPath @($apply, (Join-Path $source 'scripts/EfesUpdate.ps1')) -Destination $localScripts
+        $localApply = Join-Path $localScripts 'Apply-Efes.ps1'
+        $pinnedHost = (New-Item -ItemType Directory -Path (Join-Path $root 'pinned-host')).FullName
+        $pin = @{ Path = $pinnedHost; Offline = $true; Ref = 'v1.0.0'; ExpectedCommit = $pinnedCommit }
+        $missingPin = & $localApply @pin -Mode Check
+        $missingSkill = $missingPin.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'skill:grilling'
+        Assert-True ($missingPin.Source.Provenance -eq 'verified' -and $missingPin.Source.ResolvedRef -eq 'refs/tags/v1.0.0' -and $missingPin.Source.Commit -ceq $pinnedCommit -and $missingPin.Source.Version -eq '1.0.0') 'Offline source must resolve the approved ref and exact commit independently of the working tree.'
+        Assert-True ($missingSkill.Status -eq 'missing_evidence' -and $missingSkill.Expected.Count -eq 2 -and $missingSkill.Observed.Count -eq 0 -and -not (Get-ChildItem -LiteralPath $pinnedHost -Force)) 'A blank project must have expected identities and no observed evidence or writes.'
+        $pinnedInstall = & $localApply @pin
+        $pinnedManifest = Read-EfesHostManifest $pinnedHost
+        Assert-True ($pinnedInstall.Status -eq 'ok' -and $pinnedManifest.upstream.commit -ceq $pinnedCommit -and $pinnedManifest.upstream.ref -eq 'refs/tags/v1.0.0') 'Apply must record the approved commit and ref in the existing receipt.'
+        $exactPin = & $localApply @pin -Mode Check
+        $exactSkill = $exactPin.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'skill:grilling'
+        $grillingPath = '.agents/skills/grilling/SKILL.md'
+        Assert-True ($exactSkill.Status -eq 'match' -and $exactSkill.Evidence -eq 'disk' -and $exactSkill.Observed[$grillingPath] -ceq $exactSkill.Expected[$grillingPath]) 'An exact installed file set must match the pinned hashes as disk evidence.'
+        [IO.File]::AppendAllText((Join-Path $pinnedHost $grillingPath), "`nProject edit.`n", $utf8NoBom)
+        $changedPin = & $localApply @pin -Mode Check
+        $changedSkill = $changedPin.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'skill:grilling'
+        Assert-True ($changedSkill.Status -eq 'mismatch' -and $changedSkill.Observed[$grillingPath] -cne $changedSkill.Expected[$grillingPath]) 'A receipt with the correct release version must not mask a changed installed file.'
+        [IO.File]::Delete((Join-Path $pinnedHost $grillingPath))
+        $partialPin = & $localApply @pin -Mode Check
+        $partialSkill = $partialPin.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'skill:grilling'
+        Assert-True ($partialSkill.Status -eq 'missing_evidence' -and $partialSkill.Observed.Count -eq 1) 'One matching copy and a receipt must not prove the missing copy.'
+
+        $badRef = & $localApply -Path $pinnedHost -Offline -ExpectedCommit $pinnedCommit -Ref 'v99.0.0'
+        $wrongCommit = & $localApply -Path $pinnedHost -Offline -ExpectedCommit $pinnedCommit -Ref 'v1.1.0'
+        $wrongSource = & $localApply @pin -UpstreamUrl $upRepo
+        Assert-True ($badRef.Status -eq 'error' -and $badRef.Source.Provenance -eq 'unverified' -and $wrongCommit.Status -eq 'error' -and $wrongCommit.Error -match 'approved commit' -and $wrongSource.Status -eq 'error' -and $wrongSource.Error -match 'override') 'Unavailable refs, a mismatched pin, and an upstream override must be rejected.'
+        $floatingPin = & $apply -Path $pinnedHost -ExpectedCommit $pinnedCommit -Channel stable
+        Assert-True ($floatingPin.Status -eq 'error' -and $floatingPin.Source.Provenance -eq 'unverified') 'An approved pin must reject a floating channel.'
+        $staleCache = Join-Path $root 'pinned-cache'
+        $null = [IO.Directory]::CreateDirectory((Join-Path $staleCache "trees/$pinnedCommit"))
+        $stalePin = Resolve-EfesUpstream -LocalSource $upRepo -ExpectedCommit $pinnedCommit -Offline -CacheRoot $staleCache
+        Assert-True (-not $stalePin.Ok -and $stalePin.Error -match 'fresh source tree') 'Pin verification must reject a pre-existing extraction.'
+
+        # Exercise canonical ref resolution without granting the fixture network transport.
+        $settings = $env:GIT_CONFIG_COUNT
+        $protocols = $env:GIT_ALLOW_PROTOCOL
+        $count = [int]$settings
+        $key = "GIT_CONFIG_KEY_$count"
+        $value = "GIT_CONFIG_VALUE_$count"
+        $oldKey = [Environment]::GetEnvironmentVariable($key)
+        $oldValue = [Environment]::GetEnvironmentVariable($value)
+        try {
+            $env:GIT_ALLOW_PROTOCOL = 'file'
+            $env:GIT_CONFIG_COUNT = ($count + 1).ToString()
+            [Environment]::SetEnvironmentVariable($key, "url.$upRepo.insteadOf")
+            [Environment]::SetEnvironmentVariable($value, $canonicalUpstream)
+            $remotePin = & $apply -Path $pinnedHost -Ref 'refs/tags/v1.0.0' -ExpectedCommit $pinnedCommit -Mode Check
+            Assert-True ($remotePin.Source.Provenance -eq 'verified' -and $remotePin.Source.Repository -ceq $canonicalUpstream -and $remotePin.Source.Channel -eq 'ref' -and $remotePin.Source.Commit -ceq $pinnedCommit -and -not $remotePin.Source.FromCache) 'Canonical ref resolution must peel and fetch the approved commit through the same resolver.'
+        } finally {
+            $env:GIT_CONFIG_COUNT = $settings
+            $env:GIT_ALLOW_PROTOCOL = $protocols
+            [Environment]::SetEnvironmentVariable($key, $oldKey)
+            [Environment]::SetEnvironmentVariable($value, $oldValue)
+        }
+        $pinnedReceipt = Join-Path $pinnedHost 'docs/efes/manifest.json'
+        $pinnedManifest.schemaVersion = 99
+        Write-EfesJsonFile $pinnedReceipt $pinnedManifest
+        $incompatibleReceipt = [IO.File]::ReadAllText($pinnedReceipt)
+        $blockedPin = & $localApply @pin
+        Assert-True ($blockedPin.Status -eq 'incompatible' -and $blockedPin.UpdatePlan.ComponentIdentities.Count -eq 0 -and [IO.File]::ReadAllText($pinnedReceipt) -ceq $incompatibleReceipt) 'An incompatible host schema must block apply and produce no identity match.'
+        Write-Output 'PASS pinned release provenance and exact, modified, missing, and incompatible identities'
 
         # 1. Clean project install pinned to v1.0.0 with commercial_product profile + exclusion
         $hostClean = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-clean')).FullName
         $cleanInit = & $apply -Path $hostClean -Goal 'CMM product.' -ProjectIntent commercial_product -UpstreamUrl $upRepo -Ref v1.0.0 -ExcludeComponents @('skill:remotion-best-practices')
-        Assert-True ($cleanInit.Status -eq 'ok' -and $cleanInit.Source.Version -eq '1.0.0') 'Clean install must pin v1.0.0.'
+        Assert-True ($cleanInit.Status -eq 'ok' -and $cleanInit.Source.Version -eq '1.0.0') "Clean install must pin v1.0.0. $($cleanInit.Error)"
+        Assert-True ($cleanInit.Source.Provenance -eq 'unverified' -and $cleanInit.UpdatePlan.ComponentIdentities.Count -eq 0) 'A legacy release label without an approved commit must remain unverified.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $hostClean '.agents/skills/remotion-best-practices'))) 'Excluded component must not be installed.'
         $man1 = Read-EfesHostManifest $hostClean
         Assert-True ($man1.schemaVersion -eq 1 -and $man1.upstream.version -eq '1.0.0' -and $man1.profile.projectIntent -eq 'commercial_product' -and ($man1.profile.excludedComponents -contains 'skill:remotion-best-practices')) 'Installed manifest must record version, commit, profile, and exclusions.'
@@ -360,15 +444,20 @@ try {
         $origContext = [IO.File]::ReadAllText((Join-Path $hostClean $targetFile))
         Backup-EfesTxFile $txTest $hostClean $targetFile
         [IO.File]::WriteAllText((Join-Path $hostClean $targetFile), 'CORRUPTED MID-UPDATE', $utf8NoBom)
-        Backup-EfesTxFile $txTest $hostClean 'docs/efes/half-written.txt'
-        [IO.File]::WriteAllText((Join-Path $hostClean 'docs/efes/half-written.txt'), 'partial', $utf8NoBom)
+        $partialDir = 'docs/efes/new-directory'
+        Backup-EfesTxFile $txTest $hostClean "$partialDir/half-written.txt"
+        $null = [IO.Directory]::CreateDirectory((Join-Path $hostClean $partialDir))
+        [IO.File]::WriteAllText((Join-Path $hostClean "$partialDir/half-written.txt"), 'partial', $utf8NoBom)
+        [IO.File]::WriteAllText((Join-Path $hostClean "$partialDir/user.txt"), 'user file added after interruption', $utf8NoBom)
         foreach ($mode in 'Check', 'Plan') {
             $recoveryBlocked = $false
             try { $null = & $apply -Path $hostClean -Mode $mode } catch { $recoveryBlocked = $_.Exception.Message -match 'interrupted.*-Mode Apply' }
             Assert-True ($recoveryBlocked -and [IO.File]::Exists($txTest.JournalPath) -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq 'CORRUPTED MID-UPDATE')) "$mode must leave interrupted update files untouched."
         }
         $afterCrash = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
-        Assert-True ($afterCrash.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext) -and -not (Test-Path -LiteralPath (Join-Path $hostClean 'docs/efes/half-written.txt'))) 'Interrupted update journal must roll back modified and half-added files automatically.'
+        Assert-True ($afterCrash.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext) -and
+            -not [IO.File]::Exists((Join-Path $hostClean "$partialDir/half-written.txt")) -and
+            [IO.File]::ReadAllText((Join-Path $hostClean "$partialDir/user.txt")) -ceq 'user file added after interruption') 'Recovery must restore journaled files and preserve unrelated files added after interruption.'
 
         $blockedHost = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-blocked')).FullName
         $null = & $apply -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.0.0
@@ -385,6 +474,9 @@ try {
 
         $failedTx = Start-EfesTransaction $hostClean
         Backup-EfesTxFile $failedTx $hostClean $targetFile
+        $legacyJournal = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($failedTx.JournalPath))
+        $legacyJournal.PSObject.Properties.Remove('createdDirectories')
+        Write-EfesJsonFile $failedTx.JournalPath $legacyJournal
         $backup = Join-Path $failedTx.Dir $failedTx.Backups[$targetFile]
         [IO.File]::Delete((Join-Path $hostClean $targetFile))
         $null = [IO.Directory]::CreateDirectory((Join-Path $hostClean $targetFile))
@@ -1015,13 +1107,27 @@ try {
         # Interrupted update recovery on live repo
         [IO.Directory]::Move((Join-Path $incRepo 'graphify-out'), (Join-Path $incRepo '.efes-map-backup-crash'))
         $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo '.efes-map-stage-crash'))
+        $null = & $incQuery -Path $incRepo -Query 'epsilon_new' -ReadOnly
+        Assert-True ($LASTEXITCODE -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $incRepo 'graphify-out')) -and
+            (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-backup-crash')) -and
+            (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-stage-crash'))) 'A read-only readiness query must leave interrupted map files untouched.'
         $recQuery = & $incQuery -Path $incRepo -Query 'epsilon_new'
         Assert-True ($LASTEXITCODE -eq 0 -and ($recQuery -join ' ') -match 'epsilon\.py:\d+.*epsilon_new' -and -not (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-stage-crash'))) 'Query must recover live map from backup after an interrupted update.'
+
+        $readinessMap = (New-Item -ItemType Directory -Path (Join-Path $root 'Graphify readiness with spaces')).FullName
+        [IO.File]::WriteAllLines((Join-Path $readinessMap 'efes_ready_probe.py'), @('def efes_ready_probe():', '    return True'))
+        $mapApply = & $apply -Path $readinessMap
+        Assert-True ($mapApply.Map.Status -eq 'ready') 'The readiness query fixture requires a local map.'
+        . (Join-Path $source 'scripts/EfesReadiness.ps1')
+        $graphCapability = Get-EfesGraphifyCapability $readinessMap
+        Assert-True ($graphCapability.Status -eq 'PASS' -and $graphCapability.Observed -match '^\d+\.\d+\.\d+$') 'A same-name source file and symbol must pass using an exact graph node ID.'
         Write-Output 'PASS real Graphify incremental equivalence, noop, exclusions, config invalidation, and crash recovery'
     }
     $global:LASTEXITCODE = 0
 } finally {
     $env:PATH = $originalPath
+    $env:TEMP = $originalTemp
+    $env:TMP = $originalTmp
     $resolved = (Resolve-Path -LiteralPath $root).ProviderPath
     if ($resolved -eq $root -and (Split-Path -Leaf $resolved) -like 'efes-test-*') {
         Remove-Item -LiteralPath $resolved -Recurse -Force

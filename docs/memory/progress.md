@@ -2,6 +2,46 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-06 — EFES v1 bootstrap task 07 (blocked)
+
+Verified the Windows host, Codex CLI 0.173.0, and the passed Task 06 regression record. The published-intent one-liner could not run. Canonical `main` and `v1.0.0` lack the bootstrap runbook, and GitHub could not resolve either accepted Task 06 fixture pin. No target chat or installation ran. Resume with an independently approved canonical commit containing the tested bootstrap and verifier. See the [real-client acceptance record](../features/project-bootstrap-client-acceptance.md).
+
+## 2026-12-06 — EFES v1 bootstrap task 06 passed
+
+Moved the bootstrap permission probe to the first actual mutation or recovery. Reruns produced zero project writes and succeeded when file creation was denied. Rollback now removes empty directories recorded as new by the transaction. Recovery preserves user files and pre-existing folders and still reads older journals.
+
+On PowerShell 7.7 and Windows PowerShell 5.1, the strict bootstrap gate passed 12 groups per shell, the base suite passed 27, and the native Graphify scope passed five. See the [fixed regression gate](../features/project-bootstrap-regression.md#fix-verification). EFES is ready for Task 07. Fresh-chat READY in real Codex remains unverified.
+
+## 2026-12-06 — EFES v1 bootstrap task 06 (gate open)
+
+Extended the Windows bootstrap fixtures with filesystem events, full file snapshots, a public `v1.0.0` offline upgrade, and a late receipt-write failure. Dry-run emitted zero project events. The offline upgrade preserved host file hashes and Git state. An interrupted journal blocked readiness and recovered the original file snapshot on Apply.
+
+`BootstrapRegression` exited `1` on PowerShell 7.7 and Windows PowerShell 5.1. The unchanged Task 03 bootstrap created and deleted its root permission probe. Task 04 rollback restored all file bytes and removed the journal, but left 91 empty directories. The retry succeeded when the fixture permissions were restored. The base suite passed 27 groups on each shell. See the [dated matrix and reproducer](../features/project-bootstrap-regression.md).
+
+## 2026-12-06 — EFES v1 bootstrap task 05
+
+Added the read-only Windows Codex verification command and included its report in the pinned bootstrap. It checks release and component identities, native skill discovery, startup rules, and active-chat freshness. Graphify requires a bounded query that returns a source hit when the profile opts in. See the [probe and exit contract](../features/project-readiness.md).
+
+`Test-Efes.ps1 -Scope All -WithGraphify` passed all 31 checks on PowerShell 7.7 and Windows PowerShell 5.1. Controlled cases covered READY, identity mismatch, missing dependencies or sign-in, conflicts, failed probes, and restart. Native Codex 0.173.0 confirmed the fixture's root rules and 25 local skills. Native Graphify 0.9.125 returned a source hit for an exact node. The native report returned `RESTART REQUIRED` because the active chat was at a different root. READY after reopening and discovery in Claude Code and Antigravity remain unverified.
+
+## 2026-12-06 — EFES v1 bootstrap task 04
+
+Wired the `codex-v1` profile through the existing catalog, schema-1 receipt, and transaction. The bootstrap keeps Graphify off by default, selects Founder for eligible commercial projects, preserves explicit exclusions, and reports excluded files still on disk. A compact shared rules file omits automatic Graphify startup. See [the installed wiring map](../features/project-bootstrap.md#profile-and-installed-wiring).
+
+The focused bootstrap fixtures and the full 24-check base suite passed on PowerShell 7 and Windows PowerShell 5.1. Seven customized or dirty files kept identical SHA-256 values across setup. Clean and customized repeats kept receipt bytes unchanged. The Graphify fixture verified opt-in probing and opt-out without removing existing files. Client discovery and real runtime behavior remain for task 05.
+
+## 2026-12-06 — EFES v1 bootstrap task 03
+
+Documented a single Windows Codex bootstrap command that stages the approved Git commit outside the target and invokes the existing pinned offline installer. The same command accepts an explicit reviewed local checkout. Apply probes actual project-root write access before recovery or durable mutation. See [the bootstrap runbook](../features/project-bootstrap.md).
+
+The focused fixtures passed on PowerShell 7 and Windows PowerShell 5.1 from clean and existing target roots with spaces. They also verified actionable failure for unavailable or old pins, invalid root or profile, missing Git, unsupported client, and denied writes. Canonical-source acquisition used a disposable local Git fixture. The existing public `v1.0.0` predates the entry point. Live GitHub acquisition and client discovery remain unverified.
+
+## 2026-12-06 — EFES v1 bootstrap task 02
+
+Added approved commit resolution to `Apply-Efes.ps1` and disk identities to its update plan. Both persistent schemas stay at version 1. The existing catalog supplies expected file digests, and a pinned Check observes the actual project paths independently of the receipt. The approved offline path uses file-only Git transport and a fresh extraction. See [the pin and evidence contract](../features/self-update.md#approved-pin-and-component-evidence).
+
+The full base suite passed 22 checks on both PowerShell 7 and Windows PowerShell 5.1. A separate local Check resolved the existing `v1.0.0` tag to `13000bb7a7e01636690656e60fe8a2cfece78f45`, matched both `grilling` copies, and detected the checkout's differing project rules. Real GitHub transport and client loading remain unverified. Next milestone task is one-instruction acquisition of a reviewed installer.
+
 ## 2026-12-06 — Bootstrap audit
 
 Fixed read-only checks that rolled back interrupted updates, failed recovery that discarded backups, and partial skill upgrades when a companion path was blocked. Apply now serializes setup by project path, preserves damaged recovery state, and can retry a rolled-back fresh skill install. Plans report incompatible skill paths and the manifest tracks project profile and upstream changes.

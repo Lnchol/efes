@@ -5,6 +5,8 @@ description: Route material UI changes, standalone design review, programmatic v
 
 # Smart routing
 
+When selecting advisors, read only the `profile` of `docs/efes/manifest.json` if present. Skip a role whose `skill:<role>` ID is in `excludedComponents` or `policyExcludedComponents`, including cached or global copies. Report selected roles that are unavailable.
+
 ## Design and validation
 
 Use this section for substantial UI work, explicit design review, a video deliverable, or browser-based QA. Small styling changes, ordinary CSS animations, backend work, and unrelated tasks continue directly or through the normal delegation route. An explicit browser QA deliverable still applies to a small change.
@@ -30,6 +32,7 @@ If distinct ownership or a fresh review materially helps, the lead may delegate 
 Use [founder-routes.json](founder-routes.json) only for product strategy, feature prioritization, customer experience, onboarding, pricing hypotheses, positioning, launch readiness, market research, or product milestone/feedback review. Routine bug fixes, internal refactors, dependency updates, and unrelated technical work skip this route completely.
 
 - Read `docs/memory/project.json` to determine `eligibleProject`: true only when `intent` is `commercial_product` or `external_user_product` and `founder.enabled` is not `false`. Default off for `personal_internal`, `unknown`, or a missing file. Never infer eligibility from a UI, repository visibility, or stack. Ask only when eligibility materially affects the task.
+- For a manifest profile with `wiring: codex-v1`, use Founder only when the project intent is `commercial_product` and the manifest's `founderEnabled` is `true`. A one-off request must still pass this profile gate.
 - An explicit user request sets `explicitOptIn` for one scoped analysis without changing `docs/memory/project.json`. Respect explicit opt-out (`explicitOptOut` or `founder.enabled: false`).
 - When selected, open [Founder](../founder/SKILL.md) and lazy-load only the matching `skills/founder/references/*.md` modules from `founder-routes.json`.
 - On mixed UI and product tasks, `founder` advises product value and user-journey hypotheses, `design-chief` owns design direction and the single visual/UX design review, `webapp-testing` owns observed browser/runtime verification (or records runtime unavailability), and engineering agents own code and validation gates. Do not duplicate design reviews, auto-edit code, or recurse delegation.

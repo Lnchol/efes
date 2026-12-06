@@ -4,11 +4,9 @@ Efes helps Codex, Antigravity, and Claude Code decide when to delegate and pick 
 
 ## Start
 
-Open the target project in your coding assistant and say:
+Open the target Git repository in Windows Codex and use the [one-line bootstrap instruction](./docs/features/project-bootstrap.md) with an approved EFES commit. The installer adds compatible project files and preserves existing rules, skills, and notes.
 
-> Apply Efes to this project using `<path to your Efes checkout>`. My goal is to plot CSV data.
-
-The assistant follows [EFES.md](./EFES.md) and uses the Windows PowerShell helper to add missing project files. It keeps existing rules, skills, and notes. See [How to use Efes](./HOW-TO-USE.md).
+For setup from a reviewed local checkout, see [EFES.md](./EFES.md). See [How to use Efes](./HOW-TO-USE.md) for handoff and routing.
 
 ## What you get
 

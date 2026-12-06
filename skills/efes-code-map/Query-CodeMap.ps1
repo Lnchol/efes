@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $Query,
     [string] $Path = '.',
-    [ValidateRange(80, 400)][int] $Budget = 200
+    [ValidateRange(80, 400)][int] $Budget = 200,
+    [switch] $ReadOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,7 +15,7 @@ if (-not $project -or -not $project.PSIsContainer -or ($project.Attributes -band
     exit 1
 }
 
-try { $null = Repair-EfesInterruptedMapSwap $project.FullName } catch { }
+if (-not $ReadOnly) { try { $null = Repair-EfesInterruptedMapSwap $project.FullName } catch { } }
 $mapDir = Join-Path $project.FullName 'graphify-out'
 try { $map = Get-EfesMapFiles $mapDir $project.FullName } catch { $map = $null }
 if (-not $map) {
