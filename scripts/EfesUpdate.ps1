@@ -7,17 +7,17 @@ function Get-EfesLfHash([string] $Text) {
     } finally { $algorithm.Dispose() }
 }
 
-function Get-EfesFileLfHash([string] $FullPath) {
+function Get-EfesFileLfHash([string] $FullPath, [switch] $Exact) {
     $ext = [IO.Path]::GetExtension($FullPath)
-    if ($ext -in @('.md', '.ps1', '.json', '.txt', '.yaml', '.yml', '.gitignore', '.graphifyignore', '')) {
+    if (-not $Exact -and $ext -in @('.md', '.ps1', '.json', '.txt', '.yaml', '.yml', '.gitignore', '.graphifyignore', '')) {
         $utf8 = [Text.UTF8Encoding]::new($false, $true)
         try {
             $text = $utf8.GetString([IO.File]::ReadAllBytes($FullPath))
             return Get-EfesLfHash $text
-        } catch { }
+        } catch [Text.DecoderFallbackException] { }
     }
-    $algorithm = [Security.Cryptography.SHA256]::Create()
     $stream = [IO.File]::OpenRead($FullPath)
+    $algorithm = [Security.Cryptography.SHA256]::Create()
     try {
         [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '')
     } finally {
@@ -207,33 +207,60 @@ function Resolve-EfesUpstream(
     }
 }
 
-function Read-EfesHostManifest([string] $ProjectRoot) {
-    $path = Join-Path $ProjectRoot 'docs/efes/manifest.json'
-    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-    if (-not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
-    try {
-        $data = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($item.FullName))
-        if ($data -is [pscustomobject] -and $data.schemaVersion -ge 1) { return $data }
-    } catch { return $null }
-    return $null
+function Get-EfesProjectFilePath([string] $ProjectRoot, [string] $Relative, $CheckedDirectories) {
+    $parts = $Relative.Split('/')
+    $path = $ProjectRoot
+    $parentExists = $true
+    for ($i = 0; $i -lt $parts.Length; $i++) {
+        $part = $parts[$i]
+        if (-not $part -or $part -match '[\\:*?"<>|\x00-\x1f]|[. ]$') { throw "Invalid project path: $Relative" }
+        $path = [IO.Path]::Combine($path, $part)
+        if (-not $parentExists) { continue }
+        $expectDirectory = $i -lt $parts.Length - 1
+        if ($expectDirectory -and $null -ne $CheckedDirectories -and $CheckedDirectories.ContainsKey($path)) {
+            $parentExists = $CheckedDirectories[$path]
+            continue
+        }
+        try {
+            $attributes = [IO.File]::GetAttributes($path)
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                [bool]($attributes -band [IO.FileAttributes]::Directory) -ne $expectDirectory) {
+                throw "Incompatible path: $path"
+            }
+        } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+            $parentExists = $false
+        }
+        if ($expectDirectory -and $null -ne $CheckedDirectories) {
+            $CheckedDirectories[$path] = $parentExists
+        }
+    }
+    $path
 }
 
-function Write-EfesHostManifest([string] $ProjectRoot, $Manifest) {
-    $dest = Join-Path $ProjectRoot 'docs/efes/manifest.json'
-    $dir = Split-Path -Parent $dest
-    if (-not (Test-Path -LiteralPath $dir)) { $null = [IO.Directory]::CreateDirectory($dir) }
+function Read-EfesHostManifest([string] $ProjectRoot) {
+    try { $path = Get-EfesProjectFilePath $ProjectRoot 'docs/efes/manifest.json' } catch { return $null }
+    if (-not [IO.File]::Exists($path)) { return $null }
+    try {
+        $data = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($path))
+        if ($data -is [pscustomobject] -and $data.schemaVersion -ge 1) { return $data }
+    } catch { Write-Verbose $_.Exception.Message }
+    throw "Invalid Efes manifest at '$path'. Restore or repair it before running setup."
+}
+
+function Write-EfesJsonFile([string] $Destination, $Data) {
+    $dir = Split-Path -Parent $Destination
     $utf8 = [Text.UTF8Encoding]::new($false)
-    $json = ($Manifest | ConvertTo-Json -Depth 8) + "`n"
-    $temp = Join-Path $dir ('.efes-manifest-' + [Guid]::NewGuid().ToString('N'))
+    $json = ($Data | ConvertTo-Json -Depth 8) + "`n"
+    $temp = Join-Path $dir ('.efes-json-' + [Guid]::NewGuid().ToString('N'))
     try {
         [IO.File]::WriteAllText($temp, $json, $utf8)
-        if (Test-Path -LiteralPath $dest -PathType Leaf) {
-            [IO.File]::Replace($temp, $dest, [NullString]::Value)
+        if ([IO.File]::Exists($Destination)) {
+            [IO.File]::Replace($temp, $Destination, [NullString]::Value)
         } else {
-            [IO.File]::Move($temp, $dest)
+            [IO.File]::Move($temp, $Destination)
         }
     } finally {
-        if (Test-Path -LiteralPath $temp -PathType Leaf) { [IO.File]::Delete($temp) }
+        [IO.File]::Delete($temp)
     }
 }
 
@@ -247,16 +274,13 @@ function Get-EfesObjectMap($Obj) {
     return $map
 }
 
-function Get-EfesUpstreamCatalog([string] $SourceRoot, [string[]] $SkillNames, [bool] $QueryReady) {
+function Get-EfesUpstreamCatalog([string] $SourceRoot, $Skills, [string] $AgentsTemplate) {
     $catalog = [ordered]@{}
 
-    $agentsTemplate = [IO.File]::ReadAllText((Join-Path $SourceRoot 'templates/project/AGENTS.md'))
-    $ruleLine = $agentsTemplate -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
-    $agentsEffective = if ($QueryReady) { $agentsTemplate } else { $agentsTemplate.Replace($ruleLine, '').TrimEnd() + "`n" }
     $catalog['instructions:AGENTS.md'] = [pscustomobject]@{
         Id = 'instructions:AGENTS.md'
         Ownership = 'managed'
-        Files = [ordered]@{ 'AGENTS.md' = (Get-EfesLfHash $agentsEffective) }
+        Files = [ordered]@{ 'AGENTS.md' = (Get-EfesLfHash $AgentsTemplate) }
     }
     $claudeTemplate = [IO.File]::ReadAllText((Join-Path $SourceRoot 'templates/project/CLAUDE.md'))
     $catalog['instructions:CLAUDE.md'] = [pscustomobject]@{
@@ -265,17 +289,12 @@ function Get-EfesUpstreamCatalog([string] $SourceRoot, [string[]] $SkillNames, [
         Files = [ordered]@{ 'CLAUDE.md' = (Get-EfesLfHash $claudeTemplate) }
     }
 
-    $skillRoot = Join-Path $SourceRoot 'skills'
-    foreach ($name in $SkillNames) {
-        $skillDir = if (Test-Path -LiteralPath (Join-Path $skillRoot $name) -PathType Container) {
-            Join-Path $skillRoot $name
-        } else {
-            Join-Path (Join-Path $skillRoot 'superpowers') $name
-        }
-        if (-not (Test-Path -LiteralPath $skillDir -PathType Container)) { continue }
+    foreach ($skill in $Skills) {
+        $name = $skill.Name
+        $sourceFiles = @(Get-ChildItem -LiteralPath $skill.FullName -File -Recurse -Force | Sort-Object FullName)
         $files = [ordered]@{}
-        foreach ($file in (Get-ChildItem -LiteralPath $skillDir -File -Recurse -Force | Sort-Object FullName)) {
-            $suffix = $file.FullName.Substring($skillDir.Length + 1).Replace('\', '/')
+        foreach ($file in $sourceFiles) {
+            $suffix = $file.FullName.Substring($skill.FullName.Length + 1).Replace('\', '/')
             $hash = Get-EfesFileLfHash $file.FullName
             $files[".agents/skills/$name/$suffix"] = $hash
             $files[".claude/skills/$name/$suffix"] = $hash
@@ -284,6 +303,7 @@ function Get-EfesUpstreamCatalog([string] $SourceRoot, [string[]] $SkillNames, [
             Id = "skill:$name"
             Ownership = 'managed'
             Files = $files
+            SourceFiles = $sourceFiles
         }
     }
     return $catalog
@@ -297,9 +317,9 @@ function Get-EfesUpdatePlan(
     [switch] $AllowBreaking,
     [hashtable] $KnownLegacyHashes,
     [hashtable] $KnownLegacyCompanionHashes,
-    [string[]] $KnownLegacyAgentsHashes
+    [string[]] $KnownLegacyAgentsHashes,
+    $HostManifest
 ) {
-    $hostManifest = Read-EfesHostManifest $ProjectRoot
     $release = $Upstream.Release
 
     # Preserve existing exclusions and merge any newly requested exclusions.
@@ -326,6 +346,7 @@ function Get-EfesUpdatePlan(
 
     $baseComponents = if ($hostManifest) { Get-EfesObjectMap $hostManifest.components } else { @{} }
     $items = [System.Collections.Generic.List[object]]::new()
+    $checkedDirectories = @{}
 
     foreach ($id in $Catalog.Keys) {
         $comp = $Catalog[$id]
@@ -342,16 +363,17 @@ function Get-EfesUpdatePlan(
         }
 
         $localFiles = @{}
+        $pathConflict = $null
         foreach ($p in $paths) {
-            $full = Join-Path $ProjectRoot $p
-            $item = Get-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue
-            if ($item -and -not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                $localFiles[$p] = Get-EfesFileLfHash $full
-            }
+            try { $full = Get-EfesProjectFilePath $ProjectRoot $p $checkedDirectories } catch { $pathConflict = $_.Exception.Message; continue }
+            if ([IO.File]::Exists($full)) { $localFiles[$p] = Get-EfesFileLfHash $full }
         }
-
         if ($localFiles.Count -eq 0) {
-            $items.Add([pscustomobject]@{ Id = $id; State = 'missing'; Action = 'install'; Paths = $paths; Reason = 'Component is not installed.' })
+            if ($pathConflict) {
+                $items.Add([pscustomobject]@{ Id = $id; State = 'unknown'; Action = 'preserve'; Paths = $paths; Reason = $pathConflict })
+            } else {
+                $items.Add([pscustomobject]@{ Id = $id; State = 'missing'; Action = 'install'; Paths = $paths; Reason = 'Component is not installed.' })
+            }
             continue
         }
 
@@ -443,63 +465,67 @@ function Get-EfesUpdatePlan(
 function Start-EfesTransaction([string] $ProjectRoot) {
     $name = '.efes-update-' + [Guid]::NewGuid().ToString('N')
     $dir = Join-Path $ProjectRoot $name
-    $null = [IO.Directory]::CreateDirectory($dir)
-    $tx = [pscustomobject]@{
+    [pscustomobject]@{
         Dir = $dir
         JournalPath = Join-Path $dir 'journal.json'
         Added = [System.Collections.Generic.List[string]]::new()
         Backups = [ordered]@{}
     }
-    Save-EfesTxJournal $tx 'in_progress'
-    return $tx
 }
 
 function Save-EfesTxJournal($Tx, [string] $Status) {
-    $utf8 = [Text.UTF8Encoding]::new($false)
     $payload = [ordered]@{
         schemaVersion = 1
         status = $Status
-        added = $Tx.Added.ToArray()
+        added = @($Tx.Added.ToArray())
         backups = $Tx.Backups
     }
-    [IO.File]::WriteAllText($Tx.JournalPath, ($payload | ConvertTo-Json -Depth 6) + "`n", $utf8)
+    Write-EfesJsonFile $Tx.JournalPath $payload
 }
 
-function Backup-EfesTxFile($Tx, [string] $ProjectRoot, [string] $Relative) {
-    if (-not $Tx) { return }
-    $norm = $Relative.Replace('\', '/')
-    if ($Tx.Backups.Contains($norm) -or $Tx.Added.Contains($norm)) { return }
-    $full = Join-Path $ProjectRoot $norm
-    if (Test-Path -LiteralPath $full -PathType Leaf) {
-        $backupName = 'b-' + ([Guid]::NewGuid().ToString('N')) + '.bak'
-        $backupFull = Join-Path $Tx.Dir $backupName
-        [IO.File]::Copy($full, $backupFull, $true)
-        $Tx.Backups[$norm] = $backupName
-    } else {
-        $Tx.Added.Add($norm)
+function Backup-EfesTxFile($Tx, [string] $ProjectRoot, [string[]] $Relative) {
+    $changed = $false
+    foreach ($norm in $Relative) {
+        if ($Tx.Backups.Contains($norm) -or $Tx.Added.Contains($norm)) { continue }
+        if (-not [IO.Directory]::Exists($Tx.Dir)) {
+            $null = [IO.Directory]::CreateDirectory($Tx.Dir)
+            Save-EfesTxJournal $Tx 'in_progress'
+        }
+        $full = [IO.Path]::Combine($ProjectRoot, $norm)
+        if ([IO.File]::Exists($full)) {
+            $backupName = 'b-' + ([Guid]::NewGuid().ToString('N')) + '.bak'
+            [IO.File]::Copy($full, (Join-Path $Tx.Dir $backupName))
+            $Tx.Backups[$norm] = $backupName
+        } else {
+            $Tx.Added.Add($norm)
+        }
+        $changed = $true
     }
-    Save-EfesTxJournal $Tx 'in_progress'
+    if ($changed) { Save-EfesTxJournal $Tx 'in_progress' }
 }
 
 function Restore-EfesTransaction($Tx, [string] $ProjectRoot) {
     if (-not $Tx -or -not (Test-Path -LiteralPath $Tx.Dir)) { return }
     $backupMap = Get-EfesObjectMap $Tx.Backups
-    foreach ($rel in $backupMap.Keys) {
-        $bak = Join-Path $Tx.Dir $backupMap[$rel]
-        $dest = Join-Path $ProjectRoot $rel
-        if (Test-Path -LiteralPath $bak -PathType Leaf) {
-            $parent = Split-Path -Parent $dest
-            if (-not (Test-Path -LiteralPath $parent)) { $null = [IO.Directory]::CreateDirectory($parent) }
-            [IO.File]::Copy($bak, $dest, $true)
+    $destinations = @{}
+    foreach ($rel in (@($backupMap.Keys) + @($Tx.Added))) {
+        $destinations[$rel] = Get-EfesProjectFilePath $ProjectRoot $rel
+    }
+    foreach ($name in $backupMap.Values) {
+        if ($name -cnotmatch '^b-[a-f0-9]{32}\.bak$' -or -not [IO.File]::Exists((Get-EfesProjectFilePath $Tx.Dir $name))) {
+            throw "Update recovery backup is missing or invalid in '$($Tx.Dir)'."
         }
+    }
+    foreach ($rel in $backupMap.Keys) {
+        $dest = $destinations[$rel]
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+        [IO.File]::Copy((Join-Path $Tx.Dir $backupMap[$rel]), $dest, $true)
     }
     foreach ($rel in $Tx.Added) {
-        $dest = Join-Path $ProjectRoot $rel
-        if (Test-Path -LiteralPath $dest -PathType Leaf) {
-            [IO.File]::Delete($dest)
-        }
+        $dest = $destinations[$rel]
+        if ([IO.File]::Exists($dest)) { [IO.File]::Delete($dest) }
     }
-    Remove-Item -LiteralPath $Tx.Dir -Recurse -Force -ErrorAction SilentlyContinue
+    Complete-EfesTransaction $Tx
 }
 
 function Complete-EfesTransaction($Tx) {
@@ -508,28 +534,32 @@ function Complete-EfesTransaction($Tx) {
     Remove-Item -LiteralPath $Tx.Dir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-function Repair-EfesInterruptedUpdate([string] $ProjectRoot) {
+function Repair-EfesInterruptedUpdate([string] $ProjectRoot, [switch] $InspectOnly) {
     $recovered = $false
     foreach ($dir in Get-ChildItem -LiteralPath $ProjectRoot -Directory -Filter '.efes-update-*' -Force -ErrorAction SilentlyContinue) {
-        if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        if ($dir.Name -cnotmatch '^\.efes-update-[a-f0-9]{32}$' -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
         $journalPath = Join-Path $dir.FullName 'journal.json'
-        if (Test-Path -LiteralPath $journalPath -PathType Leaf) {
-            try {
-                $j = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($journalPath))
-                if ($j.status -eq 'in_progress') {
-                    $tx = [pscustomobject]@{
-                        Dir = $dir.FullName
-                        JournalPath = $journalPath
-                        Added = @($j.added)
-                        Backups = $j.backups
-                    }
-                    Restore-EfesTransaction $tx $ProjectRoot
-                    $recovered = $true
-                    continue
-                }
-            } catch { }
+        try {
+            $journalPath = Get-EfesProjectFilePath $dir.FullName 'journal.json'
+            $j = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($journalPath))
+            if ($j.schemaVersion -ne 1 -or $j.status -cnotin @('in_progress', 'committed') -or
+                $j.added -isnot [array] -or $j.backups -isnot [pscustomobject]) { throw 'Invalid journal format.' }
+        } catch {
+            throw "Cannot read update journal '$journalPath'. The recovery files were preserved. $($_.Exception.Message)"
         }
-        Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        if ($j.status -eq 'committed') {
+            if (-not $InspectOnly) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            continue
+        }
+        if ($InspectOnly) { throw "An interrupted update needs recovery in '$ProjectRoot'. Run setup with -Mode Apply to recover it." }
+        $tx = [pscustomobject]@{
+            Dir = $dir.FullName
+            JournalPath = $journalPath
+            Added = [System.Collections.Generic.List[string]]::new([string[]]$j.added)
+            Backups = $j.backups
+        }
+        Restore-EfesTransaction $tx $ProjectRoot
+        $recovered = $true
     }
     [pscustomobject]@{ Recovered = $recovered }
 }
@@ -543,12 +573,12 @@ function Test-EfesPostApplySmoke([string] $ProjectRoot, [string[]] $WrittenPaths
         }
     }
     $projPath = Join-Path $ProjectRoot 'docs/memory/project.json'
-    if (Test-Path -LiteralPath $projPath -PathType Leaf) {
+    if ($WrittenPaths -contains 'docs/memory/project.json') {
         $proj = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($projPath))
         if ($proj.schemaVersion -ne 1) { throw 'Smoke check failed: invalid docs/memory/project.json schemaVersion.' }
     }
     $manPath = Join-Path $ProjectRoot 'docs/efes/manifest.json'
-    if (Test-Path -LiteralPath $manPath -PathType Leaf) {
+    if ($WrittenPaths -contains 'docs/efes/manifest.json') {
         $man = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($manPath))
         if ($man.schemaVersion -ne 1) { throw 'Smoke check failed: invalid docs/efes/manifest.json schemaVersion.' }
     }

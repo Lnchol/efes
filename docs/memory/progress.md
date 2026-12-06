@@ -2,6 +2,26 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-06 — Bootstrap audit
+
+Fixed read-only checks that rolled back interrupted updates, failed recovery that discarded backups, and partial skill upgrades when a companion path was blocked. Apply now serializes setup by project path, preserves damaged recovery state, and can retry a rolled-back fresh skill install. Plans report incompatible skill paths and the manifest tracks project profile and upstream changes.
+
+The full suite with real Graphify passed on PowerShell 7 and Windows PowerShell 5.1. The updated collision fixture passed on both shells. A separate process verified that concurrent Check and Apply attempts leave the project untouched while the lock is held.
+
+Six paired offline Windows runs measured median repeat setup at 1.98 seconds before and 0.81 seconds after. Fresh setup measured 1.99 and 1.96 seconds, with matching paths and SHA-256 values for all 245 installed files. See [self-update](../features/self-update.md) for recovery behavior.
+
+## 2026-12-06 — Qwen4 continuation candidate
+
+Tried the released `Qwen4-35B-A3B-FP8` on a free hosted demo with an invented coding task. It produced all four expected test values. The guarded local OpenCode loopback tests also passed with the exact ModelScope and Vercel Qwen4 request IDs. See the [Qwen4 follow-up](../features/quota-aware-cloud-continuation.md#qwen4-follow-up).
+
+Next step is to verify a dedicated free Vercel account and restricted runtime for live Qwen4 tool calls. Automatic continuation remains disabled.
+
+## 2026-12-06 — Quota continuation synthetic pilot
+
+Verified the pinned Windows OpenCode `v2.4.5` archive and ran the two synthetic checkpoint cases against a loopback stub. Found default shell credential inheritance and verified a restricted test launcher that prevents it for the fixture command. Passed 30 offline decision cases and a concurrent forced-cancel check with zero remaining pilot processes. Read real native Codex and Antigravity quota windows. Antigravity updated itself to `1.5.25` and the fixture trust entry was removed. See the [source review and pilot results](../features/quota-aware-cloud-continuation.md#approved-pilot-results).
+
+The candidate for the next live API check is now Qwen4. Native quota precision and freshness remain open.
+
 ## 2026-12-02 — Release EFES v1.0.0
 
 Bumped `efes-release.json` to `1.0.0`, tagged `v1.0.0`, pushed `main` and `v1.0.0` to `origin` (`Lnchol/efes`), and published GitHub Release `v1.0.0` enabling `-Channel stable` self-update resolution.

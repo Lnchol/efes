@@ -264,6 +264,7 @@ try {
         & git -C $upRepo init -q -b main
         & git -C $upRepo config user.name 'EFES Test'
         & git -C $upRepo config user.email 'test@example.invalid'
+        & git -C $upRepo config core.autocrlf false
         Copy-Item -LiteralPath (Join-Path $source 'efes-release.json') -Destination $upRepo
         Copy-Item -LiteralPath (Join-Path $source 'templates') -Destination $upRepo -Recurse
         Copy-Item -LiteralPath (Join-Path $source 'skills') -Destination $upRepo -Recurse
@@ -279,6 +280,10 @@ try {
         [IO.File]::WriteAllText($relPath, (@{ schemaVersion=1; repository=$upRepo; version='1.1.0'; minHostManifestSchema=1; maxHostManifestSchema=1; breaking=$false } | ConvertTo-Json) + "`n", $utf8NoBom)
         [IO.File]::AppendAllText((Join-Path $upRepo 'skills/grilling/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
         [IO.File]::AppendAllText((Join-Path $upRepo 'skills/starter-check/SKILL.md'), "`n<!-- v1.1.0 update -->`n", $utf8NoBom)
+        [IO.File]::WriteAllText((Join-Path $upRepo 'skills/grilling/extra.md'), '# Extra reference')
+        $newReference = Join-Path $upRepo 'skills/grilling/references/new.md'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $newReference))
+        [IO.File]::WriteAllText($newReference, '# New reference')
         & git -C $upRepo add -A
         & git -C $upRepo commit -q -m 'release v1.1.0'
         & git -C $upRepo tag v1.1.0
@@ -357,9 +362,66 @@ try {
         [IO.File]::WriteAllText((Join-Path $hostClean $targetFile), 'CORRUPTED MID-UPDATE', $utf8NoBom)
         Backup-EfesTxFile $txTest $hostClean 'docs/efes/half-written.txt'
         [IO.File]::WriteAllText((Join-Path $hostClean 'docs/efes/half-written.txt'), 'partial', $utf8NoBom)
-        # Next Apply-Efes call must recover automatically before planning
-        $afterCrash = & $apply -Path $hostClean -Mode Check -UpstreamUrl $upRepo -Ref v1.1.0
+        foreach ($mode in 'Check', 'Plan') {
+            $recoveryBlocked = $false
+            try { $null = & $apply -Path $hostClean -Mode $mode } catch { $recoveryBlocked = $_.Exception.Message -match 'interrupted.*-Mode Apply' }
+            Assert-True ($recoveryBlocked -and [IO.File]::Exists($txTest.JournalPath) -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq 'CORRUPTED MID-UPDATE')) "$mode must leave interrupted update files untouched."
+        }
+        $afterCrash = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
         Assert-True ($afterCrash.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext) -and -not (Test-Path -LiteralPath (Join-Path $hostClean 'docs/efes/half-written.txt'))) 'Interrupted update journal must roll back modified and half-added files automatically.'
+
+        $blockedHost = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-blocked')).FullName
+        $null = & $apply -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.0.0
+        $blockedLayout = Join-Path $blockedHost '.agents/skills/grilling'
+        $entryBefore = Get-FileHash -LiteralPath (Join-Path $blockedLayout 'SKILL.md')
+        $blockedPath = Join-Path $blockedLayout 'references/new.md'
+        $null = [IO.Directory]::CreateDirectory($blockedPath)
+        $blockedCompanion = & $apply -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.1.0
+        Assert-True (($blockedCompanion.Conflicts -contains '.agents/skills/grilling') -and
+            ((Get-FileHash -LiteralPath $entryBefore.Path).Hash -eq $entryBefore.Hash) -and
+            [IO.Directory]::Exists($blockedPath) -and
+            -not [IO.File]::Exists((Join-Path $blockedLayout 'extra.md'))) 'A blocked companion must preserve the layout without partially adding companions.'
+        Assert-True ([IO.File]::Exists((Join-Path $blockedHost '.claude/skills/grilling/references/new.md'))) 'An unobstructed skill copy should still update.'
+
+        $failedTx = Start-EfesTransaction $hostClean
+        Backup-EfesTxFile $failedTx $hostClean $targetFile
+        $backup = Join-Path $failedTx.Dir $failedTx.Backups[$targetFile]
+        [IO.File]::Delete((Join-Path $hostClean $targetFile))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $hostClean $targetFile))
+        $failedRecovery = $false
+        try { $null = & $apply -Path $hostClean } catch { $failedRecovery = $_.Exception.Message -match 'recovery|Incompatible path' }
+        Assert-True ($failedRecovery -and [IO.File]::Exists($backup) -and [IO.File]::Exists($failedTx.JournalPath)) 'A blocked recovery must retain the journal and original bytes.'
+        [IO.Directory]::Delete((Join-Path $hostClean $targetFile))
+        $retriedRecovery = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
+        Assert-True ($retriedRecovery.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext)) 'After the path is fixed, recovery must restore the original bytes.'
+
+        $freshCrash = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-fresh-crash')).FullName
+        $freshTx = Start-EfesTransaction $freshCrash
+        $newSkill = '.agents/skills/using-superpowers'
+        $freshFiles = @("$newSkill/SKILL.md", "$newSkill/references/antigravity-tools.md")
+        Backup-EfesTxFile $freshTx $freshCrash $freshFiles
+        foreach ($rel in $freshFiles) {
+            $file = Join-Path $freshCrash $rel
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+            [IO.File]::WriteAllText($file, 'Interrupted install')
+        }
+        $freshRetry = & $apply -Path $freshCrash
+        Assert-True ($freshRetry.Transaction.Recovered -and ($freshRetry.Added -contains $newSkill) -and $freshRetry.Conflicts.Count -eq 0) 'Recovery must allow an interrupted fresh skill to be reinstalled.'
+
+        $manifestPath = Join-Path $hostClean 'docs/efes/manifest.json'
+        $storedManifest = [IO.File]::ReadAllText($manifestPath)
+        [IO.File]::WriteAllText($manifestPath, '{')
+        $brokenManifest = $false
+        try { $null = & $apply -Path $hostClean } catch { $brokenManifest = $_.Exception.Message -match 'Invalid Efes manifest' }
+        Assert-True ($brokenManifest -and ([IO.File]::ReadAllText($manifestPath) -ceq '{')) 'A damaged manifest must be preserved.'
+        [IO.File]::WriteAllText($manifestPath, $storedManifest)
+
+        $badJournal = Start-EfesTransaction $hostClean
+        Backup-EfesTxFile $badJournal $hostClean $targetFile
+        [IO.File]::WriteAllText($badJournal.JournalPath, '{')
+        $malformedRecovery = $false
+        try { $null = & $apply -Path $hostClean } catch { $malformedRecovery = $_.Exception.Message -match 'journal' }
+        Assert-True ($malformedRecovery -and [IO.File]::Exists($badJournal.JournalPath)) 'A malformed journal must be preserved for recovery.'
         Write-Output 'PASS Smart Version Control: SemVer stable resolution, 3-way diff, exclusions, incompatibility, offline, legacy, and rollback'
     } finally {
         $env:PATH = $savedPathForUpdate
@@ -683,6 +745,9 @@ try {
     $type = if ([IO.Path]::DirectorySeparatorChar -eq '\') { 'Junction' } else { 'SymbolicLink' }
     $null = New-Item -ItemType $type -Path $link -Target $outside
     try {
+        $blockedPlan = & $apply -Path $linked -DryRun
+        $blockedSkill = $blockedPlan.UpdatePlan.Items | Where-Object Id -eq 'skill:grilling'
+        Assert-True ($blockedSkill.State -eq 'unknown' -and $blockedSkill.Reason -match 'Incompatible path') 'A linked skill parent must be reported as a planning conflict.'
         $linkResult = & $apply -Path $linked -Goal 'Do not follow links.'
         Assert-True (-not (Get-ChildItem -LiteralPath $outside -Force)) 'Setup wrote through an existing directory link.'
         Assert-True ($linkResult.Conflicts -match '^\.agents/') 'Setup did not report the blocked paths.'

@@ -14,7 +14,7 @@ One bootstrap entry point ([scripts/Apply-Efes.ps1](../../scripts/Apply-Efes.ps1
 # Fresh install (local checkout, offline by default)
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Goal '<goal>' -ProjectIntent commercial_product
 
-# Dry-run update plan against latest compatible stable release tag (zero writes)
+# Dry-run update plan against latest compatible stable release tag (no project writes)
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Channel stable -DryRun
 
 # Apply safe updates from explicit channel or pinned tag/commit
@@ -41,5 +41,6 @@ One bootstrap entry point ([scripts/Apply-Efes.ps1](../../scripts/Apply-Efes.ps1
 ## Provenance, caching, and transactional rollback
 
 - **Provenance & zero remote execution:** Upstream resolution runs `git ls-remote`, pins the resolved commit SHA, caches extracted declarative trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/` (zero re-download for unchanged commits), and extracts **only** `efes-release.json`, `templates/project/`, and `skills/` via `git archive`. Upstream scripts are never executed.
-- **Transactional safety:** Before mutating files, `Apply-Efes.ps1` creates `.efes-update-<guid>/journal.json` and backs up original bytes. Post-apply smoke checks validate written paths, `docs/memory/project.json`, and `docs/efes/manifest.json` before committing. Any write/validation error or interrupted run automatically rolls back backed-up files and removes half-added files on next invocation.
-- **Limitations:** No `v*` SemVer Git tag is currently published on `origin` yet (`-Channel stable` reports this cleanly while `-Channel main` and local mode work immediately). Pushing or tagging upstream releases and committing/pushing host repositories remain strictly manual/user-authorized actions.
+- **Transactional safety:** Setup prevents overlapping runs for the same project path in the current OS session. On the first file change, Apply creates `.efes-update-<guid>/journal.json`. It saves original bytes and atomically records each batch before writing files. A write or validation failure triggers rollback. The next Apply recovers an interrupted run before planning, including retrying a fresh skill install from directories left empty by the rollback.
+- **Read-only modes:** Check and Plan leave project files untouched. An in-progress journal blocks both modes until Apply recovers it. A damaged journal or blocked recovery preserves the recovery files and reports the affected path. Resolving an upstream release may populate the temporary download cache.
+- **Publication:** Applying Efes does not commit or push either repository. Stable releases use published `vX.Y.Z` tags.

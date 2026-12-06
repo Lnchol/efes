@@ -27,6 +27,13 @@ if (-not $project.PSIsContainer -or ($project.Attributes -band [IO.FileAttribute
     throw 'Choose a real project folder.'
 }
 $root = $project.FullName
+$lockKey = if ($env:OS -eq 'Windows_NT') { $root.ToUpperInvariant() } else { $root }
+$mutex = [Threading.Mutex]::new($false, ('EfesBootstrap-' + (Get-EfesLfHash $lockKey)))
+$ownsLock = $false
+try {
+try { $ownsLock = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $ownsLock = $true }
+if (-not $ownsLock) { throw "Efes setup is already running for '$root'." }
+
 $added = [System.Collections.Generic.List[string]]::new()
 $preserved = [System.Collections.Generic.List[string]]::new()
 $updated = [System.Collections.Generic.List[string]]::new()
@@ -62,7 +69,7 @@ if ($gitWorktree) {
 }
 
 $effectiveMode = if ($DryRun) { 'Plan' } else { $Mode }
-$recovery = Repair-EfesInterruptedUpdate $root
+$recovery = Repair-EfesInterruptedUpdate $root -InspectOnly:($effectiveMode -ne 'Apply')
 
 $upstream = Resolve-EfesUpstream -LocalSource $source -Channel $Channel -Ref $Ref -UpstreamUrl $UpstreamUrl -CheckUpstream:$CheckUpstream
 if (-not $upstream.Ok) {
@@ -144,16 +151,25 @@ $coreSkillNames = @(
     'remotion-best-practices', 'webapp-testing', 'starter-check', 'wrap-session'
 )
 $superpowersRoot = Join-Path $skillRoot 'superpowers'
-$superpowerSkillNames = if (Test-Path -LiteralPath $superpowersRoot -PathType Container) {
-    @(Get-ChildItem -LiteralPath $superpowersRoot -Directory | ForEach-Object Name)
-} else { @() }
-$allSkillNames = @($coreSkillNames) + @($superpowerSkillNames)
+$skills = @(
+    foreach ($name in $coreSkillNames) {
+        $skill = Get-Item -LiteralPath (Join-Path $skillRoot $name) -ErrorAction SilentlyContinue
+        if ($skill -and $skill.PSIsContainer) { $skill }
+    }
+    if (Test-Path -LiteralPath $superpowersRoot -PathType Container) {
+        Get-ChildItem -LiteralPath $superpowersRoot -Directory
+    }
+)
 
-$catalog = Get-EfesUpstreamCatalog -SourceRoot $contentSource -SkillNames $allSkillNames -QueryReady $true
+$agentsTemplate = [IO.File]::ReadAllText((Join-Path $contentSource 'templates/project/AGENTS.md'))
+$queryRule = $agentsTemplate -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*efes-code-map*' } | Select-Object -First 1
+$agentsWithoutQuery = if ($queryRule) { $agentsTemplate.Replace($queryRule, '').TrimEnd() + "`n" } else { $agentsTemplate }
+$catalog = Get-EfesUpstreamCatalog -SourceRoot $contentSource -Skills $skills -AgentsTemplate $agentsTemplate
+$existingManifest = Read-EfesHostManifest $root
 $plan = Get-EfesUpdatePlan -ProjectRoot $root -Upstream $upstream -Catalog $catalog `
     -ExcludeComponents $ExcludeComponents -AllowBreaking:$AllowBreaking `
     -KnownLegacyHashes $knownLegacySkillHashes -KnownLegacyCompanionHashes $knownLegacyCompanionHashes `
-    -KnownLegacyAgentsHashes $knownLegacyAgentsHashes
+    -KnownLegacyAgentsHashes $knownLegacyAgentsHashes -HostManifest $existingManifest
 
 $planById = @{}
 foreach ($item in $plan.Items) { $planById[$item.Id] = $item }
@@ -233,15 +249,15 @@ function Add-ProjectFile([string] $Relative, [string] $Text) {
         $item = Get-ProjectItem $Relative
         Assert-RegularItem $item $false
         if ($item) { $preserved.Add($Relative); return }
-        Backup-EfesTxFile $tx $root $Relative
-        $stream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew)
-        try {
-            $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
-            $stream.Write($bytes, 0, $bytes.Length)
-        } finally { $stream.Dispose() }
-        $added.Add($Relative)
-        $writtenPaths.Add($Relative)
-    } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Relative) }
+    } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Relative); return }
+    Backup-EfesTxFile $tx $root $Relative
+    $stream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew)
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
+        $stream.Write($bytes, 0, $bytes.Length)
+    } finally { $stream.Dispose() }
+    $added.Add($Relative)
+    $writtenPaths.Add($Relative)
 }
 
 function Update-ProjectText([string] $Destination, [string] $Before, [string] $After, [string] $Relative = $null) {
@@ -260,20 +276,16 @@ function Update-ProjectText([string] $Destination, [string] $Before, [string] $A
     }
 }
 
-function Get-NormalizedTextHash([string] $Text) {
-    Get-EfesLfHash $Text
-}
-
 function Set-ProjectInstructions([string] $Name) {
     $compId = "instructions:$Name"
     if ($excludedSet.Contains($compId)) { return }
-    $template = [IO.File]::ReadAllText((Join-Path $contentSource "templates/project/$Name"))
     $item = Get-ProjectItem $Name
     if ($Name -eq 'AGENTS.md') {
-        $rule = $template -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
-        $withoutQuery = $template.Replace($rule, '').TrimEnd() + [Environment]::NewLine
-        if (-not $queryReady -and -not $item) { Add-ProjectFile $Name $withoutQuery; return }
+        $template = $agentsTemplate
+        $rule = $queryRule
+        if (-not $queryReady -and -not $item) { Add-ProjectFile $Name $agentsWithoutQuery; return }
     } else {
+        $template = [IO.File]::ReadAllText((Join-Path $contentSource "templates/project/$Name"))
         $shared = Get-ProjectItem 'AGENTS.md'
         if (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             $conflicts.Add($Name)
@@ -282,22 +294,24 @@ function Set-ProjectInstructions([string] $Name) {
     }
     if (-not $item) { Add-ProjectFile $Name $template; return }
     if ($deleted -contains $Name) { $conflicts.Add($Name); return }
+    $writing = $false
     try {
         Assert-RegularItem $item $false
         $before = $utf8.GetString([IO.File]::ReadAllBytes($item.FullName))
         $trimmed = $before.Trim().TrimStart([char] 0xFEFF)
         $planItem = $planById[$compId]
         if ($Name -eq 'AGENTS.md') {
-            $digest = Get-NormalizedTextHash $trimmed
+            $digest = Get-EfesLfHash $trimmed
             if (($knownLegacyAgentsHashes -contains $digest) -or ($planItem -and $planItem.State -eq 'outdated')) {
-                $next = if ($queryReady) { $template } else { $withoutQuery }
-                if ((Get-NormalizedTextHash $before) -ceq (Get-NormalizedTextHash $next)) { $preserved.Add($Name); return }
+                $next = if ($queryReady) { $template } else { $agentsWithoutQuery }
+                if ((Get-EfesLfHash $before) -ceq (Get-EfesLfHash $next)) { $preserved.Add($Name); return }
+                $writing = $true
                 Update-ProjectText $item.FullName $before $next $Name
                 $updated.Add($Name)
                 return
             }
-            if (-not $queryReady -or ($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
-            $known = $trimmed -ceq $withoutQuery.Trim()
+            if (-not $queryReady -or -not $rule -or ($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
+            $known = $trimmed -ceq $agentsWithoutQuery.Trim()
             if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
                 $conflicts.Add($Name)
                 return
@@ -306,6 +320,7 @@ function Set-ProjectInstructions([string] $Name) {
             $rule = '@AGENTS.md'
             if ($trimmed -cmatch '(?m)^@(?:\./)?AGENTS\.md[ \t]*\r?$') { $preserved.Add($Name); return }
             if ($planItem -and $planItem.State -eq 'outdated') {
+                $writing = $true
                 Update-ProjectText $item.FullName $before $template $Name
                 $updated.Add($Name)
                 return
@@ -323,66 +338,73 @@ function Set-ProjectInstructions([string] $Name) {
             $newline = if ($before.Contains([string] [char] 10) -and -not $before.Contains([string] [char] 13)) { [string] [char] 10 } else { [Environment]::NewLine }
             $after = $before + $newline + $newline + $rule + $newline
         }
+        $writing = $true
         Update-ProjectText $item.FullName $before $after $Name
         $updated.Add($Name)
-    } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Name) }
+    } catch {
+        if ($writing) { throw }
+        Write-Verbose $_.Exception.Message
+        $conflicts.Add($Name)
+    }
 }
 
-function Test-SameSkillFile($Installed, $Original) {
-    if ((Get-FileHash -LiteralPath $Installed.FullName).Hash -eq (Get-FileHash -LiteralPath $Original.FullName).Hash) { return $true }
-    if ($Original.Extension -ne '.md') { return $false }
-    $installedHash = Get-NormalizedTextHash ($utf8.GetString([IO.File]::ReadAllBytes($Installed.FullName)))
-    $originalHash = Get-NormalizedTextHash ($utf8.GetString([IO.File]::ReadAllBytes($Original.FullName)))
-    $installedHash -eq $originalHash
+function Test-SameSkillFile([string] $InstalledPath, $Original, [string] $UpstreamHash) {
+    $exact = $Original.Extension -ne '.md'
+    if ($exact) { $UpstreamHash = Get-EfesFileLfHash $Original.FullName -Exact }
+    (Get-EfesFileLfHash $InstalledPath -Exact:$exact) -ceq $UpstreamHash
 }
 
-function Update-EfesSkill($Skill, [string] $Relative, $Files) {
+function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Writing) {
     $compId = "skill:$($Skill.Name)"
     $planItem = $planById[$compId]
     $manifestOutdated = ($planItem -and $planItem.State -eq 'outdated')
 
-    if (-not $manifestOutdated -and -not $knownLegacySkillHashes.ContainsKey($Skill.Name)) { return $false }
-    $folder = Get-ProjectItem $Relative
-    $installed = @(Get-ChildItem -LiteralPath $folder.FullName -File -Recurse -Force)
-    $entry = $installed | Where-Object { $_.FullName -ceq (Join-Path $folder.FullName 'SKILL.md') } | Select-Object -First 1
-    if (-not $entry) { return $false }
+    $entryPath = Join-Path $Folder.FullName 'SKILL.md'
+    $entry = Get-Item -LiteralPath $entryPath -Force -ErrorAction SilentlyContinue
     Assert-RegularItem $entry $false
-    $before = $utf8.GetString([IO.File]::ReadAllBytes($entry.FullName))
-    $digest = Get-NormalizedTextHash $before
-
-    if (-not $manifestOutdated -and ($knownLegacySkillHashes[$Skill.Name] -notcontains $digest)) { return $false }
+    if ($entry -and -not $manifestOutdated) {
+        if (-not $knownLegacySkillHashes.ContainsKey($Skill.Name)) { return $false }
+        $digest = Get-EfesFileLfHash $entryPath
+        if ($knownLegacySkillHashes[$Skill.Name] -notcontains $digest) { return $false }
+    }
+    $installed = @(Get-ChildItem -LiteralPath $Folder.FullName -File -Recurse -Force)
+    if (-not $entry -and $installed.Count -gt 0) { return $false }
 
     $fileUpdates = @()
     foreach ($item in $installed) {
         Assert-RegularItem $item $false
-        $suffix = $item.FullName.Substring($folder.FullName.Length + 1).Replace('\', '/')
+        $suffix = $item.FullName.Substring($Folder.FullName.Length + 1).Replace('\', '/')
         $expected = $Files | Where-Object { $_.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/') -ceq $suffix } | Select-Object -First 1
         if (-not $expected) { return $false }
-        if (Test-SameSkillFile $item $expected) { continue }
+        if (Test-SameSkillFile $item.FullName $expected $catalog[$compId].Files["$Relative/$suffix"]) { continue }
         $itemBefore = $utf8.GetString([IO.File]::ReadAllBytes($item.FullName))
         if (-not $manifestOutdated -and $suffix -cne 'SKILL.md') {
             $knownCompanions = if ($knownLegacyCompanionHashes.ContainsKey($Skill.Name)) { $knownLegacyCompanionHashes[$Skill.Name][$item.Name] } else { $null }
-            if (-not $knownCompanions -or ($knownCompanions -notcontains (Get-NormalizedTextHash $itemBefore))) { return $false }
+            if (-not $knownCompanions -or ($knownCompanions -notcontains (Get-EfesLfHash $itemBefore))) { return $false }
         }
         $fileUpdates += [pscustomobject]@{ Destination = $item.FullName; Relative = "$Relative/$suffix"; Before = $itemBefore; Source = $expected.FullName }
     }
-    $addedAny = $false
+    $fileAdds = @()
+    $checkedDirectories = @{}
     foreach ($file in $Files) {
         $suffix = $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/')
-        $target = Join-Path $folder.FullName $suffix
-        if (Test-Path -LiteralPath $target -PathType Leaf) { continue }
-        $targetParent = Split-Path -Parent $target
-        if (-not (Test-Path -LiteralPath $targetParent)) { $null = [IO.Directory]::CreateDirectory($targetParent) }
-        Backup-EfesTxFile $tx $root "$Relative/$suffix"
-        [IO.File]::Copy($file.FullName, $target, $false)
-        $writtenPaths.Add("$Relative/$suffix")
-        $addedAny = $true
+        $fileRelative = "$Relative/$suffix"
+        $target = Get-EfesProjectFilePath $root $fileRelative $checkedDirectories
+        if ([IO.File]::Exists($target)) { continue }
+        $fileAdds += [pscustomobject]@{ Destination = $target; Relative = $fileRelative; Source = $file.FullName }
     }
-    if (-not $addedAny -and $fileUpdates.Count -eq 0) { return $false }
+    if ($fileAdds.Count -eq 0 -and $fileUpdates.Count -eq 0) { return $false }
+    $Writing.Value = $true
+    Backup-EfesTxFile $tx $root @(($fileAdds + $fileUpdates) | ForEach-Object Relative)
+    foreach ($u in $fileAdds) {
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($u.Destination))
+        [IO.File]::Copy($u.Source, $u.Destination, $false)
+        $writtenPaths.Add($u.Relative)
+    }
     foreach ($u in $fileUpdates) {
         Update-ProjectText $u.Destination $u.Before ([IO.File]::ReadAllText($u.Source)) $u.Relative
     }
-    $updated.Add($Relative)
+    if ($entry) { $updated.Add($Relative) } else { $added.Add($Relative) }
     return $true
 }
 
@@ -390,20 +412,20 @@ function Add-ProjectSkill($Skill, [string] $Relative) {
     $compId = "skill:$($Skill.Name)"
     if ($excludedSet.Contains($compId)) { return }
     if ($deleted -contains $Relative -or $deleted -like "$Relative/*") { $conflicts.Add($Relative); return }
+    $writing = $false
     try {
         $destination = Resolve-ProjectPath $Relative -CreateParents
         $item = Get-ProjectItem $Relative
         Assert-RegularItem $item $true
-        $files = Get-ChildItem -LiteralPath $Skill.FullName -File -Recurse -Force
+        $files = $catalog[$compId].SourceFiles
         if ($item) {
-            if (Update-EfesSkill $Skill $Relative $files) { return }
+            if (Update-EfesSkill $Skill $item $Relative $files ([ref]$writing)) { return }
+            $checkedDirectories = @{}
             foreach ($file in $files) {
                 $suffix = $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/')
-                $installedPath = Resolve-ProjectPath "$Relative/$suffix"
-                $installed = if ($installedPath) { Get-Item -LiteralPath $installedPath -Force -ErrorAction SilentlyContinue }
-                Assert-RegularItem $installed $false
-                if (-not $installed -or
-                    -not (Test-SameSkillFile $installed $file)) {
+                $installedPath = Get-EfesProjectFilePath $root "$Relative/$suffix" $checkedDirectories
+                if (-not [IO.File]::Exists($installedPath) -or
+                    -not (Test-SameSkillFile $installedPath $file $catalog[$compId].Files["$Relative/$suffix"])) {
                     $conflicts.Add($Relative)
                     return
                 }
@@ -411,7 +433,10 @@ function Add-ProjectSkill($Skill, [string] $Relative) {
             $preserved.Add($Relative)
             return
         }
-        $stage = Join-Path (Split-Path -Parent $destination) ('.efes-' + [Guid]::NewGuid().ToString('N'))
+        $writing = $true
+        $paths = @(foreach ($file in $files) { "$Relative/" + $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/') })
+        Backup-EfesTxFile $tx $root $paths
+        $stage = Join-Path $tx.Dir ('skill-' + [Guid]::NewGuid().ToString('N'))
         $null = [IO.Directory]::CreateDirectory($stage)
         try {
             foreach ($file in $files) {
@@ -419,15 +444,18 @@ function Add-ProjectSkill($Skill, [string] $Relative) {
                 $target = Join-Path $stage $suffix
                 $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $target))
                 [IO.File]::Copy($file.FullName, $target, $false)
-                Backup-EfesTxFile $tx $root ("$Relative/" + $suffix.Replace('\', '/'))
-                $writtenPaths.Add(("$Relative/" + $suffix.Replace('\', '/')))
             }
             [IO.Directory]::Move($stage, $destination)
+            $writtenPaths.AddRange([string[]]$paths)
         } finally {
             Remove-StagingFolder $stage
         }
         $added.Add($Relative)
-    } catch { Write-Verbose $_.Exception.Message; $conflicts.Add($Relative) }
+    } catch {
+        if ($writing) { throw }
+        Write-Verbose $_.Exception.Message
+        $conflicts.Add($Relative)
+    }
 }
 
 function Remove-StagingFolder([string] $Stage) {
@@ -538,14 +566,6 @@ try {
     Add-ProjectFile 'docs/efes/ponytail-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $contentSource 'skills/licenses/ponytail.txt')))
     Add-ProjectFile 'docs/efes/superpowers-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $contentSource 'skills/superpowers/LICENSE')))
 
-    $skills = @()
-    foreach ($name in $coreSkillNames) {
-        $p = Join-Path $skillRoot $name
-        if (Test-Path -LiteralPath $p -PathType Container) { $skills += (Get-Item -LiteralPath $p) }
-    }
-    if (Test-Path -LiteralPath $superpowersRoot -PathType Container) {
-        $skills += @(Get-ChildItem -LiteralPath $superpowersRoot -Directory)
-    }
     foreach ($skill in $skills) {
         foreach ($layout in @('.agents/skills', '.claude/skills')) {
             Add-ProjectSkill $skill "$layout/$($skill.Name)"
@@ -559,9 +579,9 @@ try {
     }
 
     # Maintain docs/efes/manifest.json only when missing or state changed (preserves repeat-run no-op).
-    $existingManifest = Read-EfesHostManifest $root
-    $projFile = Join-Path $root 'docs/memory/project.json'
-    $projParsed = if (Test-Path -LiteralPath $projFile -PathType Leaf) { ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($projFile)) } else { $null }
+    $projFile = $null
+    try { $projFile = Get-EfesProjectFilePath $root 'docs/memory/project.json' } catch { Write-Verbose $_.Exception.Message }
+    $projParsed = if ([IO.File]::Exists($projFile)) { ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($projFile)) }
     $effectiveIntent = if ($projParsed -and $projParsed.intent) { [string]$projParsed.intent } else { $ProjectIntent }
     $effectiveFounder = if ($projParsed -and $projParsed.founder) { $projParsed.founder.enabled } else { if ($DisableFounder) { $false } else { $null } }
 
@@ -571,25 +591,35 @@ try {
     $currExclusions = ($plan.ExcludedComponents | Sort-Object) -join ','
     $manifestNeedsWrite = ($null -eq $existingManifest) -or ($added.Count -gt 0) -or ($updated.Count -gt 0) -or
         ($prevExclusions -cne $currExclusions) -or
+        ($existingManifest.profile.projectIntent -cne $effectiveIntent) -or
+        ($existingManifest.profile.founderEnabled -cne $effectiveFounder) -or
         ($existingManifest.upstream.commit -cne $upstream.Commit) -or
-        ($existingManifest.upstream.version -cne $plan.TargetVersion)
+        ($existingManifest.upstream.version -cne $plan.TargetVersion) -or
+        ($existingManifest.upstream.channel -cne $upstream.Channel) -or
+        ($existingManifest.upstream.ref -cne $upstream.ResolvedRef) -or
+        ($existingManifest.upstream.repository -cne $upstream.Repository)
 
     if ($manifestNeedsWrite -and ($deleted -notcontains 'docs') -and ($deleted -notcontains 'docs/efes') -and ($deleted -notcontains 'docs/efes/manifest.json')) {
         $manifestTarget = $null
-        try { $manifestTarget = Resolve-ProjectPath 'docs/efes/manifest.json' -CreateParents } catch { $manifestTarget = $null }
+        try {
+            $manifestTarget = Resolve-ProjectPath 'docs/efes/manifest.json' -CreateParents
+            Assert-RegularItem (Get-ProjectItem 'docs/efes/manifest.json') $false
+        } catch { $manifestTarget = $null; $conflicts.Add('docs/efes/manifest.json') }
         if ($manifestTarget) {
         $prevComps = if ($existingManifest) { Get-EfesObjectMap $existingManifest.components } else { @{} }
         $newComps = [ordered]@{}
-        $postCatalog = Get-EfesUpstreamCatalog -SourceRoot $contentSource -SkillNames $allSkillNames -QueryReady ([bool]$queryReady)
-        foreach ($id in $postCatalog.Keys) {
+        if (-not $queryReady) {
+            $catalog['instructions:AGENTS.md'].Files['AGENTS.md'] = Get-EfesLfHash $agentsWithoutQuery
+        }
+        $checkedDirectories = @{}
+        foreach ($id in $catalog.Keys) {
             if ($excludedSet.Contains($id)) { continue }
-            $comp = $postCatalog[$id]
+            $comp = $catalog[$id]
             $upFiles = Get-EfesObjectMap $comp.Files
             $allMatch = $true
             foreach ($p in $upFiles.Keys) {
-                $full = Join-Path $root $p
-                $it = Get-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue
-                if (-not $it -or $it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) -or ((Get-EfesFileLfHash $full) -cne $upFiles[$p])) {
+                try { $full = Get-EfesProjectFilePath $root $p $checkedDirectories } catch { $allMatch = $false; break }
+                if (-not [IO.File]::Exists($full) -or ((Get-EfesFileLfHash $full) -cne $upFiles[$p])) {
                     $allMatch = $false
                     break
                 }
@@ -622,7 +652,7 @@ try {
             components = $newComps
         }
         Backup-EfesTxFile $tx $root 'docs/efes/manifest.json'
-        Write-EfesHostManifest $root $manifestObj
+        Write-EfesJsonFile $manifestTarget $manifestObj
         $writtenPaths.Add('docs/efes/manifest.json')
         }
     }
@@ -648,4 +678,8 @@ $cli = Initialize-Graphify
     Preserved = $preserved.ToArray()
     Conflicts = $conflicts.ToArray()
     Map = Initialize-CodeMap $cli
+}
+} finally {
+    if ($ownsLock) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
 }
