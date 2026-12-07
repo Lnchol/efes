@@ -4,7 +4,7 @@ Efes adds project-local instructions, skills, handoff, and model routing to new 
 
 ## Start
 
-Windows + Codex is the first target for the EFES v1 one-paste workflow. The real-client trial is blocked at PowerShell launch. See [prerequisites, the exact trial instruction, and readiness outcomes](./HOW-TO-USE.md#set-up-a-project) and the [release handoff](./docs/features/efes-v1-release-candidate.md) for the client matrix.
+Windows + Codex is the first target for the EFES v1 one-paste workflow. The latest client trial verified the source pin and reached the bootstrap, which remains blocked. See the [setup guide](./HOW-TO-USE.md#set-up-a-project) and the [release handoff](./docs/features/efes-v1-release-candidate.md) for the trial results and client matrix.
 
 The existing `v1.0.0` release predates this workflow. The one-paste path uses an independently approved full commit. For setup from a reviewed local checkout, see [EFES.md](./EFES.md).
 

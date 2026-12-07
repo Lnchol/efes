@@ -2,9 +2,17 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-07 — Windows shell fixed and Task 07 bootstrap blocked
+
+Codex CLI 0.174.0 reported the Windows sandbox backend disabled. Verified MXC in a single process, then saved `windows.sandbox = "mxc"`. Fresh managed CLI and app-server probes ran PowerShell at the disposable project root with the approved profile and approval policy unchanged. The public Git probe matched the exact release pin after the disposable client omitted incomplete Git configuration entries for unrelated URLs. The config save changed its ACL descriptor and the exact prior descriptor could not be verified.
+
+The real Windows Codex turn received the `1.2.0` one-liner once. The documented invocation hit a policy rejection. A modified diagnostic reached the local resolver, which failed when both Git builds' MSYS shell helpers were denied a Windows named-object operation. The target stayed Git-clean with no receipt. The next step is to review the marked launcher and nested local fetch before the next release-acceptance trial. See the [native run](../features/project-bootstrap-client-acceptance.md#candidate-120-real-windows-codex-run-after-mxc).
+
 ## 2026-12-07 — EFES 1.2.0 candidate verification
 
-Prepared the version descriptor and release packet for local candidate verification. The one-paste acceptance gate remains open.
+The `1.2.0` candidate is `cdeeabb4790d1282909c10b12ff170646864dee9`. The [four fixture invocations](../features/efes-v1-release-candidate.md#candidate-validation) exited `0` on both Windows PowerShell editions, with 12 BootstrapRegression groups and 32 full-suite groups per shell. The exact-pin offline install recorded release `1.2.0`, the same commit and ref, verified provenance, and a matching Smart Routing digest. Its Check returned `planned`.
+
+GitHub initially returned 404 for the local SHA. The owner authorized a fast-forward of GitHub `main` to `cdeeabb4`. A public shallow fetch then resolved the descriptor, runbook, installer, and verifier. The initial Codex CLI 0.173.0 shell and proxy issues were recorded in the [candidate preflight](../features/project-bootstrap-client-acceptance.md#candidate-120-windows-preflight).
 
 ## 2026-12-06 — EFES v1 task 08 handoff (not ready)
 

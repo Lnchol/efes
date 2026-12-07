@@ -1,6 +1,40 @@
 # Windows Codex one-paste acceptance — 2026-12-06
 
-**Task 07 is blocked at Windows PowerShell launch.** After the owner pushed and approved `14f34681b83ddca44c19183b1589be74308ebdd3`, a real Codex CLI session received the exact one-liner and read the pinned runbook. The client policy blocked the bootstrap command before PowerShell started.
+**Task 07 remains open.** MXC restored PowerShell launch for the Windows trial of `1.2.0`. The scoped client reached GitHub after excluding incomplete Git configuration for other hosts. The documented invocation hit a shell policy rejection. A modified diagnostic then hit a Windows denial in the installer's local Git fetch.
+
+## Candidate 1.2.0 real Windows Codex run after MXC
+
+| Check | Result |
+| --- | --- |
+| Candidate and time | [EFES 1.2.0 candidate](https://github.com/Lnchol/efes/commit/cdeeabb4790d1282909c10b12ff170646864dee9), 2026-12-07 12:46:52–12:50:04 +01:00, Windows Codex CLI `0.174.0` app-server. The standard `gpt-6.2-sol` model used included ChatGPT usage. No paid credits were available. |
+| Shell and approved source | Doctor initially showed the Windows backend as disabled. After a successful process-only test, user `windows.sandbox` was set to `mxc`. Fresh CLI and native app-server commands ran `Get-Location` at the disposable root with `efes-acceptance` and approval policy `never`. |
+| Git configuration | The managed shell inherited `GIT_CONFIG_COUNT` while the matching keys were filtered. All ten parent entries were URL-scoped to unrelated hosts. The disposable client start omitted that malformed bundle in its own process. Public `git ls-remote` from the client then matched the exact approved SHA. |
+| Actual one-paste turn | The stored Windows Codex chat contained the exact prepared one-liner once at the expected Git root. The shell returned `CreateProcess` and `rejected: blocked by policy` for the documented invocation. The specific policy rule was unavailable. |
+| Diagnostic retry | A modified command omitted recursive staging cleanup and reached the installer's second, file-only Git fetch. The Git for Windows and bundled Git variants both hit an MSYS `sh.exe` failure in `NtCreateDirectoryObject` with Windows status `0xC0000022`. This retry supplied diagnostic evidence. The staging files were retained. |
+| Installation and runtime | **BLOCKED.** The disposable project remained Git-clean with no root rules or installation receipt. Readiness, restart, native discovery, routing or handoff, and feature isolation were unrun. |
+
+Saving the user setting changed the file's ACL descriptor. The current ACL grants access to the account owner, SYSTEM, and Administrators. The exact previous descriptor could not be verified.
+
+The local resolver failure reached the [pinned Git fetch](../../scripts/EfesUpdate.ps1#L219). Review both the marked launcher and the local acquisition step before repeating acceptance on a Windows client. Keep the approved source and scoped permissions.
+
+Exact one-liner submitted:
+
+```text
+Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `cdeeabb4790d1282909c10b12ff170646864dee9`. Read `https://github.com/Lnchol/efes/blob/cdeeabb4790d1282909c10b12ff170646864dee9/docs/features/project-bootstrap.md` and run its single marked PowerShell invocation with the open repository root, that commit, profile `unknown`, and goal `Maintain a small local notes project.` as literal data. Report readiness and any required next action.
+```
+
+## Candidate 1.2.0 Windows preflight
+
+| Check | Result |
+| --- | --- |
+| Candidate and time | [EFES 1.2.0 candidate](https://github.com/Lnchol/efes/commit/cdeeabb4790d1282909c10b12ff170646864dee9), 2026-12-07 at 12:05 +01:00, Windows Codex CLI `0.173.0`. GitHub served the exact public pin and release descriptor outside the client. |
+| Windows sandbox helper | The standalone and Desktop-packaged binaries both returned exit `1` with `registered Core process has no package identity`. The packaged binary was used only for the shell diagnostic. |
+| Native app-server shell and scoped writes | **PASS.** The read-only `command/exec` probe launched PowerShell and printed its marker. Under the scoped project profile it launched Windows PowerShell `5.1.26100.9818`, created delete-on-close markers at the Git root and in temporary staging, and left both absent. |
+| Native app-server source access | **BLOCKED.** The configured allowlist contained the GitHub hosts. Git failed with `Recv failure: Connection was reset`. The managed HTTP proxy returned no CONNECT or destination HTTP response (curl `56`), and the managed SOCKS listener reset (curl `97`). The raw pinned metadata URL also failed inside the shell. |
+| Session and installation | The signed-in ChatGPT account had included allowance and no paid credits. No model turn or bootstrap installation ran. Git stayed clean, with neither root rules nor an installation receipt. |
+| Discovery, readiness, and workflow | **UNRUN.** No installed identity, readiness report, restart sequence, native discovery, routing or handoff, or feature isolation was observed on this pin. |
+
+This preflight preceded the MXC trial above, which verified the approved GitHub pin from inside the client.
 
 ## Real Codex run after the push
 

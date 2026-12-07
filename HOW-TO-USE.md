@@ -2,7 +2,7 @@
 
 ## Set up a project
 
-Windows + Codex is the first acceptance target. The real CLI trial read the approved runbook and was blocked before PowerShell started. Windows Codex Desktop, Claude Code, and Antigravity remain unverified for one-paste setup. [Real-client evidence](./docs/features/project-bootstrap-client-acceptance.md#real-codex-run-after-the-push)
+Windows + Codex is the first acceptance target. The real CLI trial verified the `1.2.0` pin. The documented invocation hit a shell policy rejection, and a diagnostic retry hit a Windows denial in the installer's local Git fetch. Windows Codex Desktop, Claude Code, and Antigravity remain unverified for one-paste setup. [Real-client evidence](./docs/features/project-bootstrap-client-acceptance.md#candidate-120-real-windows-codex-run-after-mxc)
 
 1. Open the target Git repository at its root in a signed-in Windows Codex session. Use Git for Windows on `PATH` and Windows PowerShell 5.1 or PowerShell 7. The owning Codex CLI supplies the native readiness checks. The session needs permission to launch PowerShell, access the approved Git source, use temporary staging, and write compatible files in the project.
 2. Use the same independently approved full EFES commit in both places in the [one-line instruction](./docs/features/project-bootstrap.md). The launcher stages the reviewed payload and supports a clean target with no EFES checkout. For offline development, use the same launcher with the reviewed local checkout containing that exact commit.
@@ -11,7 +11,7 @@ Windows + Codex is the first acceptance target. The real CLI trial read the appr
 ### Exact instruction submitted in the Windows CLI trial
 
 ```text
-Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `14f34681b83ddca44c19183b1589be74308ebdd3`. Read `https://github.com/Lnchol/efes/blob/14f34681b83ddca44c19183b1589be74308ebdd3/docs/features/project-bootstrap.md` and run its single marked PowerShell invocation with the open repository root, that commit, profile `unknown`, and goal `Maintain a small local notes project.` as literal data. Report readiness and any required next action.
+Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `cdeeabb4790d1282909c10b12ff170646864dee9`. Read `https://github.com/Lnchol/efes/blob/cdeeabb4790d1282909c10b12ff170646864dee9/docs/features/project-bootstrap.md` and run its single marked PowerShell invocation with the open repository root, that commit, profile `unknown`, and goal `Maintain a small local notes project.` as literal data. Report readiness and any required next action.
 ```
 
 ### Readiness and recovery
