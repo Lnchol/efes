@@ -8,7 +8,7 @@ Use English in this repository; chat with the user may be in any language.
 
 ## 1. Project in one sentence
 
-Efes helps Codex, Antigravity, and Claude Code decide what to delegate and choose current, task-appropriate workers. It ships as a project starter.
+Efes uses Head Ants and Ants via Smart Routing as its main task solver for Codex, Antigravity, and Claude Code, shipping as a project starter.
 
 ## 2. Session protocol
 
@@ -56,7 +56,7 @@ In this EFES repo, orient Markdown, doc, and known-path tasks from [repo-map.md]
 
 ## 10. Agent orchestration
 
-The lead owns the work and uses [Smart Routing](./skills/smart-routing/SKILL.md) before assigning, replacing, or resuming a worker. Verify that the active client can apply the newest eligible model generation for the assignment with at least high reasoning effort. Keep small or tightly coupled work in the lead session, and stay inline if worker settings cannot be verified. Leave main-chat settings to the user.
+**Head Ants** (the single top-level session) is EFES's main task solver and uses [Smart Routing](./skills/smart-routing/SKILL.md) to coordinate at most 2 **Ants**. The owner chooses only the Head Ants model (kept fixed; never auto-substituted). Head Ants alone selects each Ant's model and effort from live client controls (5-stage wave loop with contract freeze, lightweight read-only Ants allowed, `high+` effort for edits/complex work, max 1 escalation, post-Ant scope audit, inline fallback). Keep small or coupled work inline.
 
 | Role | Agent name | Access | Responsibility |
 | --- | --- | --- | --- |

@@ -50,7 +50,8 @@ try {
     Assert-True ((Get-FileHash -LiteralPath $chief).Hash -eq (Get-FileHash -LiteralPath $chiefClaude).Hash) 'Design Chief must have the same workflow in both layouts.'
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
-    Assert-True ($routingText -match 'newest eligible model generation' -and $routingText -match 'Every delegated assignment requires at least high' -and $routingText -notmatch '\b(?:low|medium) effort\b') 'All delegated assignments must use the newest eligible generation at high effort or higher.'
+    Assert-True ($routingText -match '## Head Ants & Ants \(main EFES task solver\)' -and $routingText -notmatch '## Opt-in Ants collaboration') 'Smart Routing must expose one unified Head Ants & Ants main-solver section without split-brain opt-in duplication.'
+    Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -match 'host-default \(not exposed\)' -and $routingText -match 'read-only' -and $routingText -match 'low effort' -and $routingText -match 'high' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must enforce Head Ants lock, 2-Ant cap, 5-stage contract freeze, post-Ant scope audit, escalation ceiling, reported-until-verified, host-control verification, read-only adaptive low effort, high effort for edits/complex work, and no hard-coded model IDs.'
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
     $navText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/efficient-codebase-navigation/SKILL.md'))
@@ -59,7 +60,7 @@ try {
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
-    Assert-True ($rules -match 'newest eligible model generation' -and $rules -match 'at least high reasoning effort') 'Fresh project rules must state the worker selection minimum.'
+    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'lightweight read-only Ants' -and $rules -match 'high\+') 'Fresh project rules must activate Head Ants and Ants as the main task solver.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
@@ -553,6 +554,19 @@ try {
     Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Design guidance upgrades must preserve custom advisor content.'
     Write-Output 'PASS quality-first guidance upgrades existing design bundles'
 
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-ants.md') -Destination $priorRouter -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-ants.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
+    $antsUpgrade = & $apply -Path $advisorUpgrade
+    Assert-True (($antsUpgrade.Updated -contains '.agents/skills/smart-routing') -and ($antsUpgrade.Updated -contains 'AGENTS.md')) 'Upgrade pre-Ants stock smart-routing and AGENTS.md to the main-solver bundle.'
+    $actualAntsRouter = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade '.agents/skills/smart-routing/SKILL.md')).Hash
+    $expectedAntsRouter = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
+    Assert-True ($actualAntsRouter -eq $expectedAntsRouter) 'Upgraded pre-Ants smart-routing must match a fresh install.'
+    $actualAntsRules = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade 'AGENTS.md')).Hash
+    $expectedAntsRules = (Get-FileHash -LiteralPath (Join-Path $fresh 'AGENTS.md')).Hash
+    Assert-True ($actualAntsRules -eq $expectedAntsRules) 'Upgraded pre-Ants AGENTS.md must match a fresh install.'
+    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Ants routing upgrade must preserve custom advisor content.'
+    Write-Output 'PASS main-solver Ants routing upgrades previous stock smart-routing and AGENTS.md'
+
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {
         $reserved = Join-Path $blockedMapUpgrade "$native/skills/efes-code-map"
@@ -573,6 +587,13 @@ try {
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($olderWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'standalone design review' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade any recognized stock rules when map helpers are unavailable.'
+    $preAntsNoMap = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fixtures/project-rules-before-ants.md'))
+    $preAntsQuery = $preAntsNoMap -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
+    [IO.File]::WriteAllText($noMapRules, $preAntsNoMap.Replace($preAntsQuery, '').TrimEnd() + [Environment]::NewLine)
+    $antsWithoutMap = & $apply -Path $blockedMapUpgrade
+    $guidance = [IO.File]::ReadAllText($noMapRules)
+    Assert-True (($antsWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'Head Ants' -and
+        $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade pre-Ants stock rules without enabling an unavailable map helper.'
     Write-Output 'PASS generated design routing upgrade without an available map helper'
 
     $upgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design chief upgrade')).FullName

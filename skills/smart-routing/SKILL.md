@@ -1,6 +1,6 @@
 ---
 name: smart-routing
-description: Route material UI changes, standalone design review, programmatic video, browser QA, and eligible Founder product/user reviews using scoped skills. Before assigning, replacing, or resuming a worker, verify a current model and reasoning effort.
+description: Main EFES task solver: Head Ants coordinates up to 2 Ants with live client model/effort verification, scoped read-only lightweight tiering, and design, video, browser QA, and eligible Founder advisors.
 ---
 
 # Smart routing
@@ -25,7 +25,7 @@ Use the bundled role paths from the active native skill layout. Reuse an already
 
 Apply these roles inline by default. Prioritize clarity, accessibility, and professional finish against the agreed brief. Use product requirements and accessibility to resolve stylistic trade-offs. Judge hierarchy, copy, consistency, and important interaction states on the rendered surface when available. Resolve material issues and recheck the affected states until the work meets the agreed quality bar or a concrete blocker remains.
 
-If distinct ownership or a fresh review materially helps, the lead may delegate through the existing access roles and verified model controls below. Workers receive their phase, brief, and evidence and do not delegate further.
+If distinct ownership or a fresh review materially helps, Head Ants may delegate through `## Head Ants & Ants (main EFES task solver)` below, keeping advisors inline by default, within the 2-Ant cap, never nested, and never using the lightweight read-only tier for material design direction or review. Workers receive their phase, brief, and evidence and do not delegate further.
 
 ## Product and Founder advisory
 
@@ -37,22 +37,41 @@ Use [founder-routes.json](founder-routes.json) only for product strategy, featur
 - When selected, open [Founder](../founder/SKILL.md) and lazy-load only the matching `skills/founder/references/*.md` modules from `founder-routes.json`.
 - On mixed UI and product tasks, `founder` advises product value and user-journey hypotheses, `design-chief` owns design direction and the single visual/UX design review, `webapp-testing` owns observed browser/runtime verification (or records runtime unavailability), and engineering agents own code and validation gates. Do not duplicate design reviews, auto-edit code, or recurse delegation.
 
-## Delegation
+## Head Ants & Ants (main EFES task solver)
 
-1. **Scope the assignment.** Identify the outcome, constraints, uncertainty, consequences, and acceptance check. Reuse the task's initial Graphify discovery and verify relevant paths and symbols in source. Follow the project startup rule if discovery is still pending. Use the main session for small or tightly coupled work. Delegate a substantial independent assignment with an owner and a clear result.
-2. **Choose the role.** Use an explorer for read-only facts, a fast executor for bounded edits, a specialist for unresolved architecture or diagnosis, and a validator for independent checks. Give write workers exclusive file ownership. Use a generic worker with the same brief when it offers better control over settings.
-3. **Check the active worker inventory.** Before every spawn, replacement, or resume, verify current, non-legacy model IDs or resolved aliases, supported efforts, availability, and any required context or tool access for this account and client. Use the live dispatch schema and provider inventory. Treat saved settings, old sessions, and names from examples as hints. A deprecated, superseded, unresolved, or unverified choice is ineligible.
-4. **Choose verified settings.** Select the newest eligible model generation in the appropriate tier. Every delegated assignment requires at least high reasoning effort. Use the user's explicit settings when they meet the same requirements. If they cannot be honored, explain which setting is blocked and continue inline where feasible.
+**Head Ants** (the single top-level session) coordinates **Ants** (workers using EFES's 4 unpinned access roles: `code-explorer`, `fast-task-executor`, `hard-task-specialist`, `validation-runner`) as EFES's main task solver.
 
-| Assignment | Default choice |
+### 1. Model-selection ownership lock
+- **Owner -> Head Ants only:** The owner chooses **only** the Head Ants model. Head Ants must run on that exact model (or the exact verified owner-selected session model) and **never auto-upgrade, reroute, or substitute** it. If that exact model cannot be honored by the active client, stop and report the blocker to the owner.
+- **Head Ants -> Ants only:** Head Ants alone selects each Ant's model and reasoning effort from the active client's live dispatchable inventory. Never build a parallel model registry, add providers, switch vendors, or ask the owner for worker IDs. If the owner explicitly names an Ant override, honor it only when verified eligible by the active client without changing Head Ants' fixed model.
+
+### 2. Five-stage wave execution loop
+1. **Triage:** Keep small, coupled, or overlapping-write work inline on Head Ants. Delegate only substantial independent work (cap: **at most 2 active Ants**, no nested delegation / `max_depth = 1`).
+2. **Recon wave (optional):** Dispatch up to 2 read-only `code-explorer` Ants with exact paths and questions when parallel discovery beats inline work. Reuse the task's initial Graphify discovery if present.
+3. **Contract freeze:** Head Ants verifies cited `file:line` findings directly in source and freezes interfaces and exclusive file ownership before spawning any write Ant. Never launch a write Ant against an unfrozen contract.
+4. **Build wave:** Dispatch at most 2 write Ants with **exclusive file ownership** (never two write Ants on the same file). Tell write workers to preserve other edits.
+5. **Verify & integrate:** Run a mandatory **post-Ant scope audit** (`git status --short` or diff path check) after every write Ant finishes, revert or reconcile any out-of-scope edits, independently verify material changes via Head Ants or a read-only `validation-runner` Ant, and integrate.
+
+### 3. Live host-control verification and unified tiering
+Before every spawn, replacement, or resume, inspect the active client's live dispatch controls and verify every control the host actually exposes (Codex: model + effort; Claude Code: model + effort/precedence; Antigravity: model tier + workspace mode). Treat saved configs, old sessions, and example names as hints; deprecated, superseded, or unverified models are ineligible. Never fabricate unexposed parameters; when a host exposes model tier without an effort knob, record effort explicitly as `host-default (not exposed)`.
+
+| Assignment | Role & verified active-client settings |
 | --- | --- |
-| Small or tightly coupled work | Keep it in the main session |
-| Bounded independent implementation, research, or review | Newest eligible general-purpose model, high effort |
-| Design Chief assignment | Use the same model tiers and high-effort minimum as other assignments |
-| Deep work, consequential changes, or substantial uncertainty | Newest eligible model in the most capable tier, high effort. Use xhigh when both uncertainty and consequence are high and the client supports it. |
+| Small, coupled, overlapping-write, or delegation overhead > inline | Stay inline on Head Ants' fixed owner-selected model. |
+| Bounded, low-consequence, independent **read-only** work (targeted file reading, fact extraction, chat summarization, straightforward tables/charts, bounded first-pass analysis) | `code-explorer`: verified fast/light eligible tier (illustrative tier examples only: Haiku, Hydrogen, Terra — never hard-coded IDs or cross-provider claims), `low effort` (or medium if needed; `host-default (not exposed)` if the client lacks an effort knob). |
+| Bounded independent edits or standard verification | `fast-task-executor` or `validation-runner`: newest eligible general-purpose tier, `high` effort (if effort is unexposed on risky edits, use strongest verified tier or keep inline). |
+| Complex reasoning, risky edits, material Design Chief review, or consequential verification | `hard-task-specialist` or `validation-runner`: newest eligible most-capable tier, `high` effort (`xhigh` when supported and both uncertainty and consequence are high) — or keep inline on Head Ants. |
 
-Verify the exact role and context mode accept both settings together. If overrides require a worker without inherited history, give it a self-contained brief and retain the required access limits. Pass the model and effort explicitly. If a verified current choice or the required controls are unavailable, continue in the main session. Never let a native role, inherited defaults, or a resumed legacy worker silently select the settings.
+For Design Chief delegation, include the design workflow in the brief when the worker cannot load the local skill. Never let a native role, inherited defaults, or a resumed legacy worker silently pick an unverified model.
 
-For Design Chief work, include the design workflow in the brief when the worker cannot load the local skill. Use the skill inline for focused work or when no eligible worker is available.
+### 4. Mandatory failure-mode guardrails
+- **Cap & no nesting:** At most 2 active Ants, `max_depth = 1`, exclusive write ownership.
+- **Escalation ceiling:** If a lightweight Ant returns uncertain, contradictory, or acceptance-failing output, **escalate** once to Head Ants or a stronger eligible Ant at `high` effort instead of repeating it blindly. Enforce **at most 1 escalation per subtask**; if still failing or uncertain, stop delegating that subtask and finish or report blocked inline on Head Ants.
+- **Reported-until-Verified:** Treat every Ant claim as reported until verified. Recon must cite exact `file:line` verified in source before edits; build and validation must include exact command, exit code, and verbatim pass/fail lines, or Head Ants re-checks inline.
+- **Post-Ant scope audit:** Verify every write Ant touched only its owned paths before accepting its diff.
+- **Advisors inside Ants:** Design Chief, Frontend Design, Remotion, Web App Testing, and Founder run inline in Head Ants by default, or inside an Ant brief without exceeding the 2-Ant cap, without nested spawning, and without routing material design direction/review to the lightweight read-only tier.
+- **Graceful fallback:** If no eligible worker combination can be verified and dispatched, or if a handoff fails or times out, log the blocker and complete feasible work inline on Head Ants' fixed model.
 
-Brief each worker with its task, owned paths, relevant evidence, constraints, and acceptance check. Include the file and symbol references it needs so it can reuse discovery without re-reading graph output. Tell write workers to preserve other edits. Record the role, selected model and effort, and any fallback. Report host-confirmed settings when available. Reassess when scope or evidence changes and hand off remaining work only if delegation still helps.
+### 5. Compact brief and status ledger
+- **Narrow brief fields:** `Ant & role | verified model/effort | scope | exact paths/symbols | constraints (no full-transcript dump by default) | single deliverable | acceptance check`.
+- **Inline status ledger:** Track active work in Head Ants' turn as `Ant | Role | Owned Scope | Verified Model / Effort | Acceptance | Status | Blocker / Fallback`. Reuse `wrap-session` checkpoints (`docs/memory/checkpoints/<task-slug>.md`) only when pausing mid-task; do not add a shared message board.

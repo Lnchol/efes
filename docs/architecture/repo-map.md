@@ -16,8 +16,8 @@ Lightweight orientation map for this Efes checkout. Detailed companion to `AGENT
 | `benchmarks/token-cost/` | Paired context benchmark and independent fixture graders | `Run-Benchmark.ps1`, `manifest.json`, `tests/Test-TokenBenchmark.ps1` |
 | `docs/memory/` | Living session handoff and project intent | `context.md`, `progress.md`, `progress-archive.md`, `decisions.md`, `project.json` |
 | `docs/process/` | Workflow, conventions, security, routing | `ai-session-protocol.md`, `workflow.md`, `conventions.md`, `definition-of-done.md`, `security.md`, `model-routing.md`, `efes-dev-policy.md` |
-| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `incremental-indexing.md`, `self-update.md`, `design-chief.md`, `founder-skill.md` |
-| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0019` + `_template.md` |
+| `docs/features/` | Feature specs and measurements | `universal-project-starter.md`, `startup-context.md`, `context-handoff.md`, `efficient-codebase-navigation.md`, `graphify-first.md`, `incremental-indexing.md`, `self-update.md`, `design-chief.md`, `founder-skill.md`, `ants-collaboration.md` |
+| `docs/architecture/adr/` | Architecture Decision Records | Numbered `0001`–`0020` + `_template.md` |
 | `SECURITY.md` | Security reporting entry point | Full policy in `docs/process/security.md` |
 
 ## Module boundaries and single sources of truth

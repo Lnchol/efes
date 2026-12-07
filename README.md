@@ -10,7 +10,7 @@ The existing `v1.0.0` release predates this workflow. The one-paste path uses an
 
 ## What you get
 
-- [Smart Routing](./skills/smart-routing/SKILL.md) verifies the newest eligible model generation and at least high reasoning effort for every delegated assignment. Small or coupled work stays in the lead session.
+- [Smart Routing](./skills/smart-routing/SKILL.md) makes **Head Ants** coordinating up to 2 **Ants** EFES's main task solver—keeping Head Ants on the owner's fixed model, verifying live client controls (lightweight read-only Ants allowed; `high+` effort for edits and complex work), and keeping small or coupled work inline.
 - [Impeccable Design Chief](./skills/design-chief/SKILL.md) shapes interface flows and reviews usability, accessibility, and visual finish.
 - Project rules and `.agents/skills/` for Codex, with a legacy Claude import and skill mirror where compatible.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).

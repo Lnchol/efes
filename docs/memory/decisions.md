@@ -2,6 +2,9 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Make Head Ants coordinating up to 2 Ants EFES's unified main task solver (fixed owner-selected Head Ants model, Head Ants-owned worker selection, 5-stage wave loop with contract freeze, live host-control verification without single-control deadlock, read-only lightweight tiering, max 1 escalation, post-Ant scope audit, Reported-until-Verified, no shared board).
+  [ADR-0020](../architecture/adr/0020-opt-in-ants-collaboration.md)
+
 - Track installed EFES release/component hashes in `docs/efes/manifest.json` (`efes-release.json` upstream) with 7-state 3-way diffing, dry-run planning, declarative-only remote caching, and journaled rollback in `Apply-Efes.ps1`.
   [ADR-0019](../architecture/adr/0019-smart-version-control-and-self-update.md)
 
