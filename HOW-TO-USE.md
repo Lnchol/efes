@@ -2,11 +2,30 @@
 
 ## Set up a project
 
-1. Open the target Git repository at its root in Windows Codex.
-2. Paste the [one-line bootstrap instruction](./docs/features/project-bootstrap.md) with your approved EFES commit and goal. The same runbook covers offline development from a reviewed local checkout.
-3. Read the setup result and any conflicts. Client skill discovery is a separate check.
+Windows + Codex is the first acceptance target. The real CLI trial read the approved runbook and was blocked before PowerShell started. Windows Codex Desktop, Claude Code, and Antigravity remain unverified for one-paste setup. [Real-client evidence](./docs/features/project-bootstrap-client-acceptance.md#real-codex-run-after-the-push)
 
-For an existing project, Efes adds compatible pieces and reports conflicts. The project's current files take priority. Reuse the same prompt to fill missing pieces after an interrupted setup.
+1. Open the target Git repository at its root in a signed-in Windows Codex session. Use Git for Windows on `PATH` and Windows PowerShell 5.1 or PowerShell 7. The owning Codex CLI supplies the native readiness checks. The session needs permission to launch PowerShell, access the approved Git source, use temporary staging, and write compatible files in the project.
+2. Use the same independently approved full EFES commit in both places in the [one-line instruction](./docs/features/project-bootstrap.md). The launcher stages the reviewed payload and supports a clean target with no EFES checkout. For offline development, use the same launcher with the reviewed local checkout containing that exact commit.
+3. Review the installation conflicts and the separate readiness report. Preserve customized files and follow the reported next action.
+
+### Exact instruction submitted in the Windows CLI trial
+
+```text
+Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `14f34681b83ddca44c19183b1589be74308ebdd3`. Read `https://github.com/Lnchol/efes/blob/14f34681b83ddca44c19183b1589be74308ebdd3/docs/features/project-bootstrap.md` and run its single marked PowerShell invocation with the open repository root, that commit, profile `unknown`, and goal `Maintain a small local notes project.` as literal data. Report readiness and any required next action.
+```
+
+### Readiness and recovery
+
+| Outcome | What to do |
+| --- | --- |
+| `READY` (verifier exit `0`) | Proceed once all applicable required identity and runtime checks pass. The [example report](./docs/features/project-readiness.md) uses controlled fixture evidence. |
+| `NOT READY` (exit `1`) | Follow the affected row's `NextAction`. For a preserved conflict, review and reconcile the reported paths before verifying again. |
+| `RESTART REQUIRED` (exit `2`) | Open a fresh Codex chat at the same project root and rerun the documented invocation with `$verifyOnly = $true`. Confirm the fresh result before proceeding. |
+| PowerShell launch blocked | Use a Windows Codex session already authorized to launch PowerShell and access the approved source and scoped project paths. A failure before launch produces no verifier result. |
+
+After an interrupted Apply, preserve `.efes-update-*/journal.json` and its backups. After resolving the reported blocker, rerun Apply with the same reviewed pin to recover the transaction. Check and Plan report interrupted state without restoring files. If recovery is blocked, retain the journal and backups and inspect the reported path. [Rollback and recovery](./docs/features/self-update.md#provenance-caching-and-transactional-rollback)
+
+The existing `v1.0.0` tag is the legacy update baseline. `-Channel stable` is for legacy updater use. For one-paste setup, approve a full commit containing the runbook and verifier for your project.
 
 ## Assign work
 
@@ -24,6 +43,6 @@ Grilling asks one question at a time. Ponytail keeps changes small. Superpowers 
 
 ## Build or refresh the code map
 
-Efes offers the standalone Graphify CLI if it is missing. Start each coding task with the [Graphify skill](./skills/efes-code-map/SKILL.md) when the local map is usable. Follow the next action from setup for a pending map and use targeted source search in the meantime.
+The Windows Codex bootstrap leaves Graphify off by default. If you opt in, EFES checks the existing CLI and the local map. Build or refresh it using the [Graphify skill](./skills/efes-code-map/SKILL.md) when needed. Use targeted source search when the map is unavailable or unhelpful.
 
 More design and governance questions are available in the [optional project interview](./docs/process/project-interview.md).

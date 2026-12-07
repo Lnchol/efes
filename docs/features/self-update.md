@@ -10,16 +10,17 @@ One bootstrap entry point ([scripts/Apply-Efes.ps1](../../scripts/Apply-Efes.ps1
 
 ## Commands
 
+These are installer and updater commands for a reviewed local checkout. The `v1.0.0` tag predates the Windows Codex one-paste workflow. For one-paste setup use the [approved-commit runbook](project-bootstrap.md). The approved path rejects floating `stable` and `main` channels.
+
 ```powershell
 # Fresh install (local checkout, offline by default)
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Goal '<goal>' -ProjectIntent commercial_product
 
-# Dry-run update plan against latest compatible stable release tag (no project writes)
+# Preview the legacy stable channel (no project writes)
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Channel stable -DryRun
 
-# Apply safe updates from explicit channel or pinned tag/commit
-& '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Channel main
-& '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Ref v1.1.0
+# Check a reviewed tag and require the approved commit
+& '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -Ref '<reviewed-tag>' -ExpectedCommit '<approved-full-commit>' -Mode Check
 
 # Exclude specific components persistently in docs/efes/manifest.json
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<project>' -ExcludeComponents 'skill:remotion-best-practices'
@@ -54,7 +55,7 @@ Use the reviewed installer with an independently approved full Git commit SHA. A
 
 With `-ExpectedCommit` and no `-Ref`, the installer uses its local checkout and records the SHA as the ref. Both approved forms fetch the exact Git object into private temporary storage and extract the committed payload. They skip reusable extracted trees and validate the release descriptor against the canonical repository and any selected release tag. The local form restricts Git to file transport and disables lazy fetching. Pinned mode rejects floating channels, upstream overrides, and combined Graphify package installation. Existing setup and update commands still work and report `Source.Provenance = unverified` when no approved commit was supplied.
 
-The caller approves the SHA and trusts the entry-point script, Git installation, and local execution environment. The pin verifies the payload against the approved Git object. Publisher approval and verification of the installer before execution remain with the caller. A future acquisition step must verify the installer before invoking it.
+The caller approves the SHA and trusts the entry-point script, Git installation, and local execution environment. The pin verifies the payload against the approved Git object. Publisher approval remains with the caller. The [one-paste launcher](project-bootstrap.md) stages the installer from the verified Git object before invoking it.
 
 For a compatible approved source, `UpdatePlan.ComponentIdentities` contains the on-disk evidence for included catalog entries. Each record has an `Id`, `Kind` (`sha256-files`), `Expected` and `Observed` path-to-hash maps, `Evidence` (`disk`), and `Status`. Compare the expected and observed maps for the active client's exact paths. The shared record covers both native layouts.
 
@@ -69,7 +70,7 @@ The plan describes the files at the start of the command. After Apply, run the s
 
 ## Provenance, caching, and transactional rollback
 
-- **Provenance & zero remote execution:** Upstream resolution runs `git ls-remote`, pins the resolved commit SHA, caches extracted declarative trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/` (zero re-download for unchanged commits), and extracts **only** `efes-release.json`, `templates/project/`, and `skills/` via `git archive`. Upstream scripts are never executed.
+- **Updater source resolution** lists upstream refs with `git ls-remote`, resolves the exact commit, and extracts the release metadata, templates, and skill payloads with `git archive`. Legacy channel and ref resolution can reuse extracted trees under `$env:TEMP/efes-upstream-cache/trees/<sha>/`. Approved resolution always extracts from Git into private temporary storage. The separate one-paste launcher verifies and stages its installer before calling the updater.
 - **Transactional safety:** Setup prevents overlapping runs for the same project path in the current OS session. On the first file change, Apply creates `.efes-update-<guid>/journal.json`. It saves original bytes and atomically records the files and missing parent directories before each batch. A write or validation failure triggers rollback. The next Apply recovers an interrupted run before planning. Recovery removes recorded directories once they are empty and preserves pre-existing directories and directories containing user files. Older journals still recover their recorded files.
 - **Read-only modes:** Check and Plan leave project files untouched. An in-progress journal blocks both modes until Apply recovers it. A damaged journal or blocked recovery preserves the recovery files and reports the affected path. Resolving an upstream release may populate the temporary download cache.
 - **Publication:** Applying Efes does not commit or push either repository. Stable releases use published `vX.Y.Z` tags.

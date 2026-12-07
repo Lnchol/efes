@@ -2,6 +2,18 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-07 — EFES 1.2.0 candidate verification
+
+Prepared the version descriptor and release packet for local candidate verification. The one-paste acceptance gate remains open.
+
+## 2026-12-06 — EFES v1 task 08 handoff (not ready)
+
+Prepared the [release handoff](../features/efes-v1-release-candidate.md) for `14f34681b83ddca44c19183b1589be74308ebdd3` and updated onboarding and recovery guidance. The release plan is approved for `1.2.0`. `BootstrapRegression` and `All -WithGraphify` exited `0` with 12 and 32 passing groups on each Windows PowerShell edition for the current pin. Next step is to prepare the final `1.2.0` pin and finish Task 07 in an authorized Windows Codex session before owner sign-off.
+
+## 2026-12-06 — EFES v1 bootstrap task 07 (Windows execution blocked)
+
+The owner pushed and approved `14f34681b83ddca44c19183b1589be74308ebdd3`. Submitted the exact one-liner once in native Windows Codex CLI 0.173.0 and verified the message and disposable project root in the stored chat. Codex fetched the pinned runbook and sources. The client policy blocked the bootstrap PowerShell process before it started. The project remained clean with no EFES receipt or rules. Readiness, restart, discovery, and the handoff workflow remain unverified. See the [redacted acceptance record](../features/project-bootstrap-client-acceptance.md#real-codex-run-after-the-push).
+
 ## 2026-12-06 — EFES v1 bootstrap task 07 (blocked)
 
 Verified the Windows host, Codex CLI 0.173.0, and the passed Task 06 regression record. The published-intent one-liner could not run. Canonical `main` and `v1.0.0` lack the bootstrap runbook, and GitHub could not resolve either accepted Task 06 fixture pin. No target chat or installation ran. Resume with an independently approved canonical commit containing the tested bootstrap and verifier. See the [real-client acceptance record](../features/project-bootstrap-client-acceptance.md).

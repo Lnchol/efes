@@ -4,7 +4,7 @@ Start in the target project. Read its current rules and inspect its files. If th
 
 ## 1. Set up the project
 
-For Windows Codex, use the [one-line pinned bootstrap](./docs/features/project-bootstrap.md) from the open Git root. It stages the reviewed installer temporarily and passes the project goal as data.
+Windows Codex is the first acceptance target for the [one-line pinned bootstrap](./docs/features/project-bootstrap.md). It stages the reviewed installer temporarily and passes the project goal as data. Check the [prerequisites and trial outcome](./HOW-TO-USE.md#set-up-a-project) before using it.
 
 ### Apply from a reviewed checkout
 
@@ -13,11 +13,12 @@ Run the helper from a reviewed [Efes checkout](https://github.com/Lnchol/efes). 
 ```powershell
 & '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<target project folder>' -Goal '<project goal>'
 # Optional: -ProjectIntent commercial_product|external_user_product|personal_internal|unknown
-# Check or apply updates from upstream: -Channel stable|main -DryRun (or -Ref <tag|sha>)
+# Legacy update preview: -Channel stable -DryRun
+# Approved update check: -Ref <reviewed-tag> -ExpectedCommit <full-sha> -Mode Check
 # If both existing instructions are compatible, append -AdoptRules AGENTS.md,CLAUDE.md.
 ```
 
-The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Source`, `UpdatePlan`, `Transaction`, `Graphify`, and `Map`, and records installed EFES metadata in `docs/efes/manifest.json`. It activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills. See [self-update.md](./docs/features/self-update.md) for dry-run plans, exclusions, and rollback.
+The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Source`, `UpdatePlan`, `Transaction`, `Graphify`, and `Map`, and records installed EFES metadata in `docs/efes/manifest.json`. Legacy Apply activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills. See [self-update.md](./docs/features/self-update.md) for dry-run plans, exclusions, and rollback.
 
 ## 2. Select Graphify explicitly
 
