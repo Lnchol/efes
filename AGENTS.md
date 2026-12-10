@@ -56,7 +56,7 @@ In this EFES repo, orient Markdown, doc, and known-path tasks from [repo-map.md]
 
 ## 10. Agent orchestration
 
-**Head Ants** (the single top-level session) is EFES's main task solver and uses [Smart Routing](./skills/smart-routing/SKILL.md) to coordinate at most 2 **Ants**. The owner chooses only the Head Ants model (kept fixed; never auto-substituted). Head Ants alone selects each Ant's model and effort from live client controls (5-stage wave loop with contract freeze, lightweight read-only Ants allowed, `high+` effort for edits/complex work, max 1 escalation, post-Ant scope audit, inline fallback). Keep small or coupled work inline.
+**Head Ants** uses the [Smart Routing source](./skills/smart-routing/SKILL.md) to coordinate at most 2 **Ants**. This checkout follows the linked source if an installed copy differs. Keep Head Ants on the owner's exact model. Verify live worker settings and require high reasoning or higher for every Ant. Use lighter models only for verified, bounded PDF tasks. Keep small, coupled, or unverifiable assignments inline. Follow the skill's contract freeze, escalation limit, and post-Ant scope audit.
 
 | Role | Agent name | Access | Responsibility |
 | --- | --- | --- | --- |

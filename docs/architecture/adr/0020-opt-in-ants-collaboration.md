@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes the blanket `high`-effort floor in [ADR-0015](./0015-high-worker-effort.md) for bounded, independent read-only Ants while retaining `high` (or `xhigh`) effort for edits, complex reasoning, and consequential verification. Extends [ADR-0011](./0011-session-verified-routing.md) live dispatch verification and [ADR-0007](./0007-vendor-agent-role-pipeline.md) 4-role boundaries.
+Accepted for worker ownership and coordination. [ADR-0021](./0021-verified-pdf-routing.md) supersedes this record's original worker effort, tiering, and PDF fallback defaults. The original decision below is kept for historical context.
 
 ## Context
 

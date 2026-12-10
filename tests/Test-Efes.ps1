@@ -51,7 +51,9 @@ try {
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
     Assert-True ($routingText -match '## Head Ants & Ants \(main EFES task solver\)' -and $routingText -notmatch '## Opt-in Ants collaboration') 'Smart Routing must expose one unified Head Ants & Ants main-solver section without split-brain opt-in duplication.'
-    Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -match 'host-default \(not exposed\)' -and $routingText -match 'read-only' -and $routingText -match 'low effort' -and $routingText -match 'high' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must enforce Head Ants lock, 2-Ant cap, 5-stage contract freeze, post-Ant scope audit, escalation ceiling, reported-until-verified, host-control verification, read-only adaptive low effort, high effort for edits/complex work, and no hard-coded model IDs.'
+    Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must preserve the ownership, coordination, and verification gates without pinning a model.'
+    Assert-True ($routingText -match 'at least high reasoning for every worker, including read-only work' -and $routingText -match 'effort is unexposed.*stay inline' -and $routingText -notmatch 'low effort|host-default') 'All workers must use explicitly verified high or higher reasoning, with inline fallback.'
+    Assert-True ($routingText -match 'lighter models only for bounded PDF work' -and $routingText -match 'effective model, reasoning level, and input support.*non-sensitive sample' -and $routingText -match 'PDF output is uncertain, continue inline') 'PDF workers must pass a harmless model, effort, and input check, with inline fallback for uncertain results.'
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
     $navText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/efficient-codebase-navigation/SKILL.md'))
@@ -60,7 +62,7 @@ try {
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
-    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'lightweight read-only Ants' -and $rules -match 'high\+') 'Fresh project rules must activate Head Ants and Ants as the main task solver.'
+    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'high\+ reasoning for every worker' -and $rules -match 'lighter workers only for verified PDF tasks' -and $rules -match 'fall back inline') 'Fresh project rules must activate Head Ants and honor the worker reasoning floor and verified PDF route.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
@@ -566,6 +568,16 @@ try {
     Assert-True ($actualAntsRules -eq $expectedAntsRules) 'Upgraded pre-Ants AGENTS.md must match a fresh install.'
     Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Ants routing upgrade must preserve custom advisor content.'
     Write-Output 'PASS main-solver Ants routing upgrades previous stock smart-routing and AGENTS.md'
+
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-verified-pdf.md') -Destination $priorRouter -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-verified-pdf.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
+    $pdfRoutingUpgrade = & $apply -Path $advisorUpgrade
+    foreach ($path in @('AGENTS.md', '.agents/skills/smart-routing')) {
+        Assert-True ($pdfRoutingUpgrade.Updated -contains $path) "Recognize and update the previous stock PDF routing component: $path."
+    }
+    Assert-True ((Get-FileHash -LiteralPath $priorRouter).Hash -eq $expectedAntsRouter) 'Upgraded PDF routing must match a fresh install.'
+    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'PDF routing upgrades must preserve custom advisor content.'
+    Write-Output 'PASS verified PDF routing upgrades previous stock instructions and skill'
 
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {

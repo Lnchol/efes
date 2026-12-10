@@ -49,7 +49,7 @@ These are available in the Efes checkout for projects that use its governance ki
 
 Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It upgrades recognized Efes code-map, routing, and handoff bundles and preserves customized versions. Review other conflicts before updating a project.
 
-- **smart-routing** — main EFES task solver: Head Ants coordinates up to 2 Ants with live host-control verification, scoped read-only lightweight tiering, and design/Founder advisors.
+- **smart-routing** — coordinates up to two verified workers at high reasoning or higher, including a sample-verified lighter PDF route and design and Founder advisors.
 - **[design-chief](./design-chief/SKILL.md)** — use pinned Impeccable guidance for direction and a single final design review.
 - **[founder](./founder/SKILL.md)** — product positioning, marketing hypotheses, and synthetic user walkthroughs for eligible commercial or external-user products (explicit-only, gated by `docs/memory/project.json`).
 - **[frontend-design](./frontend-design/SKILL.md)** — implement a validated UI brief with pinned Anthropic guidance.

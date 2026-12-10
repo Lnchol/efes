@@ -2,6 +2,10 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-10 — Verified PDF routing in the EFES source
+
+Restored the high reasoning floor for all Ants and reserved lighter models for bounded, sample-verified PDF work. Updated the canonical skill, starter rules, and [ADR-0021](../architecture/adr/0021-verified-pdf-routing.md). Added exact prior stock hashes and regression fixtures so future authorized updates can replace the prior stock rules and skill while preserving custom copies. Both Windows PowerShell editions passed the new fresh-install and stock-upgrade checks. Existing managed copies and downstream projects were left in place.
+
 ## 2026-12-07 — Head Ants & Ants promoted to main EFES task solver
 
 Audited the initial opt-in Ants design, resolved six structural defects/obstacles, and promoted **Head Ants** coordinating up to 2 **Ants** to EFES's unified main task solver while preserving Task 07's pinned `1.2.0` candidate (`cdeeabb4`), schema-1 manifests, and all EFES v1 acceptance gates.

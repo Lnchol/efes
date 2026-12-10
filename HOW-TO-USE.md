@@ -29,7 +29,7 @@ The existing `v1.0.0` tag is the legacy update baseline. `-Channel stable` is fo
 
 ## Assign work
 
-Use [Smart Routing](./skills/smart-routing/SKILL.md) as EFES's main task solver: **Head Ants** (on the owner's fixed model) coordinates up to 2 **Ants** with live client verification (lightweight read-only Ants allowed; `high+` effort for edits and complex work; coupled work inline). Existing projects can reference the installed skill from their own instructions.
+Use [Smart Routing](./skills/smart-routing/SKILL.md) to coordinate up to two workers from the main session on the owner's chosen model. Verify the selected model and high reasoning or higher for every worker. Use local tools first for PDFs and send bounded PDF work to a lighter model only after a non-sensitive sample verifies the route. Otherwise keep the PDF work inline. Existing projects can reference the installed skill from their own instructions.
 
 For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The lead can run the workflow inline or use Smart Routing to delegate an independent review to a current worker with at least high effort. Reapply Efes to add the skill to an existing project.
 
