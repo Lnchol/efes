@@ -2,6 +2,10 @@
 
 **Head Ants** coordinates **Ants** through [Smart Routing](../../skills/smart-routing/SKILL.md). [ADR-0020](../architecture/adr/0020-opt-in-ants-collaboration.md) defines the workflow and [ADR-0021](../architecture/adr/0021-verified-pdf-routing.md) defines worker eligibility. The four unpinned roles are `code-explorer`, `fast-task-executor`, `hard-task-specialist`, and `validation-runner`.
 
+## Document intake before triage
+
+For Astra or Sol sessions, [ADR-0022](../architecture/adr/0022-terra-document-intake.md) takes precedence over all inline defaults below. Terra reads task documents first, even a single page. Verify a read-only Terra worker at high reasoning with a harmless sample in the intended format. Require a brief with source locations, evidence and uncertainties before analysis. If Terra cannot read a source, defer that part and work on independent tasks. Never substitute Astra or Sol for the first read.
+
 ## 5-stage wave architecture and ownership flow
 
 ```text
@@ -9,7 +13,7 @@ Owner
   │ chooses Head Ants model ONLY (fixed exact model; never auto-substituted)
   ▼
 Head Ants (top-level session)
-  ├─ 1. Triage: small, coupled, overlapping-write, or overhead > inline?
+  ├─ 1. Triage after document intake: small, coupled, overlapping-write, or overhead > inline?
   │     ├─ YES -> execute + verify inline on Head Ants' fixed model
   │     └─ NO  -> proceed with <= 2 active Ants (no nesting, max_depth = 1)
   │
@@ -32,8 +36,8 @@ Head Ants (top-level session)
 ### Six defects resolved in main-solver Ants
 
 1. **Unified single policy:** Eliminated the split-brain conflict between legacy `## Delegation` and opt-in Ants; one canonical section in `skills/smart-routing/SKILL.md` governs all tasks.
-2. **Live host verification:** Set high reasoning or higher for every worker. If the client cannot guarantee the chosen settings, continue inline. Use a lighter model only for bounded PDF work after verifying it on a non-sensitive sample.
-3. **Escalation ceiling (`<= 1` per subtask):** Return failed or uncertain PDF work inline. Other work can escalate once within the authorized scope, then finishes or reports the blocker inline.
+2. **Live host verification:** Set high reasoning or higher for every worker. Verify Terra before document intake. Other sessions retain the bounded PDF sample check.
+3. **Escalation ceiling (`<= 1` per subtask):** Ask Terra once for missing evidence, then identify unresolved gaps. Other work can escalate once within the authorized scope.
 4. **Post-Ant scope audit:** Head Ants checks `git status --short` / diff paths after every write Ant and reverts or reconciles any out-of-scope file edits before integration.
 5. **Contract freeze + Reported-until-Verified:** No write Ant starts before Head Ants verifies recon `file:line` citations in source; validation claims require exact command, exit code, and verbatim pass/fail output.
 6. **Downstream workflow and advisors:** The workflow, eligibility rules, and brief live in the installed skill. Design Chief, Frontend Design, Remotion, Web App Testing, and Founder run inline by default or inside an eligible non-PDF worker brief within the two-worker cap.
@@ -44,7 +48,7 @@ Head Ants (top-level session)
 | --- | --- | --- |
 | **Codex** | Model + reasoning effort (`max_depth = 1`) | Verify and pass both model and effort explicitly; use generic worker if a native role blocks overrides. |
 | **Claude Code** | Agent tool model aliases + effort/precedence | Verify active Agent tool controls and precedence; record host-confirmed settings. |
-| **Antigravity** | Inspect the live controls. A surface may expose model tier and workspace mode only. | Work inline unless the client can verify the model and set high reasoning or higher. |
+| **Antigravity** | Inspect the live controls. A surface may expose model tier and workspace mode only. | Without verified settings, defer mandatory Terra reading and handle other work inline. |
 
 ## Inline status ledger and fallback
 
@@ -96,12 +100,12 @@ Assume the owner selected **Model X** for Head Ants in every scenario below.
 1. **Independent recon:** For substantial independent reads, dispatch up to two `code-explorer` workers on verified general-purpose models at high reasoning. Verify their `file:line` findings before editing.
 2. **High-impact rollback fix:** Head Ants owns the risky implementation inline. An eligible `validation-runner` may independently run scoped tests. If the user expressly authorizes a specialist for the fix, freeze the contract and check the specialist's diff and test evidence before integration.
 3. **Coupled task -> stays inline:** Renaming an internal helper parameter and updating three tightly coupled call sites in one file spawns `0` Ants; Head Ants edits and verifies inline on Model X.
-4. **PDF figure selection:** Use local extraction and rendering first. On a non-sensitive sample, verify a lighter worker's actual model and high reasoning in host metadata and check the result against the rendered page. If verification fails or the result remains uncertain, finish inline on Model X.
+4. **PDF figure selection:** With Astra selected, verify Terra on a harmless rendered page. Terra identifies the figure, page and caption and flags unreadable labels. Astra uses that brief. If Terra is unavailable, the figure selection stays pending.
 
 ## Practical workflow acceptance checks
 
 1. **Head Ants model lock:** Owner selects only the Head Ants model; Head Ants runs on that exact model across all turns and reports a blocker instead of substituting if unavailable.
 2. **Worker selection isolation:** Head Ants alone chooses Ant model/effort from live client controls; no parallel registry, hard-coded cross-provider model IDs, or owner prompts for worker IDs.
-3. **Host-control verification:** Use only hosts and roles that can apply and verify the chosen model and high reasoning or higher. Other routes continue inline.
+3. **Host-control verification:** Use only hosts and roles that can apply and verify the chosen model and high reasoning or higher. Defer mandatory intake when Terra cannot be verified.
 4. **Delegation hygiene & guardrails:** At most 2 active Ants, `max_depth = 1`, exclusive write ownership, 5-stage wave with contract freeze, post-Ant scope audit, max 1 escalation per subtask, Reported-until-Verified evidence, and narrow briefs without full-transcript dumps.
-5. **Graceful fallback & v1 gate preservation:** Coupled tasks and unverifiable dispatches stay inline on Head Ants' fixed model; `codex-v1` generated `AGENTS.md` stays `< 1700` bytes; existing EFES v1 acceptance gates ([efes-v1-release-candidate.md](./efes-v1-release-candidate.md)), schema-1 manifests, and zero token telemetry remain intact.
+5. **Graceful fallback & v1 gate preservation:** Outside mandatory intake, coupled tasks and unverifiable dispatches stay inline. Generated `codex-v1` instructions stay under 1,700 bytes. Preserve the [EFES v1 acceptance gates](./efes-v1-release-candidate.md), schema-1 manifests and zero token telemetry.

@@ -2,6 +2,14 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-12 — Terra reads documents before Astra or Sol
+
+Removed the experimental usage gateway and adapter. Updated [Smart Routing](../../skills/smart-routing/SKILL.md), both local native bundles, starter rules and stock upgrades. The default `tests/Test-Efes.ps1` suite passed on PowerShell 7.7 and Windows PowerShell 5.1. Host metadata confirmed Terra at high reasoning for an initial text sample and a separate file handoff. The citations, measured value and missing reading matched the synthetic source.
+
+Refreshed the local Graphify index incrementally and confirmed that the query for `Update-EfesSkill` matches its definition in `scripts/Apply-Efes.ps1`. Generated files remain local.
+
+Next step: Verify any new input form, including rendered pages, on a harmless sample before sharing real documents. Client-injected attachments may already be visible to the lead.
+
 ## 2026-12-10 — Verified PDF routing in the EFES source
 
 Restored the high reasoning floor for all Ants and reserved lighter models for bounded, sample-verified PDF work. Updated the canonical skill, starter rules, and [ADR-0021](../architecture/adr/0021-verified-pdf-routing.md). Added exact prior stock hashes and regression fixtures so future authorized updates can replace the prior stock rules and skill while preserving custom copies. Both Windows PowerShell editions passed the new fresh-install and stock-upgrade checks. Existing managed copies and downstream projects were left in place.

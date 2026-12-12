@@ -49,11 +49,14 @@ try {
     Assert-True ((Test-Path -LiteralPath $chief -PathType Leaf) -and (Test-Path -LiteralPath $chiefClaude -PathType Leaf)) 'A fresh project must install Design Chief in both native skill layouts.'
     Assert-True ((Get-FileHash -LiteralPath $chief).Hash -eq (Get-FileHash -LiteralPath $chiefClaude).Hash) 'Design Chief must have the same workflow in both layouts.'
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
+    Assert-True ($routingText -match 'Astra or Sol' -and $routingText -match 'Terra.*high reasoning' -and $routingText -match 'fork_turns="none"') 'Require verified Terra intake with a narrow worker context.'
+    Assert-True ($routingText -match 'before triage' -and $routingText -match 'even for a single page' -and $routingText -match 'Never use Astra or Sol for the first read' -and $routingText -match 'defer the affected reading') 'Document intake must override small-task and failure fallbacks.'
+    Assert-True ($routingText -match 'page, section, slide or cell' -and $routingText -match 'uncertainties' -and $routingText -match 'After handoff') 'Require a cited handoff before analysis.'
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
     Assert-True ($routingText -match '## Head Ants & Ants \(main EFES task solver\)' -and $routingText -notmatch '## Opt-in Ants collaboration') 'Smart Routing must expose one unified Head Ants & Ants main-solver section without split-brain opt-in duplication.'
     Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must preserve the ownership, coordination, and verification gates without pinning a model.'
     Assert-True ($routingText -match 'at least high reasoning for every worker, including read-only work' -and $routingText -match 'effort is unexposed.*stay inline' -and $routingText -notmatch 'low effort|host-default') 'All workers must use explicitly verified high or higher reasoning, with inline fallback.'
-    Assert-True ($routingText -match 'lighter models only for bounded PDF work' -and $routingText -match 'effective model, reasoning level, and input support.*non-sensitive sample' -and $routingText -match 'PDF output is uncertain, continue inline') 'PDF workers must pass a harmless model, effort, and input check, with inline fallback for uncertain results.'
+    Assert-True ($routingText -match 'effective model, reasoning level, and input support.*non-sensitive sample' -and $routingText -match 'Other lead models.*bounded PDF') 'Keep the sample check and the bounded PDF route for other leads.'
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
     $navText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/efficient-codebase-navigation/SKILL.md'))
@@ -62,7 +65,7 @@ try {
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
-    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'high\+ reasoning for every worker' -and $rules -match 'lighter workers only for verified PDF tasks' -and $rules -match 'fall back inline') 'Fresh project rules must activate Head Ants and honor the worker reasoning floor and verified PDF route.'
+    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'high\+ reasoning for every worker' -and $rules -match 'Astra or Sol.*Terra.*first.*defer') 'Fresh instructions must route document intake to Terra before the selected lead.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
@@ -578,6 +581,13 @@ try {
     Assert-True ((Get-FileHash -LiteralPath $priorRouter).Hash -eq $expectedAntsRouter) 'Upgraded PDF routing must match a fresh install.'
     Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'PDF routing upgrades must preserve custom advisor content.'
     Write-Output 'PASS verified PDF routing upgrades previous stock instructions and skill'
+
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-terra.md') -Destination $priorRouter -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-terra.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
+    $terraUpgrade = & $apply -Path $advisorUpgrade
+    Assert-True ($terraUpgrade.Updated -contains '.agents/skills/smart-routing' -and $terraUpgrade.Updated -contains 'AGENTS.md') 'Upgrade the previous stock instructions and router together.'
+    Assert-True ((Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and (Get-FileHash (Join-Path $advisorUpgrade 'AGENTS.md')).Hash -eq $expectedAntsRules) 'Terra upgrade must match a fresh install.'
+    Write-Output 'PASS Terra document intake upgrades previous stock rules and skill'
 
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {

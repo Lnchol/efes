@@ -10,7 +10,7 @@ The existing `v1.0.0` release predates this workflow. The one-paste path uses an
 
 ## What you get
 
-- [Smart Routing](./skills/smart-routing/SKILL.md) keeps Head Ants on the owner's chosen model and coordinates up to two verified workers at high reasoning or above. Lighter workers are reserved for bounded PDF tasks that pass a sample check. Small, coupled, or unverifiable tasks stay inline.
+- [Smart Routing](./skills/smart-routing/SKILL.md) keeps Head Ants on the owner's chosen model and coordinates up to two verified workers at high reasoning or above. When Astra or Sol leads, Terra reads task documents first and returns a cited brief. Reading waits if Terra cannot be verified.
 - [Impeccable Design Chief](./skills/design-chief/SKILL.md) shapes interface flows and reviews usability, accessibility, and visual finish.
 - Project rules and `.agents/skills/` for Codex, with a legacy Claude import and skill mirror where compatible.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).

@@ -2,6 +2,8 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- Require verified Terra for document intake before Astra or Sol takes over. Defer the first read if Terra is unavailable. [ADR-0022](../architecture/adr/0022-terra-document-intake.md)
+
 - Require verified high reasoning or higher for every worker. Use lighter models only for bounded PDF work after checking a non-sensitive sample. Use inline fallback for unavailable settings or uncertain PDF work.
   [ADR-0021](../architecture/adr/0021-verified-pdf-routing.md)
 
