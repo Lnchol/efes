@@ -2,6 +2,10 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- [ADR-0023](../architecture/adr/0023-smart-office.md) replaces earlier stock effort and inline defaults with Smart Office Intake on every command and conditional Assembly, QA and Desk Ops. Keep high+ for complex documents and Terra first reads under Astra or Sol.
+
+## Earlier decisions (subject to later ADRs)
+
 - Require verified Terra for document intake before Astra or Sol takes over. Defer the first read if Terra is unavailable. [ADR-0022](../architecture/adr/0022-terra-document-intake.md)
 
 - Require verified high reasoning or higher for every worker. Use lighter models only for bounded PDF work after checking a non-sensitive sample. Use inline fallback for unavailable settings or uncertain PDF work.

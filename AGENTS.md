@@ -56,7 +56,7 @@ In this EFES repo, orient Markdown, doc, and known-path tasks from [repo-map.md]
 
 ## 10. Agent orchestration
 
-**Head Ants** uses the [Smart Routing source](./skills/smart-routing/SKILL.md) to coordinate at most 2 **Ants**. This checkout follows the linked source if an installed copy differs. Keep Head Ants on the owner's exact model. Verify live worker settings and require high reasoning or higher for every Ant. With Astra or Sol, verified Terra reads task documents first and briefs the lead. Defer that reading if Terra cannot be verified. Keep other small, coupled, or unverifiable assignments inline. Follow the skill's contract freeze, escalation limit, and post-Ant scope audit.
+Start every project command, including quick reads, with Smart Office Intake via the [Smart Routing source](./skills/smart-routing/SKILL.md). This source governs if installed copies differ. Keep Head Ants on the owner's exact model with at most 2 active Ants. [ADR-0023](./docs/architecture/adr/0023-smart-office.md) replaces the stock universal high floor and small-task inline exemption. Verify worker settings, preserve high+ document safeguards and defer unsupported reading. Assembly, QA and Desk Ops are conditional stages. The roles below define access only.
 
 | Role | Agent name | Access | Responsibility |
 | --- | --- | --- | --- |

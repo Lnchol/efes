@@ -1,15 +1,17 @@
 # Current subagent routing
 
-Efes helps the lead decide whether to delegate, choose a suitable worker, and verify its settings against the active client before dispatch. The same procedure ships in each starter project.
+The starter ships [Smart Routing](../../skills/smart-routing/SKILL.md) with its [Office route table](../../skills/smart-routing/office-routes.json) in each native skill layout. [Smart Office](smart-office.md) defines the feature and [ADR-0023](../architecture/adr/0023-smart-office.md) records the current decision.
 
 ## Contract
 
-- Assess outcome, complexity, uncertainty, consequence, and independent ownership before dispatch. Use the existing responsibility and access roles. Give each worker an acceptance check.
-- Choose the newest eligible model generation in a tier suited to the assignment, using the active client and account's verified worker inventory. Resolve aliases when needed. Recheck the exact model, reasoning effort, role, and context controls before spawning, replacing, or resuming a worker. Avoid fixed model IDs in portable rules.
-- Require high reasoning effort or higher for every delegated assignment, including read-only work. Use an unpinned route. Keep small, tightly coupled, and unverifiable assignments inline. Use a current general-purpose worker for other substantial non-PDF assignments. Use a specialist only for an explicitly authorized assignment.
-- Extract text, render pages, or run OCR locally for PDFs. Delegate bounded PDF work only to a lighter model whose effective model, effort, and input support have been verified with a non-sensitive sample. Keep other PDFs, uncertain output, and failed checks inline. See the [routing skill](../../skills/smart-routing/SKILL.md#3-live-host-control-verification-and-unified-tiering).
-- New project rules require the routing skill before delegation and the wrap skill at handoff. Existing project-owned rules, notes, and skill versions keep precedence. The installer adds missing copies to both native layouts.
+- Start every project command with tiny, read-only Intake. Use the cheapest verified fast route for routine reads, with Terra preferred when eligible. Verify input support using a harmless sample in the intended format. For task documents with Astra or Sol leading, verify Terra at high reasoning or above. Complex documents require high reasoning or above and verified deep reading across leads. If required document intake fails, defer the affected reading.
+- Head Ants keeps the exact owner-selected lead model. Check the active client's resolved model, effort, input, context, and permissions before dispatch, replacement, or resume. Observe stricter project and host controls. Use the existing unpinned roles, the newest eligible generation for the assignment, and high reasoning or above for substantial or complex implementation.
+- When needed, Sol Assembly combines accepted outputs after the contract and exclusive paths are fixed. Astra QA reviews only this run's diff hunks and minimal test evidence, returning findings with severity and location.
+- Desk Ops uses the cheapest verified fast route for status. Exact Git actions require explicit authorization and lead verification of tests, diff, remote, and branch. A push requires scoped permission and unchanged approved state. No force or escalation.
+- Keep stages in order, at most two workers active, and no nested delegation or provider fallback. Report `BLOCKED` or `UNVERIFIED` where applicable. Keep work inline where the policy allows it. Existing design, video, browser QA, and Founder eligibility still apply.
 
 ## Acceptance
 
-A fresh setup installs the same routing and handoff bundles in both layouts and its project rules reference them. Reapplying setup updates recognized stock routing and preserves custom routing and project rules. The live PDF check records the effective model and effort from host session metadata and confirms the required input using the sample. If the client cannot verify an eligible route, the lead works inline.
+- A fresh setup installs both native copies of the routing and handoff bundles. Project rules reference the routing skill and use the wrap skill at handoff.
+- Reapplying setup updates recognized stock routing and preserves custom routing and project rules. Keep the existing schema-1 and [v1 acceptance gates](efes-v1-release-candidate.md).
+- Validate quick reads, unavailable controls, failed format samples, dirty baselines, output-only review, and denied push in policy fixtures. Record live client checks separately using host metadata and actual command results. Report capability or readiness as `UNVERIFIED` when only a fixture or plan is available.

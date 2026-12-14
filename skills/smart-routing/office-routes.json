@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "workerChecks": ["dispatchable", "sameProvider", "accessVerified", "contextFits", "modelConfirmed", "effortConfirmed", "slotAvailable"],
+  "stages": [
+    { "name": "Intake", "tier": "cheapest-fast", "when": [], "requires": ["readOnly", "inputSupported", "samplePassed"] },
+    { "name": "Assembly", "tier": "Sol", "when": ["outputsToCombine"], "requires": ["contractFrozen", "exclusivePaths", "baselineCaptured"] },
+    { "name": "QA", "tier": "Astra", "when": ["runChanges"], "requires": ["readOnly", "baselineCaptured", "isolatedDiff"] },
+    { "name": "Desk Ops", "tier": "cheapest-fast", "when": ["housekeepingRequested"], "requires": ["scopedPermissions"] }
+  ],
+  "intakeChecks": {
+    "astraOrSolDocument": ["terraConfirmed", "highOrHigher"],
+    "complexDocument": ["highOrHigher", "deepReadVerified"],
+    "video": ["requestedTracksVerified", "timestampsVerified"]
+  },
+  "reviewScope": ["createdThisRun", "changedThisRun"],
+  "pushChecks": ["pushRequested", "exactActionAuthorized", "leadVerifiedTests", "leadVerifiedDiff", "leadVerifiedRemote", "leadVerifiedBranch", "unchangedSinceApproval", "normalPush", "delegatedPermission"]
+}

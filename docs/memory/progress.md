@@ -2,17 +2,13 @@
 
 [Completed sessions](./progress-archive.md)
 
-## 2026-12-12 — Terra reads documents before Astra or Sol
+## 2026-12-15 - Smart Office
 
-Removed the experimental usage gateway and adapter. Updated [Smart Routing](../../skills/smart-routing/SKILL.md), both local native bundles, starter rules and stock upgrades. The default `tests/Test-Efes.ps1` suite passed on PowerShell 7.7 and Windows PowerShell 5.1. Host metadata confirmed Terra at high reasoning for an initial text sample and a separate file handoff. The citations, measured value and missing reading matched the synthetic source.
+[ADR-0023](../architecture/adr/0023-smart-office.md) and the [routing skill](../../skills/smart-routing/SKILL.md) replace the stock effort and small-task defaults. Updated both matching native copies here. No downstream deployment. Windows Codex host metadata confirmed Terra high for Intake, Sol high for Assembly and Astra high for scoped QA. The quick read found the installer declaration. Sol preserved owner lines and an unrelated file in a disposable two-file exercise. QA found missing negative tests, now covered.
 
-Refreshed the local Graphify index incrementally and confirmed that the query for `Update-EfesSkill` matches its definition in `scripts/Apply-Efes.ps1`. Generated files remain local.
+Focused Rules, Update, Upgrades and Safety passed. Full Test-Efes.ps1 passed on PowerShell 7.7 and Windows PowerShell 5.1. Both repeat installs had unchanged trees. Terra high Desk Ops ran only status and cached diff checks. Push was unauthorized and did not run. Media mismatch and mixed-client checks used synthetic inputs. No live media or other-client readiness claim.
 
-Next step: Verify any new input form, including rendered pages, on a harmless sample before sharing real documents. Client-injected attachments may already be visible to the lead.
-
-## 2026-12-10 — Verified PDF routing in the EFES source
-
-Restored the high reasoning floor for all Ants and reserved lighter models for bounded, sample-verified PDF work. Updated the canonical skill, starter rules, and [ADR-0021](../architecture/adr/0021-verified-pdf-routing.md). Added exact prior stock hashes and regression fixtures so future authorized updates can replace the prior stock rules and skill while preserving custom copies. Both Windows PowerShell editions passed the new fresh-install and stock-upgrade checks. Existing managed copies and downstream projects were left in place.
+Next step: Verify each new input format with a harmless sample before real reading. The prior v1 client acceptance gate remains separate.
 
 ## 2026-12-07 — Head Ants & Ants promoted to main EFES task solver
 

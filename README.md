@@ -10,7 +10,7 @@ The existing `v1.0.0` release predates this workflow. The one-paste path uses an
 
 ## What you get
 
-- [Smart Routing](./skills/smart-routing/SKILL.md) keeps Head Ants on the owner's chosen model and coordinates up to two verified workers at high reasoning or above. When Astra or Sol leads, Terra reads task documents first and returns a cited brief. Reading waits if Terra cannot be verified.
+- Smart Office starts each project command with a small read-only Intake attempt and keeps Head Ants on the owner's chosen model. Verified Terra reads task documents at high reasoning or above when Astra or Sol leads. Assembly combines outputs when needed, QA reviews this run's changes, and Desk Ops handles explicitly authorized Git actions. [Smart Routing](./skills/smart-routing/SKILL.md) · [Office route table](./skills/smart-routing/office-routes.json)
 - [Impeccable Design Chief](./skills/design-chief/SKILL.md) shapes interface flows and reviews usability, accessibility, and visual finish.
 - Project rules and `.agents/skills/` for Codex, with a legacy Claude import and skill mirror where compatible.
 - Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).

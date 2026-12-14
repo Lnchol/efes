@@ -31,7 +31,7 @@ For legacy Apply, if `Graphify.Status` is `missing`, offer to install the standa
 ## 3. Start coding with the map
 
 - Open a fresh client session if the current one cached project rules or skills. Start each coding task with the bounded `efes-code-map` query when the map covers the checkout. Use targeted search when Graphify is unavailable or unhelpful.
-- Use `smart-routing` before assigning workers. Verify the newest eligible model generation for the assignment and at least high reasoning effort. Pass source-confirmed file and symbol references. Use `wrap-session` at handoff.
+- Use Smart Routing at the start of every project command. Try a tiny, read-only Intake using the cheapest verified fast route, with Terra preferred when eligible. Apply the document effort and format checks, honor any required deferral, and pass source-confirmed file and symbol references. Follow the stage and Git authorization rules for Assembly, QA, and Desk Ops. Use `wrap-session` at handoff. [Smart Routing](./skills/smart-routing/SKILL.md) · [Office route table](./skills/smart-routing/office-routes.json)
 - Use `smart-routing` for material UI changes, standalone design review, programmatic video, and browser QA. It selects the Chief and relevant advisors with an inline default.
 - For local Superpowers references, load the project skill by name or read its local `SKILL.md`. Use the workflows your client supports.
 

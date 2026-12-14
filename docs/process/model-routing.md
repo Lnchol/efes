@@ -1,29 +1,25 @@
-# Routing subagent work (Head Ants & Ants)
+# Routing subagent work
 
-[Smart Routing](../../skills/smart-routing/SKILL.md) defines EFES's main task solver: **Head Ants** (the single top-level session on the owner's fixed exact model) coordinates at most 2 **Ants** using live active-client controls ([ADR-0020](../architecture/adr/0020-opt-in-ants-collaboration.md)). Head Ants alone selects each Ant's model and effort from live client controls. Role files define access and ownership only.
+The owner chooses the exact model for **Head Ants**, the top-level session. Head Ants keeps that model, chooses worker settings from the active client, checks the evidence, and owns decisions and approvals. Use [Smart Routing](../../skills/smart-routing/SKILL.md) and its [Office route table](../../skills/smart-routing/office-routes.json) for each project command. [ADR-0023](../architecture/adr/0023-smart-office.md) records the current decision.
 
-## Terra document handoff
+## Route by assignment
 
-When Astra or Sol leads, apply [document intake](../../skills/smart-routing/SKILL.md#document-intake-before-triage) before the examples below. Give verified Terra the question and relevant files. Terra reads at high reasoning, then sends a short, cited brief back to the selected lead. The lead handles analysis and delivery. Keep unresolved reading with Terra even if an inline route would otherwise apply.
-
-For example, Terra might report that Table B on page 2 gives panel widths of 9 mm and 12 mm while the third entry is illegible. The lead can compare the two known measurements and ask Terra to recheck the missing value before computing a three-panel mean.
-
-## Examples
-
-| Assignment | Decision |
+| Assignment | Route |
 | --- | --- |
-| Rename a heading or tightly coupled edits | Keep the small or coupled change inline on Head Ants' fixed model. |
-| Substantial independent read-only scan | Use a current general-purpose `code-explorer` at high reasoning or higher when the route can be verified. Keep small scans inline. |
-| Map PDF pages or select a figure with Astra or Sol | Verify Terra using a harmless sample in the same format. Have Terra extract text or render pages and cite the results. Defer the reading if verification fails. |
-| Bounded independent implementation or standard verification | After contract freeze, dispatch `fast-task-executor` (exclusive file ownership) or `validation-runner` on the newest eligible general-purpose tier at `high` effort; run post-Ant scope audit before integrating. |
-| Review a change that can lose project files | Lead inline. Use a verified specialist at high reasoning or higher only with explicit authorization for that assignment. |
-| Shape a substantial UI flow or independently review rendered screens | Apply [Design Chief](../../skills/design-chief/SKILL.md) inline by default. When authorizing a worker, use the same verified non-PDF routing rules. |
-| Active client cannot verify an eligible worker model or required control | Record the blocker. Defer required Terra reading and continue independent work inline. |
+| Locate the rule for a quick heading rename | Start with tiny, read-only Intake. Use the cheapest verified fast route with Terra preferred when eligible. Verify input support with a harmless sample, then ask for the file and line. Head Ants can make the coupled edit inline. |
+| Find a measurement in a task document with Astra or Sol leading | Verify Terra at high reasoning or above and prove input support with a harmless sample in the intended format. Intake returns the value, unit, source location, and any uncertainty. The same effort and sample checks apply to complex documents across leads. Defer the affected reading if the required route fails. |
+| Implement a bounded independent change | Freeze the contract and assign exclusive paths before using a verified build worker at high reasoning or above. Audit those paths before integration. |
+| Combine a confirmed spec and two accepted worker outputs | Use optional Sol Assembly after contract freeze when it adds value. Give it only the accepted material and its exclusive paths. |
+| Review changes in a dirty checkout | Use Astra QA when verified. Supply only this run's diff hunks and minimal test evidence. Ask for findings with severity and location. Head Ants verifies findings and owns integration. |
+| Prepare a requested Git handoff | Use the cheapest verified fast worker for Desk Ops status. An exact Git action requires explicit authorization and Head Ants' verification of tests, diff, remote, and branch. For a push, require scoped permission and confirm the approved state is unchanged. No force or escalation. |
+| Shape a substantial UI flow or review rendered screens | Apply [Design Chief](../../skills/design-chief/SKILL.md) and the existing design and browser routes. Use advisors inline by default. |
 
-## Client checks (live host-control verification)
+Intake comes first. Assembly, QA, and Desk Ops follow in that order where applicable. Keep at most two workers active and prohibit nested delegation. Report blocked work as `BLOCKED` and unverified evidence as `UNVERIFIED`. Continue authorized independent work without substituting providers or bypassing required reads.
 
-- **Codex:** inspect the running worker tool for allowed models and efforts. Use an unpinned role that accepts both settings explicitly. Check worker turn metadata for the resolved model and effort.
-- **Claude Code:** inspect the active agent tool, resolved model aliases, and effort precedence. Stay inline if the required settings cannot be verified. [Claude Code subagent documentation](https://code.claude.com/docs/en/sub-agents)
-- **Antigravity:** inspect the active agent tool. Without effort controls, defer mandatory Terra intake and work inline on other tasks. [Antigravity subagent documentation](https://antigravity.google/docs/subagents)
+## Verify the active client
 
-Use host metadata to verify effective settings. Record those settings and any fallback in the status ledger. Efes relies on the client to apply its dispatch controls.
+- **Codex** exposes worker model and reasoning controls where supported. Use an unpinned role that accepts both settings and check the resolved worker turn metadata.
+- **Claude Code** requires checking the live agent tool, resolved aliases, and effort precedence. [Claude Code subagents](https://code.claude.com/docs/en/sub-agents)
+- **Antigravity** requires checking the live agent tool for model, effort, and permissions. [Antigravity subagents](https://antigravity.google/docs/subagents)
+
+Before dispatch, replacement, or resume, verify effective model and effort, input and context support, and the required permissions. Choose the newest eligible generation for the route within project and host controls. Use the [collaboration guide](../features/ants-collaboration.md) for handoff and evidence examples.

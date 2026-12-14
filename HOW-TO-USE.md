@@ -29,7 +29,9 @@ The existing `v1.0.0` tag is the legacy update baseline. `-Channel stable` is fo
 
 ## Assign work
 
-Use [Smart Routing](./skills/smart-routing/SKILL.md) to coordinate up to two verified workers at high reasoning or higher. With Astra or Sol selected, give the lead a question and paths to the documents. Terra reads them first and sends the lead a brief with citations and uncertainties. If Terra cannot be verified, reading waits. Prefer file paths when possible because some clients include attachments in the lead context automatically.
+Smart Office starts each command with a small read-only Intake attempt. A request like “Find where `Update-EfesSkill` is declared” can use the cheapest verified fast worker, with Terra preferred when eligible. For document work with Astra or Sol selected, give the lead a question and file paths. Verified Terra reads first at high reasoning or above after a harmless sample in the same format, then returns citations and uncertainties. Complex documents need the same sample and effort checks across leads. Reading waits when the required route fails. File paths also help when clients inject attachments into the lead context.
+
+For changes in a dirty checkout, ask QA to review this run's diff hunks and relevant test evidence. Ask Desk Ops for Git status when needed. Authorize the exact Git action separately, including the remote and branch for a push. The lead verifies the tests, diff, remote, and branch before the action. [Smart Routing](./skills/smart-routing/SKILL.md) · [Office route table](./skills/smart-routing/office-routes.json)
 
 For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The lead can run the workflow inline or use Smart Routing to delegate an independent review to a current worker with at least high effort. Reapply Efes to add the skill to an existing project.
 

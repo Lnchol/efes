@@ -126,7 +126,7 @@ try {
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $project "$layout/efes-code-map"))) 'The wrapper is optional and must stay absent under the default policy.'
     }
     $generatedRules = [IO.File]::ReadAllText((Join-Path $project 'AGENTS.md'))
-    Assert-True ($generatedRules.Length -lt 1700 -and $generatedRules -match 'policyExcludedComponents' -and
+    Assert-True ([Text.Encoding]::UTF8.GetByteCount($generatedRules) -lt 1700 -and $generatedRules -match 'Smart Office Intake' -and $generatedRules -match 'policyExcludedComponents' -and
         $generatedRules -notmatch 'Query-CodeMap' -and ([IO.File]::ReadAllText((Join-Path $project 'CLAUDE.md'))).Trim() -ceq '@AGENTS.md') 'Generated rules must be compact, respect selection, and keep one shared startup rule.'
     $config = Get-Content -LiteralPath (Join-Path $project 'docs/memory/project.json') -Raw | ConvertFrom-Json
     $context = [IO.File]::ReadAllText((Join-Path $project 'docs/memory/context.md'))

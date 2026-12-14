@@ -55,8 +55,8 @@ try {
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
     Assert-True ($routingText -match '## Head Ants & Ants \(main EFES task solver\)' -and $routingText -notmatch '## Opt-in Ants collaboration') 'Smart Routing must expose one unified Head Ants & Ants main-solver section without split-brain opt-in duplication.'
     Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must preserve the ownership, coordination, and verification gates without pinning a model.'
-    Assert-True ($routingText -match 'at least high reasoning for every worker, including read-only work' -and $routingText -match 'effort is unexposed.*stay inline' -and $routingText -notmatch 'low effort|host-default') 'All workers must use explicitly verified high or higher reasoning, with inline fallback.'
     Assert-True ($routingText -match 'effective model, reasoning level, and input support.*non-sensitive sample' -and $routingText -match 'Other lead models.*bounded PDF') 'Keep the sample check and the bounded PDF route for other leads.'
+    & (Join-Path $PSScriptRoot 'Test-SmartOffice.ps1') -Project $fresh
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
     $navText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/efficient-codebase-navigation/SKILL.md'))
@@ -65,7 +65,7 @@ try {
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
-    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'high\+ reasoning for every worker' -and $rules -match 'Astra or Sol.*Terra.*first.*defer') 'Fresh instructions must route document intake to Terra before the selected lead.'
+    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'every project command.*Smart Office Intake' -and $rules -match 'Astra or Sol.*Terra.*first.*defer') 'Fresh instructions must route document intake to Terra before the selected lead.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
@@ -589,6 +589,16 @@ try {
     Assert-True ((Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and (Get-FileHash (Join-Path $advisorUpgrade 'AGENTS.md')).Hash -eq $expectedAntsRules) 'Terra upgrade must match a fresh install.'
     Write-Output 'PASS Terra document intake upgrades previous stock rules and skill'
 
+    Copy-Item (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-office.md') $priorRouter -Force
+    Copy-Item (Join-Path $PSScriptRoot 'fixtures/project-rules-before-office.md') (Join-Path $advisorUpgrade 'AGENTS.md') -Force
+    [IO.File]::Delete((Join-Path (Split-Path $priorRouter) 'office-routes.json'))
+    $officeUpgrade = & $apply -Path $advisorUpgrade
+    Assert-True ($officeUpgrade.Updated -contains '.agents/skills/smart-routing' -and $officeUpgrade.Updated -contains 'AGENTS.md') 'Upgrade Terra stock to Smart Office.'
+    Assert-True ((Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and (Get-FileHash (Join-Path $advisorUpgrade 'AGENTS.md')).Hash -eq $expectedAntsRules) 'Office upgrade must match fresh rules and routing.'
+    & (Join-Path $PSScriptRoot 'Test-SmartOffice.ps1') -Project $advisorUpgrade
+    $officeAgain = & $apply -Path $advisorUpgrade
+    Assert-True ($officeAgain.Updated.Count -eq 0 -and $officeAgain.Added.Count -eq 0 -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Second upgrade must preserve custom work without writes.'
+
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {
         $reserved = Join-Path $blockedMapUpgrade "$native/skills/efes-code-map"
@@ -638,7 +648,7 @@ try {
     $upgraded = & $apply -Path $upgrade
     Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore Graphify startup rules for a recognized starter that previously lacked the query helper.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
-    Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to use high reasoning or higher for every worker.'
+    Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to Smart Office.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/wrap-session') 'Update the known previous wrap-session skill to include task checkpoints.'
     $currentRoutingHash = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
     foreach ($file in @($oldRouting, $priorChiefRouting)) {
