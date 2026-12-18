@@ -2,6 +2,7 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- [ADR-0026](../architecture/adr/0026-evren-worker.md) records the opt-in EVREN worker, scoped approval, and the provider evidence required before live use.
 - [ADR-0025](../architecture/adr/0025-project-skill-selection.md) keeps the optional shortlist in existing project context and gives Head Ants task-level selection through Smart Routing.
 - [ADR-0023](../architecture/adr/0023-smart-office.md) replaces earlier stock effort and inline defaults with Smart Office Intake on every command and conditional Assembly, QA and Desk Ops. Keep high+ for complex documents and Terra first reads under Astra or Sol.
 

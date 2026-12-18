@@ -2,6 +2,12 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-18 - Disabled EVREN worker
+
+Added the [EVREN text worker](../features/evren-worker.md) with scoped approval, short-window quota checks, and mocked request and billing safeguards. All 11 offline Rust tests, formatting and Clippy checks, and the PowerShell 7 EFES Core suite passed. No provider request ran.
+
+Next step: Keep live use blocked pending verified provider terms, account-level no-paid controls, and a separately approved synthetic pilot.
+
 ## 2026-12-18 - Project skill selection
 
 Added [project skill selection](../features/skill-selection.md) to Smart Routing and kept the shortlist in project context. Both PowerShell editions passed the default starter suite, including fresh and mid-project setup, repeat apply, stock routing upgrade, Founder routing, and Smart Office fixtures. The Codex startup preview showed identical skill metadata before and after the change. The live comparison was blocked at launch.
