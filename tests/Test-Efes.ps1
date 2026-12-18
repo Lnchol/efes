@@ -49,6 +49,12 @@ try {
     Assert-True ((Test-Path -LiteralPath $chief -PathType Leaf) -and (Test-Path -LiteralPath $chiefClaude -PathType Leaf)) 'A fresh project must install Design Chief in both native skill layouts.'
     Assert-True ((Get-FileHash -LiteralPath $chief).Hash -eq (Get-FileHash -LiteralPath $chiefClaude).Hash) 'Design Chief must have the same workflow in both layouts.'
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
+    $selection = [regex]::Match($routingText, '(?ms)^## Project skill selection\r?\n(.+?)^## Design and validation').Groups[1].Value
+    Assert-True ($selection -match 'Head Ants owns selection' -and $selection -match 'native discovery or local frontmatter' -and
+        $selection -match 'docs/memory/context.md' -and $selection -match 'Reuse it on resume' -and
+        $selection -match 'task may need a skill outside the list' -and
+        $selection -match '\*\*Required\*\*' -and $selection -match '\*\*On demand\*\*' -and $selection -match '\*\*Skipped\*\*' -and
+        $selection -match 'excludedComponents.*policyExcludedComponents') 'The installed policy must distinguish required guidance from task-selected bodies and honor existing exclusions.'
     Assert-True ($routingText -match 'Astra or Sol' -and $routingText -match 'Terra.*high reasoning' -and $routingText -match 'fork_turns="none"') 'Require verified Terra intake with a narrow worker context.'
     Assert-True ($routingText -match 'before triage' -and $routingText -match 'even for a single page' -and $routingText -match 'Never use Astra or Sol for the first read' -and $routingText -match 'defer the affected reading') 'Document intake must override small-task and failure fallbacks.'
     Assert-True ($routingText -match 'page, section, slide or cell' -and $routingText -match 'uncertainties' -and $routingText -match 'After handoff') 'Require a cited handoff before analysis.'
@@ -69,9 +75,11 @@ try {
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
+    $contextWithShortlist = $context + "`n## Optional skills`n`n- webapp-testing if a browser interface is added.`n"
+    [IO.File]::WriteAllText((Join-Path $fresh 'docs/memory/context.md'), $contextWithShortlist)
     $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
     Assert-True ($again.Added.Count -eq 0 -and $again.Updated.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
-    Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'docs/memory/context.md') -Raw) -eq $context) 'Setup replaced the handoff on a repeat run.'
+    Assert-True (([IO.File]::ReadAllText((Join-Path $fresh 'docs/memory/context.md'))) -ceq $contextWithShortlist) 'Setup must preserve the handoff and its shortlist on a repeat run.'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $fresh 'docs/process/efes-dev-policy.md'))) 'Downstream projects must not receive EFES-only dev policy.'
     Assert-True ($rules -notmatch 'efes-dev-policy|EFES-only evaluation budget|evaluation-budget') 'Downstream AGENTS.md must not inherit EFES-only evaluation budget.'
     foreach ($layout in @('.agents/skills', '.claude/skills')) {
@@ -598,6 +606,13 @@ try {
     & (Join-Path $PSScriptRoot 'Test-SmartOffice.ps1') -Project $advisorUpgrade
     $officeAgain = & $apply -Path $advisorUpgrade
     Assert-True ($officeAgain.Updated.Count -eq 0 -and $officeAgain.Added.Count -eq 0 -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Second upgrade must preserve custom work without writes.'
+
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $priorRouter -Force
+    $selectionUpgrade = & $apply -Path $advisorUpgrade
+    Assert-True ($selectionUpgrade.Updated -contains '.agents/skills/smart-routing' -and
+        (Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and
+        [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Upgrade the previous stock router while preserving custom guidance.'
+    Write-Output 'PASS project skill selection upgrades the prior stock router'
 
     $blockedMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'design upgrade without map')).FullName
     foreach ($native in '.agents', '.claude') {

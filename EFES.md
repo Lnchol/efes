@@ -20,6 +20,8 @@ Run the helper from a reviewed [Efes checkout](https://github.com/Lnchol/efes). 
 
 The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Source`, `UpdatePlan`, `Transaction`, `Graphify`, and `Map`, and records installed EFES metadata in `docs/efes/manifest.json`. Legacy Apply activates the Graphify startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills. See [self-update.md](./docs/features/self-update.md) for dry-run plans, exclusions, and rollback.
 
+After applying EFES to a fresh or existing project, follow [Project skill selection](./skills/smart-routing/SKILL.md#project-skill-selection) from the installed Smart Routing skill to build the optional shortlist in the project handoff. Keep existing project instructions and context.
+
 ## 2. Select Graphify explicitly
 
 The Windows Codex v1 bootstrap leaves Graphify off by default. Use the [profile policy](./docs/features/project-bootstrap.md#profile-and-installed-wiring) to select the local wrapper and probe an existing CLI. Build the map separately when needed.

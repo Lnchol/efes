@@ -131,6 +131,8 @@ try {
     $config = Get-Content -LiteralPath (Join-Path $project 'docs/memory/project.json') -Raw | ConvertFrom-Json
     $context = [IO.File]::ReadAllText((Join-Path $project 'docs/memory/context.md'))
     Assert-True ($context.Contains($goal) -and $config.intent -ceq $profile -and -not (Test-Path -LiteralPath (Join-Path $project 'scripts/Apply-Efes.ps1'))) 'The entry point must treat the goal and profile as data and stage the installer outside the target.'
+    $routerText = [IO.File]::ReadAllText((Join-Path $project '.agents/skills/smart-routing/SKILL.md'))
+    Assert-True ($routerText -match '(?m)^## Project skill selection\r?$' -and $context -notmatch '## Optional skills') 'Bootstrap must install the selection guidance and leave shortlist selection to Head Ants.'
     $receiptPath = Join-Path $project 'docs/efes/manifest.json'
     $receiptBefore = (Get-FileHash -LiteralPath $receiptPath).Hash
     $installedProject = Get-FixtureFileSnapshot $project
@@ -187,7 +189,7 @@ try {
         'AGENTS.md' = "# Host rules`r`nKeep our release checklist.`r`n"
         'CLAUDE.md' = "Use the host review notes.`r`n"
         'docs/memory/project.json' = '{"schemaVersion":1,"intent":"external_user_product","founder":{"enabled":true}}'
-        'docs/memory/context.md' = "# Existing handoff`r`nProject-specific goal.`r`n"
+        'docs/memory/context.md' = "# Existing handoff`r`nProject-specific goal.`r`n`r`n## Optional skills`r`n`r`n- webapp-testing for the customer portal.`r`n"
         '.agents/skills/founder/SKILL.md' = 'Project-owned Founder notes.'
         '.agents/skills/remotion-best-practices/SKILL.md' = 'Project-owned video notes.'
     }

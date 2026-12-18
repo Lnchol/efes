@@ -36,7 +36,17 @@ Every project command, even a quick lookup, starts with a tiny read-only Intake 
 
 Use one note per stage: `stage / access / verified model and effort | requested outcome | owned paths | cited evidence | changed files | commands and results | blockers | next action`. Mark skipped stages and reasons briefly. **Reported-until-Verified** means require exact command, exit code and relevant verbatim pass/fail lines or recheck independently. Allow **at most 1 escalation per subtask** including a targeted intake retry. Keep notes in the lead turn, using an existing wrap-session checkpoint only on pause. No raw dumps, token telemetry or estimated savings.
 
-When selecting advisors, read only the `profile` of `docs/efes/manifest.json` if present. Skip a role whose `skill:<role>` ID is in `excludedComponents` or `policyExcludedComponents`, including cached or global copies. Report selected roles that are unavailable.
+## Project skill selection
+
+Head Ants owns selection in the current turn. At first setup, including adoption mid-project, review the project brief, current request, applicable rules, and compact metadata for plausible skills. Use IDs and descriptions from native discovery or local frontmatter, and relevant triggers and declared dependencies from the existing metadata and route tables. Treat missing metadata as unspecified. Use metadata to decide relevance before opening an optional skill body.
+
+Record a short `## Optional skills` list in `docs/memory/context.md` with each likely skill ID and one reason. Reuse it on resume. Revisit it when scope, project intent, relevant rules, or user preferences materially change. A task may need a skill outside the list. Preserve existing context and user choices.
+
+- **Required** instructions apply at their existing entry points. Project and host rules, safety, approvals, and verification still govern. Head Ants and Ants operate under the orchestration rules above for every task.
+- **On demand** means open the selected optional skill body when the current task needs it, then read the references that task needs. Honor explicit scoped requests and opt-outs within the applicable rules and project gates.
+- **Skipped** skills stay installed. Leave host preferences as set by the user. For EFES internal work and unrelated coding, skip Founder and its references. See the Founder advisory below for eligible work and explicit requests.
+
+When selecting an optional EFES skill, read only the `profile` of `docs/efes/manifest.json` if present. Skip IDs in `excludedComponents` or `policyExcludedComponents`, including cached or global copies. Report selected skills that are unavailable. Host discovery can supply metadata before selection, and a resumed context may already contain skill instructions.
 
 ## Design and validation
 

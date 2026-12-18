@@ -124,6 +124,8 @@ Codex supplies `$project`, `$reviewedCommit`, `$goal`, and `$profile` as data in
 
 The launcher checks for the Codex shell's `CODEX_THREAD_ID`, Windows PowerShell, Git, the target root, and source access. It fetches the approved Git object before executing the extracted installer. `Apply-Efes.ps1` validates the project intent and checks root write access with an exclusive delete-on-close file when Apply or recovery first needs to change the project. An unchanged rerun skips the write check and leaves the project untouched. Compatible additions and existing-file conflicts use the regular Apply transaction. A blocked preflight throws a PowerShell error. The launcher reports the [readiness outcome](project-readiness.md) separately from the installation and its conflicts.
 
+After a successful Apply, use the installed Smart Routing skill's [Project skill selection](../../skills/smart-routing/SKILL.md#project-skill-selection) section to build the project shortlist. If readiness requires a fresh chat, carry the project goal and the current request into that chat. Preserve the project's existing instructions and handoff.
+
 ## Profile and installed wiring
 
 | Selection | Installed and wired |

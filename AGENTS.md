@@ -28,6 +28,8 @@ Read at start: (1) `AGENTS.md`, (2) `docs/memory/context.md`, (3) `docs/memory/p
 
 ## 4. Tech stack
 
+Use Rust for new implementation, automation and tests wherever feasible. Preserve required browser code, host tooling and existing platform entry points. Do not introduce a Python requirement or run Python unless an explicitly approved Vercel–GitHub connection genuinely requires it. Keep publishing manual unless the owner explicitly requests automation.
+
 PowerShell (7 and 5.1) for setup/tests, Markdown for rules/skills/handoff, optional local Graphify index ([stack.md](./docs/architecture/stack.md)).
 
 ## 5. Repo map

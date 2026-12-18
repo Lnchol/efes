@@ -2,6 +2,13 @@
 
 Efes is a starter for new and existing projects with task-based routing to current subagents. `EFES.md` is the entry point. The PowerShell helper adds project notes, rules, and native skills while retaining existing files. The optional project interview and agent templates remain available for teams that need them.
 
+## Optional skills
+
+- `starter-check` for diagnosing starter installation and readiness.
+- `efes-code-map` for Graphify setup or index recovery.
+
+## Project notes
+
 - [Smart Office](../../skills/smart-routing/SKILL.md) starts every command with Intake. Keep the exact lead and up to two verified workers. Use Assembly, QA and Desk Ops as needed. See [ADR-0023](../architecture/adr/0023-smart-office.md) for effort and document gates.
 - Use `smart-routing` for material UI changes, standalone design review, programmatic video, browser QA, and eligible Founder product/user reviews. The [design route table](../../skills/smart-routing/design-routes.json) selects the Chief and design advisors; [founder-routes.json](../../skills/smart-routing/founder-routes.json) gates the optional [Founder skill](../../skills/founder/SKILL.md) by `docs/memory/project.json` (disabled for EFES itself via `personal_internal`). Apply roles inline by default. Assess design readiness by clarity, accessibility, and professional finish, using rendered evidence when available.
 - Project skill sources live under `skills/`. Superpowers is pinned to v7.0.2. Apply the helper to generate native copies.

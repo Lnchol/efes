@@ -11,6 +11,8 @@ point here; if the ritual changes, change it here.
 3. Read `docs/memory/progress.md` — what's done / in progress / next.
 Then read relevant decisions or archived progress only when the task needs them.
 
+Reuse the optional skill shortlist in project context when resuming. Follow [Project skill selection](../../skills/smart-routing/SKILL.md#project-skill-selection) when the task or relevant project context changes.
+
 ## During the session
 
 - Follow the `workflow.md` loop: READ → SPEC → TEST → PLAN → BUILD → VERIFY → RECORD → COMMIT.

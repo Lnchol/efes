@@ -2,6 +2,16 @@
 
 [Completed sessions](./progress-archive.md)
 
+## 2026-12-18 - Project skill selection
+
+Added [project skill selection](../features/skill-selection.md) to Smart Routing and kept the shortlist in project context. Both PowerShell editions passed the default starter suite, including fresh and mid-project setup, repeat apply, stock routing upgrade, Founder routing, and Smart Office fixtures. The Codex startup preview showed identical skill metadata before and after the change. The live comparison was blocked at launch.
+
+Next step: Keep the change local pending separate rollout approval. Live skill activation, Ant dispatch, and token usage remain unverified.
+
+## 2026-12-18 - Rust defaults
+
+Use Rust where feasible for new work in EFES and its project template. Keep existing host entry points. Publishing stays manual by default. No downstream rollout.
+
 ## 2026-12-15 - Smart Office
 
 [ADR-0023](../architecture/adr/0023-smart-office.md) and the [routing skill](../../skills/smart-routing/SKILL.md) replace the stock effort and small-task defaults. Updated both matching native copies here. No downstream deployment. Windows Codex host metadata confirmed Terra high for Intake, Sol high for Assembly and Astra high for scoped QA. The quick read found the installer declaration. Sol preserved owner lines and an unrelated file in a disposable two-file exercise. QA found missing negative tests, now covered.

@@ -47,7 +47,7 @@ is not.
 
 - **Pick a runner in Phase 1.** Every project configures a stack-appropriate test
   runner before feature work starts — e.g. `{{TEST_RUNNER}}` _(Vitest/Jest for
-  JS-TS, pytest for Python, `go test` for Go, etc.)_. Wire its command into
+  JS-TS, `cargo test` for Rust, `go test` for Go, etc.)_. Wire its command into
   `AGENTS.md` §6 and `.github/workflows/ci.yml`.
 - **Test-first in the spec lane.** Write a failing test (or executable acceptance
   check) before the code that satisfies it; in the vibe lane, the test may follow
