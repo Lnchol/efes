@@ -14,6 +14,6 @@ On the first prompt each local day, the session helper checks efesmap. Use `& '.
 
 Use Rust wherever feasible. Only use Python if essential for an approved Vercel-GitHub connection. Publish manually unless explicitly directed otherwise.
 
-Keep client customization metadata (skills, subagents, MCP) at or below 85% of the host token budget (<= 17,000 / 20,000 tokens). Install only project-required skills locally (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, avoid duplicate loose global skills, and retire obsolete plugins (such as Netlify or Graphify).
+Keep client customization metadata (skills, subagents, MCP) at or below 85% of the host token budget (<= 17,000 / 20,000 tokens). Install only project-required skills locally (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, avoid duplicate loose global skills, and retire obsolete plugins (such as Netlify or Graphify). `Start-Session.ps1` runs `Check-SkillBudget.ps1` automatically every 5 commits (run with `-Force` anytime).
 
 Preserve existing files and local changes. Keep secrets and generated outputs out of commits. Commit or push only when asked.

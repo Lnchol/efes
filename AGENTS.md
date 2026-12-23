@@ -19,7 +19,7 @@ Read at start: (1) `AGENTS.md`, (2) `docs/memory/context.md`, (3) `docs/memory/p
 - Single source of truth: this file; thin wrappers elsewhere.
 - Spec & ADR: start features in `docs/features/<name>.md`; record decisions in `docs/architecture/adr/`.
 - Boundaries & quality: vendors behind adapters; no cross-domain imports; shared contracts in one place; "why" comments only. Follow [conventions.md](./docs/process/conventions.md), [definition-of-done.md](./docs/process/definition-of-done.md), [security.md](./docs/process/security.md) ([SECURITY.md](./SECURITY.md)), and [workflow.md](./docs/process/workflow.md).
-- Customization token budget: keep client customization metadata (skills, subagents, MCP) at or below 85% of the host token budget (<= 17,000 / 20,000 tokens). Install only project-required skills locally (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, avoid duplicate loose global skills, and retire obsolete plugins (such as Netlify or Graphify).
+- Customization token budget: keep client customization metadata (skills, subagents, MCP) at or below 85% of the host token budget (<= 17,000 / 20,000 tokens). Install only project-required skills locally (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, avoid duplicate loose global skills, and retire obsolete plugins (such as Netlify or Graphify). `Start-Session.ps1` runs `Check-SkillBudget.ps1` automatically every 5 commits (run with `-Force` anytime).
 
 ### NEVER
 
