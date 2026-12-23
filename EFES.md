@@ -1,36 +1,28 @@
-# Apply Efes
+# Install EFES with an agent
 
-Start in the target project. Read its current rules and inspect its files. If the goal is unclear, ask one question about the intended outcome.
+Open the **target project** in your coding assistant. Use a separate, reviewed checkout of EFES. If you need one, follow [Get the starter once](./README.md#1-get-the-starter-once).
 
-## 1. Set up the project
+## Copy this prompt
 
-Windows Codex is the first acceptance target for the [one-line pinned bootstrap](./docs/features/project-bootstrap.md). It stages the reviewed installer temporarily and passes the project goal as data. Check the [prerequisites and trial outcome](./HOW-TO-USE.md#set-up-a-project) before using it.
+Replace the goal and adjust the starter path if needed.
 
-### Apply from a reviewed checkout
+```text
+Set up EFES in the project I have open. My reviewed EFES checkout is
+$HOME/efes-starter. My goal is to build a notes app that works offline.
 
-Run the helper from a reviewed [Efes checkout](https://github.com/Lnchol/efes). Pass the folder the user opened and their goal as data. For each custom `AGENTS.md` or `CLAUDE.md` that can accept the efesmap rule or import without conflict, pass the file name in `-AdoptRules`. If an equivalent rule already works, keep it. When a custom policy conflicts or its intent is unclear, leave it in place and report the conflict.
-
-```powershell
-& '<Efes folder>/scripts/Apply-Efes.ps1' -Path '<target project folder>' -Goal '<project goal>'
-# Optional: -ProjectIntent commercial_product|external_user_product|personal_internal|unknown
-# Legacy update preview: -Channel stable -DryRun
-# Approved update check: -Ref <reviewed-tag> -ExpectedCommit <full-sha> -Mode Check
-# If both existing instructions are compatible, append -AdoptRules AGENTS.md,CLAUDE.md.
+Read the target's existing instructions and inspect its Git status if applicable.
+Follow EFES.md in the starter. Preview the changes first. Preserve my rules,
+skills and uncommitted work. Apply compatible changes, verify the installation,
+then summarize what changed and flag anything that needs my decision.
+Do not commit, push or publish.
 ```
 
-The helper returns `Added`, `Updated`, `Preserved`, `Conflicts`, `Source`, `UpdatePlan`, `Transaction`, and `Map`, and records installed EFES metadata in `docs/efes/manifest.json`. Legacy Apply activates the efesmap startup rule when at least one compatible native query bundle is available. If Git state cannot be read, fix that before applying Efes. Inspect the actual changes and respect existing handoff and customized skills. See [self-update.md](./docs/features/self-update.md) for dry-run plans, exclusions, and rollback.
+## Instructions for the agent
 
-After applying EFES to a fresh or existing project, follow [Project skill selection](./skills/smart-routing/SKILL.md#project-skill-selection) from the installed Smart Routing skill to build the optional shortlist in the project handoff. Keep existing project instructions and context.
+1. Resolve the starter and project to separate directories. Confirm the target is the intended project root. If the goal is missing, ask for it.
+2. Follow the [preview and apply commands](./README.md#3-preview-the-changes) with the actual paths and literal goal. Inspect `UpdatePlan.Items` and `Conflicts`. Stop on an error or incompatible plan.
+3. Preserve custom instructions. Only use `-AdoptRules` for explicitly requested, compatible changes after reviewing the affected files. See [existing projects](./HOW-TO-USE.md#existing-projects).
+4. Check the result, inspect the manifest and review changed files, including untracked files. Report preserved conflicts separately. Installation alone cannot confirm which skills the running client discovered.
+5. Keep existing project context. Use [project skill selection](./skills/smart-routing/SKILL.md#project-skill-selection) for an optional shortlist. Suggest a fresh session if the client cached old rules.
 
-## 2. Install efesmap
-
-Run `./scripts/Install-EfesMap.ps1` in the trusted starter. Use the daily wrapper from the project root.
-
-## 3. Start coding with the map
-
-- Open a fresh client session if the current one cached project rules or skills. Use the bounded `efes-code-map` query when the map covers the checkout. Use targeted search when efesmap is unavailable or unhelpful.
-The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
-- Use `smart-routing` for material UI changes, standalone design review, programmatic video, and browser QA. It selects the Chief and relevant advisors with an inline default.
-- For local Superpowers references, load the project skill by name or read its local `SKILL.md`. Use the workflows your client supports.
-
-The [project interview](./docs/process/project-interview.md) is a reference for choices that arise. See the [efesmap contract](./docs/features/efesmap.md) for the rollout checks.
+The [optional code index](./HOW-TO-USE.md#optional-code-index) can be installed later. Use direct source search when it is unavailable.

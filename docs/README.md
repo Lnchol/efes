@@ -1,34 +1,31 @@
-# Documentation map
+# EFES documentation
 
-Who writes what:
+To install EFES in another project, use the [quick start](../README.md#quick-start) or [agent prompt](../EFES.md). For an existing installation, see [daily use and recovery](../HOW-TO-USE.md).
 
-- **Humans** author `product/`, `architecture/` (incl. ADRs), `design/`,
-  `process/`.
-- **Agents** write `memory/` every session, and add ADRs + feature specs as work
-  demands.
+## Develop EFES
 
-| Path                     | Purpose                                          |
-| ------------------------ | ------------------------------------------------ |
-| `product/vision.md`      | Why it exists, who it serves, differentiation.   |
-| `product/roadmap.md`     | Living, phase-based plan.                         |
-| `architecture/overview.md` | System architecture + diagram.                 |
-| `architecture/repo-map.md` | Entry points, boundaries, exclusions, and map maintenance. |
-| `architecture/stack.md`  | Locked tech stack + versions.                    |
-| `architecture/adr/`      | One Architecture Decision Record per decision.   |
-| `design/`                | Design system (only if there is a UI).           |
-| `process/workflow.md`    | The two lanes (vibe / spec) + shared invariants. |
-| `process/conventions.md` | Naming / API shape / logging / errors / commits. |
-| `process/security.md`    | Secrets, authz, input, dependencies, disclosure. |
-| `process/definition-of-done.md` | Quality gates.                            |
-| `process/automation.md`  | CI + hooks that enforce the gate.                |
-| `process/ai-session-protocol.md` | Start/end-of-session ritual.             |
-| `process/model-routing.md` | Applying task-assessed model/effort and delegation policy. |
-| `process/efes-dev-policy.md` | EFES-only research-first development and evaluation budget (not exported downstream). |
-| `features/design-advisor-routing.md` | Design routing, source provenance, and evaluation. |
-| `features/founder-skill.md` | Founder eligibility, routing, guardrails, worked samples, and context overhead. |
-| `features/efesmap.md` | Local Rust `efesmap` indexing, hybrid checkpoints, and recovery. |
-| `features/self-update.md` | Smart version control, upstream resolution, 3-way manifest diff, dry-run, and transactional rollback. |
-| `features/ants-collaboration.md` | Opt-in Ants collaboration coordinated by Head Ants, model-ownership split, narrow briefs, and review scenarios. |
-| `features/_template.md`  | Spec-before-code template.                       |
-| `memory/`                | Living state: progress · context · decisions.    |
-| `../skills/`             | Portable, tool-agnostic `SKILL.md` capabilities. |
+Start with the [repository rules](../AGENTS.md) and [code map](./architecture/repo-map.md). Edit the source files in this checkout. The installer generates client copies in target projects.
+
+| Change | Source | Check |
+| --- | --- | --- |
+| Setup and project instructions | [Installer](../scripts/Apply-Efes.ps1) · [Templates](../templates/project/) | `Core`, `Rules` |
+| Pinned installation and readiness | [Bootstrap](./features/project-bootstrap.md) · [Readiness](./features/project-readiness.md) | `Bootstrap` |
+| Updates and file preservation | [Update logic](../scripts/EfesUpdate.ps1) · [Recovery](./features/self-update.md) | `Update`, `Safety` |
+| Skills and task routing | [Skill sources](../skills/) · [Selection](./features/skill-selection.md) | [Design](./features/design-advisor-routing.md) or [Founder](./features/founder-skill.md) |
+| Code indexing | [Rust source](../tools/efesmap/) · [Indexing guide](./features/efesmap.md) | `EfesMap` |
+
+Run a focused check from the EFES root. Replace `Core` with the relevant scope. Omit `-Scope Core` for the full starter suite.
+
+```powershell
+& ./tests/Test-Efes.ps1 -Scope Core
+```
+
+See the [validation policy](./process/efes-dev-policy.md) for when to run each check and [CI workflow](../.github/workflows/ci.yml) for the Windows test matrix.
+
+## Reference
+
+- **Product** — [Vision](./product/vision.md) · [Roadmap](./product/roadmap.md) · [Starter specification](./features/universal-project-starter.md)
+- **Architecture** — [Overview](./architecture/overview.md) · [Stack](./architecture/stack.md) · [Decisions](./architecture/adr/)
+- **Contributing** — [Workflow](./process/workflow.md) · [Conventions](./process/conventions.md) · [Security](./process/security.md) · [Definition of done](./process/definition-of-done.md)
+- **Agent sessions** — [Session protocol](./process/ai-session-protocol.md) · [Model routing](./process/model-routing.md) · [Project context](./memory/context.md) · [Progress](./memory/progress.md)
+- **History** — [Changelog](../CHANGELOG.md) · [Windows bootstrap trials](./features/project-bootstrap-client-acceptance.md)

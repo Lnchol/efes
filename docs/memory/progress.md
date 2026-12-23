@@ -2,11 +2,15 @@
 
 [Completed sessions and prior open items](./progress-archive.md)
 
+## 2026-12-23 - Project setup documentation
+
+The README now leads with a local checkout, preview and apply. EFES.md provides the agent prompt. HOW-TO-USE.md covers conflicts, maintenance and the historical pinned trial. Tested the quick start with a fresh clone, an empty folder and an existing Git project with custom rules.
+
 ## 2026-12-23 - Windows CI repair
 
 Shortened the starter rules to retain the 2,400-byte bootstrap limit. Checkpoint and map helpers now select the first Git executable on PATH. The continuity test reads the checkpoint separately from map diagnostics and budget reports.
 
-The full Test-Efes.ps1 suite passed locally on PowerShell 7 and Windows PowerShell 5.1. A separate continuity test passed with the native mapper unavailable. Hosted verification awaits a push.
+The full Test-Efes.ps1 suite passed locally on PowerShell 7 and Windows PowerShell 5.1. A separate continuity test passed with the native mapper unavailable. [Hosted CI](https://github.com/Lnchol/efes/actions/runs/51370506783) passed on both shells at `d00e143`.
 
 ## 2026-12-23 - EFES v2.0.0 release
 

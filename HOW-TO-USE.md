@@ -1,6 +1,69 @@
-# How to use Efes
+# Using EFES
 
 ## Set up a project
+
+Choose the [PowerShell quick start](./README.md#quick-start) or [give your agent the setup prompt](./EFES.md). Both use the same local installer. Keep the starter checkout separate so you can reuse it across projects.
+
+## Existing projects
+
+A preview can show `planned` alongside conflicts. Check the component ID, state and action. For example, `instructions:AGENTS.md` with `unknown` and `preserve` means EFES found rules it does not own.
+
+- **Keep your rules** by running the standard apply command. EFES can install compatible files while leaving conflicts in place. Check `$result.Conflicts` even if the status says `ok`.
+- **Merge instructions** by comparing your rules with the [starter template](./templates/project/AGENTS.md). Keep your own project policies. If you want EFES to add compatible startup guidance, use `-AdoptRules AGENTS.md` on the apply command. Review the diff afterward.
+- **Keep your handoff** if you already have project notes. Check the goal in `docs/memory/context.md` yourself. Existing notes may take precedence over `-Goal`.
+- **Choose a project type** by passing the same `-ProjectIntent` to preview and apply. Options are `unknown` (default), `personal_internal`, `commercial_product` and `external_user_product`. See [Founder eligibility](./docs/features/founder-skill.md).
+
+## Project files
+
+| In your project | What to use it for |
+| --- | --- |
+| `AGENTS.md` | Shared project rules and session startup |
+| `CLAUDE.md` | Claude Code import where compatible |
+| `.agents/skills/` and `.claude/skills/` | Local skill instructions for supported clients |
+| `docs/memory/context.md` | Project goal and lasting constraints |
+| `docs/memory/progress.md` | Recent work, open issues and next action |
+| `docs/memory/decisions.md` | Decisions worth carrying into future sessions |
+| `docs/efes/manifest.json` | Installed components, versions and exclusions |
+
+### Assign work
+
+Ask for a concrete outcome and a way to verify it. For example, “Add a search box to the notes list. Test empty queries and keyboard navigation.” For a design review, try “Use design-chief to review the settings flow.”
+
+### Resume work
+
+At the end of a session, ask the agent to record what changed, what passed and what remains. In a new session, say “Read the project handoff, check the current files and continue with the next action.”
+
+If skills are missing, reopen the project in a fresh session. Check the installed skill folders and manifest exclusions. Use [starter-check](./skills/starter-check/SKILL.md) if available.
+
+## Optional code index
+
+With Rust and Cargo installed, run this once using the quick-start variables. Then refresh from the target project.
+
+```powershell
+& (Join-Path $efes 'scripts/Install-EfesMap.ps1')
+& (Join-Path $project '.agents/skills/efes-code-map/Update-CodeMap.ps1') -Daily -Path $project
+```
+
+If the wrapper is excluded or the binary is unavailable, use source search. See [efesmap setup and recovery](./docs/features/efesmap.md).
+
+## Updates and recovery
+
+Review the new EFES checkout, then repeat the [preview and apply steps](./README.md#3-preview-the-changes) for the same project. Inspect locally modified files before applying. Keep the manifest and any recovery backup.
+
+If `$result.Transaction.Backup` contains a path, preview the restore before deciding whether to undo the installation.
+
+```powershell
+$backup = $result.Transaction.Backup
+if ($backup) {
+    & (Join-Path $efes 'scripts/Restore-Efes.ps1') -Path $project -Backup $backup
+}
+```
+
+Check the reported project root and file count. Add `-Apply` to the restore command only when you intend to revert those changes. If setup was interrupted, preserve the journal and backups. Consult [update and rollback details](./docs/features/self-update.md#provenance-caching-and-transactional-rollback).
+
+## Advanced Windows Codex bootstrap
+
+The [pinned bootstrap](./docs/features/project-bootstrap.md) is a separate workflow for a previously approved commit. Its readiness codes apply to that workflow. The following v1 trial is historical. Use the local quick start for a new installation.
 
 Windows + Codex is the first acceptance target. The real CLI trial verified the `1.2.0` pin. The documented invocation hit a shell policy rejection, and a diagnostic retry hit a Windows denial in the installer's local Git fetch. Windows Codex Desktop, Claude Code, and Antigravity remain unverified for one-paste setup. [Real-client evidence](./docs/features/project-bootstrap-client-acceptance.md#candidate-120-real-windows-codex-run-after-mxc)
 
@@ -22,29 +85,3 @@ Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `c
 | `NOT READY` (exit `1`) | Follow the affected row's `NextAction`. For a preserved conflict, review and reconcile the reported paths before verifying again. |
 | `RESTART REQUIRED` (exit `2`) | Open a fresh Codex chat at the same project root and rerun the documented invocation with `$verifyOnly = $true`. Confirm the fresh result before proceeding. |
 | PowerShell launch blocked | Use a Windows Codex session already authorized to launch PowerShell and access the approved source and scoped project paths. A failure before launch produces no verifier result. |
-
-After an interrupted Apply, preserve `.efes-update-*/journal.json` and its backups. After resolving the reported blocker, rerun Apply with the same reviewed pin to recover the transaction. Check and Plan report interrupted state without restoring files. If recovery is blocked, retain the journal and backups and inspect the reported path. [Rollback and recovery](./docs/features/self-update.md#provenance-caching-and-transactional-rollback)
-
-The existing `v1.0.0` tag is the legacy update baseline. `-Channel stable` is for legacy updater use. For one-paste setup, approve a full commit containing the runbook and verifier for your project.
-
-## Assign work
-
-Use Smart Routing for skill selection.
-
-The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
-
-For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The Head Ant decides how to handle the review. Reapply Efes to add the skill to an existing project.
-
-Use `starter-check` if setup or skill discovery is unclear.
-
-## Resume work
-
-Say, “Read the project handoff and continue with the next action.” The handoff is in `docs/memory/`. Record what changed, the decisions that matter, and the next action at the end of the session.
-
-Grilling asks one question at a time. Ponytail keeps changes small. Superpowers provides workflows for work that needs more structure. Use the skill's plain name or its project-local file if the client does not recognize a plugin-qualified name. See [skill wiring](./skills/README.md).
-
-## Build or refresh the code map
-
-Run `./scripts/Install-EfesMap.ps1` once from the trusted starter. Use direct search when unavailable.
-
-More design and governance questions are available in the [optional project interview](./docs/process/project-interview.md).
