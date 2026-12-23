@@ -6,6 +6,7 @@ delete it); your own history lives in `docs/memory/progress.md`.
 
 ## v2.0.0 — 2026-12-23
 
+- Added the `<= 85%` customization token-budget rule (`<= 17,000 / 20,000` tokens): keep only project-required skills local (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, avoid duplicate loose global skills, and retire obsolete plugins (such as Netlify or Graphify).
 - Replaced the legacy Python code-map runtime completely with the native Rust `efesmap` v2.0.0 indexer (zero Python requirement). Added Python indentation-scoped callers, Go brace-scoped callers, and YAML/YML key extraction alongside Rust, PowerShell, JS/TS, Swift, Kotlin, C/C++, C#, Java, Markdown, HTML, CSS, JSON, TOML, TeX, and MATLAB.
 - Removed all legacy code-map scripts, flags, fixtures, docs, and personal leftovers.
 - Added sandbox-safe workspace-local storage under gitignored `.efesmap/` and `docs/memory/checkpoints/.state/` with fail-closed `git check-ignore` and reparse-point checks, pure-.NET SHA-256 hashing (no `Get-FileHash` dependency in restricted AppContainers), and graceful source-search fallback when an external binary is denied.
