@@ -1,4 +1,4 @@
-param([string] $Project, [string] $Source, [string] $ExpectedCommit, [switch] $GraphifyUnavailable)
+param([string] $Project, [string] $Source, [string] $ExpectedCommit, [switch] $EfesMapUnavailable)
 
 $readiness = Join-Path $Source 'scripts/EfesReadiness.ps1'
 if (-not [IO.File]::Exists($readiness)) { throw 'The post-install readiness verifier is missing.' }
@@ -33,11 +33,11 @@ function Invoke-ReadyFixture([string] $Pin = $ExpectedCommit) {
     Get-EfesReadinessReport -Path $Project -ExpectedCommit $Pin -Installer $installer
 }
 
-if ($GraphifyUnavailable) {
+if ($EfesMapUnavailable) {
     $blockedGraph = Invoke-ReadyFixture
-    $graph = $blockedGraph.Capabilities | Where-Object Id -eq 'runtime:graphify'
-    Assert-True ($blockedGraph.ExitCode -eq 1 -and $graph.Requirement -eq 'required' -and $graph.Status -eq 'BLOCKED') 'An opted-in Graphify runtime with no usable executable must be a required blocker.'
-    Write-Output 'PASS readiness blocks the opted-in Graphify runtime when its required executable is absent'
+    $graph = $blockedGraph.Capabilities | Where-Object Id -eq 'runtime:efesmap'
+    Assert-True ($graph.Requirement -eq 'optional' -and $graph.Probe -eq 'File presence only') 'Native mapper must allow direct search fallback.'
+    Write-Output 'PASS optional native map fallback'
     return
 }
 
@@ -45,7 +45,7 @@ $ready = Invoke-ReadyFixture
 Assert-True ($ready.Status -eq 'READY' -and $ready.ExitCode -eq 0 -and $ready.EvidenceSource -eq 'fixture') 'Pinned disk identity and independent runtime evidence must both be present in a READY result.'
 Assert-True (($ready.Capabilities | Where-Object Id -eq 'skill:smart-routing').Probe -match 'skills/list' -and
     ($ready.Capabilities | Where-Object Id -eq 'instructions:AGENTS.md').Probe -match 'prompt-input' -and
-    ($ready.Capabilities | Where-Object Id -eq 'runtime:graphify').Status -eq 'NOT APPLICABLE') 'The report must identify the runtime evidence and retain optional exclusions.'
+    ($ready.Capabilities | Where-Object Id -eq 'runtime:efesmap').Requirement -eq 'optional') 'The report must identify the runtime evidence and retain optional exclusions.'
 Assert-True (($ready | ConvertTo-Json -Depth 8) -notmatch 'fixture-private-value') 'Do not expose raw probe objects.'
 $scenario.ShadowedSkill = 'frontend-design'
 $optionalFailure = Invoke-ReadyFixture

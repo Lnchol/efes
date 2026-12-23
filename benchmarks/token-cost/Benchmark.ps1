@@ -62,7 +62,7 @@ function Get-BenchmarkMapOutcome([string] $Output, $ExitCode, [bool] $Denied) {
     if ($Denied -or $Output -match 'blocked by policy|not permitted|permission denied|tool use was denied|rejected by') { return 'denied' }
     switch -Regex ($Output) {
         '(?m)^Map is stale' { return 'stale' }
-        '(?m)^(Map unavailable|Graphify unavailable)' { return 'unavailable' }
+        '(?m)^(Map unavailable|efesmap unavailable)' { return 'unavailable' }
         '(?m)^No useful graph match' { return 'miss' }
     }
     if ($ExitCode -eq 0 -and $Output.Trim() -and
@@ -71,9 +71,9 @@ function Get-BenchmarkMapOutcome([string] $Output, $ExitCode, [bool] $Denied) {
 }
 
 function Test-BenchmarkDirectGraphAccess([string] $Command, [string] $ReadPath) {
-    $Command -match '(?i)\bgraphify(?:\.exe)?\s+(?:query|path|explain|extract|update)\b' -or
-        $Command -match '(?i)\b(Get-Content|cat|sed|type|rg|Select-String)\b[^;&\r\n]*?graphify-out[\\/](?:graph\.json|manifest\.json|GRAPH_REPORT\.md)' -or
-        $ReadPath -match '(?i)(?:^|[\\/])graphify-out(?:[\\/]|$)'
+    $Command -match '(?i)\befesmap(?:\.exe)?\s+(?:query|impact|text|index|daily|rebuild)\b' -or
+        $Command -match '(?i)\b(Get-Content|cat|sed|type|rg|Select-String)\b[^;&\r\n]*?\.efesmap[\\/]' -or
+        $ReadPath -match '(?i)(?:^|[\\/])\.efesmap(?:[\\/]|$)'
 }
 
 function Get-BenchmarkPathMentions([string] $Command) {
@@ -109,7 +109,7 @@ function Get-BenchmarkNavigationEvidence($Events) {
         $search = $event.search -or ($command -match '(?i)\b(?:rg|grep|Select-String)\b' -and $command -notmatch '\brg\s+--files\b')
         $paths = @($event.readPath) + @(Get-BenchmarkCommandReads $command)
         if ($search) { $paths += @(Get-BenchmarkPathMentions $command) }
-        $sourcePaths = @($paths | Where-Object { $_ -match '\.(ps1|py)$' -and $_ -notmatch '(?i)(?:Query-CodeMap|GraphifyCli|benchmark-smoke)\.ps1$' })
+        $sourcePaths = @($paths | Where-Object { $_ -match '\.(ps1|py)$' -and $_ -notmatch '(?i)(?:Query-CodeMap|Update-CodeMap|benchmark-smoke)\.ps1$' })
         $sourceDiscovered = $sourceDiscovered -or $search -or $sourcePaths.Count -gt 0
         if ($maps.Count) {
             foreach ($path in $sourcePaths) { $null = $verifiedPaths.Add($path) }

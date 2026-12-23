@@ -1,16 +1,11 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../benchmarks/token-cost/Benchmark.ps1"
-. "$PSScriptRoot/../benchmarks/token-cost/Codex.ps1"
 
 function Assert($Condition, [string] $Message) {
     if (-not $Condition) { throw $Message }
 }
-
-$graphifyManifest = Get-Content -LiteralPath "$PSScriptRoot/../benchmarks/token-cost/graphify-manifest.json" -Raw | ConvertFrom-Json
-Assert ($graphifyManifest.graphifyVersion -eq '0.9.120') 'The Graphify profile must pin the evaluated release.'
-Assert (@($graphifyManifest.tasks | Where-Object map -eq 'ready').Count -eq 2) 'The Graphify profile requires one ready task per repository.'
+. "$PSScriptRoot/../benchmarks/token-cost/Codex.ps1"
 . "$PSScriptRoot/../benchmarks/token-cost/Claude.ps1"
-. "$PSScriptRoot/../benchmarks/token-cost/Graphify.ps1"
 
 $claudeTrace = @(
     '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"r","name":"Read","input":{"file_path":"src/click/core.py"}},{"type":"tool_use","id":"m","name":"Bash","input":{"command":"pwsh -File .agents/skills/efes-code-map/Query-CodeMap.ps1 -Query Context"}}]}}'
@@ -71,28 +66,6 @@ Assert ((Get-BenchmarkSummary $schedule @($rows[0])).qualityRegressions -eq 0) '
 Assert ($stats.scheduledPerArm -eq 4 -and $stats.optimizedPassed -eq 1 -and $stats.tokenPairs -eq 1 -and $stats.passingTokenPairs -eq 1) 'Summaries must keep the scheduled denominator and the metric denominator distinct.'
 Assert ($stats.baselineTokens -eq 110 -and $stats.optimizedTokens -eq 55 -and $stats.baselineUncachedOutput -eq 30 -and $stats.optimizedUncachedOutput -eq 45) 'Totals and uncached input plus output must be separate.'
 Assert (-not $stats.recommend) 'Incomplete pairs must never produce a rollout recommendation.'
-
-$graphSchedule = @(Get-BenchmarkSchedule $graphifyManifest.tasks)
-foreach ($task in $graphifyManifest.tasks) { $task | Add-Member NoteProperty files @('source.ps1') }
-$graphRows = foreach ($slot in $graphSchedule) {
-    $state = ($graphifyManifest.tasks | Where-Object id -eq $slot.task).map
-    $isIndex = $slot.arm -eq 'optimized'
-    [pscustomobject]@{
-        task=$slot.task; repeat=$slot.repeat; arm=$slot.arm; correct=$true; usageStatus='complete'; output=5
-        input=if ($isIndex) { 40 } else { 100 }; graphAccess=$isIndex; mapExpected=$state; mapProbes=[int]$isIndex
-        mapFirst=$isIndex; mapPaths=@('source.ps1'); verifiedPaths=@('source.ps1'); directGraphAccess=$false
-        sourceTree='same-tree'; promptSha256='same-prompt'
-        mapOutcome=if ($isIndex) { @{ready='hit'; stale='stale'; absent='unavailable'}[$state] } else { 'not-attempted' }
-    }
-}
-Assert ((Get-GraphifyDecision $graphSchedule $graphRows $graphifyManifest.tasks).recommend) 'Correct, savings-producing ready and fallback trials must qualify.'
-$baselineRow = $graphRows | Where-Object arm -eq 'baseline' | Select-Object -First 1
-$baselineRow.graphAccess = $true
-Assert (-not (Get-GraphifyDecision $graphSchedule $graphRows $graphifyManifest.tasks).recommend) 'Baseline graph access must invalidate rollout evidence.'
-$baselineRow.graphAccess = $false
-$readyRow = $graphRows | Where-Object mapOutcome -eq 'hit' | Select-Object -First 1
-$readyRow.mapOutcome = 'denied'
-Assert (-not (Get-GraphifyDecision $graphSchedule $graphRows $graphifyManifest.tasks).recommend) 'A blocked ready map must never qualify as a successful Graphify integration.'
 
 try {
     Assert-BenchmarkPair 'one' 'two'

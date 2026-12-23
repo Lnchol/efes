@@ -30,4 +30,4 @@ Verified that three representative discovery questions resolve in one hop from `
 
 1. **Starter rule-upgrade logic:** `scripts/Apply-Efes.ps1` (`Set-ProjectInstructions`).
 2. **CI test commands:** `./tests/Test-Efes.ps1` and `.github/workflows/ci.yml` (`pwsh` + `powershell`).
-3. **Vendored and generated exclusions:** `skills/superpowers/` (vendored v7.0.2), `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `tests/fixtures/`, `.claude/agents/`, `.codex/`.
+3. **Vendored and generated exclusions:** `skills/superpowers/` (vendored v7.0.2), `.efesmap/`, `.agents/skills/`, `.claude/skills/`, `tests/fixtures/`, `.claude/agents/`, `.codex/`.

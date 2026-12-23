@@ -10,12 +10,12 @@ The existing `v1.0.0` release predates this workflow. The one-paste path uses an
 
 ## What you get
 
-- Smart Office starts each project command with a small read-only Intake attempt and keeps Head Ants on the owner's chosen model. Verified Terra reads task documents at high reasoning or above when Astra or Sol leads. Assembly combines outputs when needed, QA reviews this run's changes, and Desk Ops handles explicitly authorized Git actions. [Smart Routing](./skills/smart-routing/SKILL.md) · [Office route table](./skills/smart-routing/office-routes.json)
+The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
 - [Impeccable Design Chief](./skills/design-chief/SKILL.md) shapes interface flows and reviews usability, accessibility, and visual finish.
 - Project rules and `.agents/skills/` for Codex, with a legacy Claude import and skill mirror where compatible.
-- Grilling, Ponytail, Superpowers, and the Graphify code-map skill. See [the skill catalog](./skills/README.md).
+- Grilling, Ponytail, Superpowers, and the efesmap code-map skill. See [the skill catalog](./skills/README.md).
 - A shared Markdown handoff with the goal, progress, decisions, blockers, and next action.
-- An optional local Graphify code map. The Windows Codex bootstrap leaves it off by default.
+- [efesmap](docs/features/efesmap.md) wrappers enabled by default. Install the local Rust binary once with `./scripts/Install-EfesMap.ps1`. Source search works without it.
 
 ## Maintain Efes
 

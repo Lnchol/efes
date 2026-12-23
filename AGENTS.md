@@ -8,7 +8,7 @@ Use English in this repository; chat with the user may be in any language.
 
 ## 1. Project in one sentence
 
-Efes uses Head Ants and Ants via Smart Routing as its main task solver for Codex, Antigravity, and Claude Code, shipping as a project starter.
+EFES provides a portable project starter for Codex, Antigravity and Claude Code.
 
 ## 2. Session protocol
 
@@ -30,18 +30,18 @@ Read at start: (1) `AGENTS.md`, (2) `docs/memory/context.md`, (3) `docs/memory/p
 
 Use Rust for new implementation, automation and tests wherever feasible. Preserve required browser code, host tooling and existing platform entry points. Do not introduce a Python requirement or run Python unless an explicitly approved Vercel–GitHub connection genuinely requires it. Keep publishing manual unless the owner explicitly requests automation.
 
-PowerShell (7 and 5.1) for setup/tests, Markdown for rules/skills/handoff, optional local Graphify index ([stack.md](./docs/architecture/stack.md)).
+PowerShell (7 and 5.1) for setup/tests, Markdown for rules/skills/handoff, optional local efesmap index ([stack.md](./docs/architecture/stack.md)).
 
 ## 5. Repo map
 
 - **Entry points:** `EFES.md`, `scripts/Apply-Efes.ps1`, `templates/project/`, `skills/`, `tests/Test-Efes.ps1`, `docs/`.
-- **Exclude from routine discovery:** `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `skills/superpowers/` (vendored v7.0.2), `.claude/agents/`, `.codex/`, `tests/fixtures/`, and `.gitignore`d artifacts.
+- **Exclude from routine discovery:** `.efesmap/`, `.agents/skills/`, `.claude/skills/`, `skills/superpowers/` (vendored v7.0.2), `.claude/agents/`, `.codex/`, `tests/fixtures/`, and `.gitignore`d artifacts.
 - **Scoped rules:** honor future nested `AGENTS.md` files; treat `templates/project/AGENTS.md` as a starter payload, not local rules.
 - Symbols, boundaries, and map maintenance: [docs/architecture/repo-map.md](./docs/architecture/repo-map.md).
 
 ## 6. Commands
 
-- `./tests/Test-Efes.ps1 [-Scope All|Core|Bootstrap|Design|Founder|Update|Upgrades|Rules|Safety|Graphify] [-WithGraphify]` — starter regression suite (CI runs full `pwsh` + `powershell` per `.github/workflows/ci.yml`; use `-Scope` for focused EFES-repo validation per [efes-dev-policy.md](./docs/process/efes-dev-policy.md)).
+- `./tests/Test-Efes.ps1 [-Scope All|Core|Bootstrap|Design|Founder|Update|Upgrades|Rules|Safety|EfesMap] [-WithEfesMap]` — starter regression suite (CI runs full `pwsh` + `powershell` per `.github/workflows/ci.yml`; use `-Scope` for focused EFES-repo validation per [efes-dev-policy.md](./docs/process/efes-dev-policy.md)).
 - `& ./scripts/Apply-Efes.ps1 -Path <target> -Goal '<goal>'` — apply starter (see `README.md` / `EFES.md`).
 
 ## 7. Tool-specific entry files & commands
@@ -54,21 +54,16 @@ Canonical bundles live in `skills/` (copied to `.agents/skills/` and `.claude/sk
 
 ## 9. External tools
 
-In this EFES repo, orient Markdown, doc, and known-path tasks from [repo-map.md](./docs/architecture/repo-map.md) with native read/search tools instead of spawning `Query-CodeMap.ps1`. For unfamiliar code-symbol discovery when `graphify-out/` is present, attempt one query: `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` (or `.claude/skills` copy), verify in source, and fall back to targeted source search for the rest of the session if unavailable, stale, unhelpful, or denied.
+Resume with `& '.agents/skills/smart-routing/Checkpoint.ps1'` when present. At meaningful milestones save a short private next step with `-Action Save -Task <slug> -Next <step> -Files <paths>`. Verify stale state before use. On completion record durable facts in project notes and use `-Action Finish -Task <slug>`. Never save secrets or chats.
 
-## 10. Agent orchestration
+On the first prompt each local day, run `& '.agents/skills/efes-code-map/Update-CodeMap.ps1' -Daily` from the project root when available. Use `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` for unfamiliar code. Use the `.claude/skills` copy if needed. Read known paths directly. Verify hits in source and fall back to targeted search on failure or stale results.
 
-Start every project command, including quick reads, with Smart Office Intake via the [Smart Routing source](./skills/smart-routing/SKILL.md). This source governs if installed copies differ. Keep Head Ants on the owner's exact model with at most 2 active Ants. [ADR-0023](./docs/architecture/adr/0023-smart-office.md) replaces the stock universal high floor and small-task inline exemption. Verify worker settings, preserve high+ document safeguards and defer unsupported reading. Assembly, QA and Desk Ops are conditional stages. The roles below define access only.
+## 10. Coordination
 
-| Role | Agent name | Access | Responsibility |
-| --- | --- | --- | --- |
-| Explore | `code-explorer` | Read | Targeted repository facts and ownership |
-| Fast build | `fast-task-executor` | Read and write | Bounded implementation against established contracts |
-| Hard build | `hard-task-specialist` | Read and write | Unresolved design or diagnosis |
-| Validate | `validation-runner` | Read | Run checks and report evidence |
+The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
 
-Give workers separate ownership; the lead integrates results and owns handoff ([model-routing.md](./docs/process/model-routing.md)). Use [Smart Routing](./skills/smart-routing/SKILL.md) for material UI changes, standalone design review, programmatic video, and browser QA.
+See [Smart Routing](./skills/smart-routing/SKILL.md) for skill selection, design, video and browser QA.
 
 ## 11. Setup gotchas
 
-`scripts/Apply-Efes.ps1` preserves existing files; inspect conflicts before merging rules or skills. Git-tracked `docs/memory/` is handoff truth; `graphify-out/` is generated local state.
+`scripts/Apply-Efes.ps1` preserves existing files; inspect conflicts before merging rules or skills. Git-tracked `docs/memory/` is handoff truth; `.efesmap/` is generated local state.

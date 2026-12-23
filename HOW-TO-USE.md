@@ -29,11 +29,11 @@ The existing `v1.0.0` tag is the legacy update baseline. `-Channel stable` is fo
 
 ## Assign work
 
-Smart Office starts each command with a small read-only Intake attempt. A request like “Find where `Update-EfesSkill` is declared” can use the cheapest verified fast worker, with Terra preferred when eligible. For document work with Astra or Sol selected, give the lead a question and file paths. Verified Terra reads first at high reasoning or above after a harmless sample in the same format, then returns citations and uncertainties. Complex documents need the same sample and effort checks across leads. Reading waits when the required route fails. File paths also help when clients inject attachments into the lead context.
+Use Smart Routing for skill selection.
 
-For changes in a dirty checkout, ask QA to review this run's diff hunks and relevant test evidence. Ask Desk Ops for Git status when needed. Authorize the exact Git action separately, including the remote and branch for a push. The lead verifies the tests, diff, remote, and branch before the action. [Smart Routing](./skills/smart-routing/SKILL.md) · [Office route table](./skills/smart-routing/office-routes.json)
+The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
 
-For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The lead can run the workflow inline or use Smart Routing to delegate an independent review to a current worker with at least high effort. Reapply Efes to add the skill to an existing project.
+For interface work, say “Use `design-chief` to critique the settings flow” or name the surface you want to shape, audit, or polish. The Head Ant decides how to handle the review. Reapply Efes to add the skill to an existing project.
 
 Use `starter-check` if setup or skill discovery is unclear.
 
@@ -45,6 +45,6 @@ Grilling asks one question at a time. Ponytail keeps changes small. Superpowers 
 
 ## Build or refresh the code map
 
-The Windows Codex bootstrap leaves Graphify off by default. If you opt in, EFES checks the existing CLI and the local map. Build or refresh it using the [Graphify skill](./skills/efes-code-map/SKILL.md) when needed. Use targeted source search when the map is unavailable or unhelpful.
+Run `./scripts/Install-EfesMap.ps1` once from the trusted starter. Use direct search when unavailable.
 
 More design and governance questions are available in the [optional project interview](./docs/process/project-interview.md).

@@ -42,8 +42,8 @@ Reapplying upgrades exact recognized prior Smart Routing, Chief, and starter rul
 ## Evaluation
 
 ```powershell
-pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify
-powershell -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify
+pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithEfesMap
+powershell -NoProfile -File ./tests/Test-Efes.ps1 -WithEfesMap
 pwsh -NoProfile -File ./tests/Invoke-DesignRoutingComparison.ps1 -BaselineRoot '<checkout of 08c5cc7>' -Output '<new artifact directory>'
 ```
 

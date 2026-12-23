@@ -39,8 +39,8 @@ coverage/
 # Project-local starter output in this source checkout
 /.agents/skills/
 /.claude/skills/
-/graphify-out/
 /docs/memory/checkpoints/
+/.efesmap/
 /.efes-update-*/
 /docs/efes/superpowers-LICENSE.txt
 /docs/efes/ponytail-LICENSE.txt

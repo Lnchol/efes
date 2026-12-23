@@ -1,6 +1,6 @@
 param(
-    [switch] $WithGraphify,
-    [ValidateSet('All', 'Core', 'Bootstrap', 'BootstrapRegression', 'Design', 'Founder', 'Update', 'Upgrades', 'Rules', 'Safety', 'Graphify')]
+    [switch] $WithEfesMap,
+    [ValidateSet('All', 'Core', 'Bootstrap', 'BootstrapRegression', 'Design', 'Founder', 'Update', 'Upgrades', 'Rules', 'Safety', 'EfesMap')]
     [string] $Scope = 'All'
 )
 
@@ -27,7 +27,7 @@ try {
     if ($Scope -in @('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules')) {
     $fresh = (New-Item -ItemType Directory -Path (Join-Path $root 'new project')).FullName
     $first = & $apply -Path $fresh -Goal 'Plot a CSV with spaces.'
-    Assert-True ($first.Map.Status -eq 'pending') 'Missing Graphify should leave the map pending.'
+    Assert-True ($first.Map.Status -eq 'pending') 'Missing efesmap should leave the map pending.'
     Assert-True ($first.Map.NextAction) 'A pending map needs a next action.'
     Assert-True ($first.Conflicts.Count -eq 0) 'A fresh folder should have no conflicts.'
     $required = @(
@@ -50,18 +50,18 @@ try {
     Assert-True ((Get-FileHash -LiteralPath $chief).Hash -eq (Get-FileHash -LiteralPath $chiefClaude).Hash) 'Design Chief must have the same workflow in both layouts.'
     $routingText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/smart-routing/SKILL.md'))
     $selection = [regex]::Match($routingText, '(?ms)^## Project skill selection\r?\n(.+?)^## Design and validation').Groups[1].Value
-    Assert-True ($selection -match 'Head Ants owns selection' -and $selection -match 'native discovery or local frontmatter' -and
+    Assert-True ($selection -match 'Head Ant owns selection' -and $selection -match 'native discovery or local frontmatter' -and
         $selection -match 'docs/memory/context.md' -and $selection -match 'Reuse it on resume' -and
         $selection -match 'task may need a skill outside the list' -and
         $selection -match '\*\*Required\*\*' -and $selection -match '\*\*On demand\*\*' -and $selection -match '\*\*Skipped\*\*' -and
         $selection -match 'excludedComponents.*policyExcludedComponents') 'The installed policy must distinguish required guidance from task-selected bodies and honor existing exclusions.'
-    Assert-True ($routingText -match 'Astra or Sol' -and $routingText -match 'Terra.*high reasoning' -and $routingText -match 'fork_turns="none"') 'Require verified Terra intake with a narrow worker context.'
-    Assert-True ($routingText -match 'before triage' -and $routingText -match 'even for a single page' -and $routingText -match 'Never use Astra or Sol for the first read' -and $routingText -match 'defer the affected reading') 'Document intake must override small-task and failure fallbacks.'
-    Assert-True ($routingText -match 'page, section, slide or cell' -and $routingText -match 'uncertainties' -and $routingText -match 'After handoff') 'Require a cited handoff before analysis.'
+    Assert-True ($routingText -match 'verify material claims' -and $routingText -match 'authorized context') 'Retain evidence and privacy safeguards.'
+
+
     Assert-True ($routingText -match 'design-chief') 'The default router must send design work to Design Chief.'
-    Assert-True ($routingText -match '## Head Ants & Ants \(main EFES task solver\)' -and $routingText -notmatch '## Opt-in Ants collaboration') 'Smart Routing must expose one unified Head Ants & Ants main-solver section without split-brain opt-in duplication.'
-    Assert-True ($routingText -match 'Head Ants' -and $routingText -match '\bAnts\b' -and $routingText -match 'at most 2 active Ants' -and $routingText -match 'max_depth = 1' -and $routingText -match 'never auto-upgrade, reroute, or substitute' -and $routingText -match 'Contract freeze' -and $routingText -match 'post-Ant scope audit' -and $routingText -match 'at most 1 escalation per subtask' -and $routingText -match 'Reported-until-Verified' -and $routingText -notmatch '\b(?:gpt|claude|gemini)-[0-9]') 'Main-solver Ants routing must preserve the ownership, coordination, and verification gates without pinning a model.'
-    Assert-True ($routingText -match 'effective model, reasoning level, and input support.*non-sensitive sample' -and $routingText -match 'Other lead models.*bounded PDF') 'Keep the sample check and the bounded PDF route for other leads.'
+
+
+
     & (Join-Path $PSScriptRoot 'Test-SmartOffice.ps1') -Project $fresh
     $wrapText = [IO.File]::ReadAllText((Join-Path $fresh '.agents/skills/wrap-session/SKILL.md'))
     Assert-True ($wrapText -match 'schema_version' -and $wrapText -match 'docs/memory/checkpoints') 'Fresh wrap-session must define versioned local task checkpoints.'
@@ -69,9 +69,10 @@ try {
     Assert-True ($navText -match 'bounded line ranges' -and $navText -match 'stale' -and $navText -match 'node_modules/') 'Fresh efficient-codebase-navigation skill must cover bounded reads, stale fallback, and exclusions.'
     $freshIgnore = [IO.File]::ReadAllText((Join-Path $fresh '.gitignore'))
     Assert-True ($freshIgnore -match '/docs/memory/checkpoints/') 'Fresh .gitignore must exclude local task checkpoints.'
+    Assert-True ($freshIgnore -match '/\.efesmap/') 'Fresh .gitignore must exclude local efesmap cache.'
     $rules = Get-Content -LiteralPath (Join-Path $fresh 'AGENTS.md') -Raw
     Assert-True ($rules -match 'smart-routing' -and $rules -match 'wrap-session') 'A fresh project must explicitly load routing and handoff skills.'
-    Assert-True ($rules -match 'Head Ants' -and $rules -match '\bAnts\b' -and $rules -match "owner's exact model" -and $rules -match 'every project command.*Smart Office Intake' -and $rules -match 'Astra or Sol.*Terra.*first.*defer') 'Fresh instructions must route document intake to Terra before the selected lead.'
+    Assert-True ($rules -match 'Head Ant' -and $rules -match 'decides whether delegation helps' -and $rules -notmatch 'Smart Office Intake') 'The main agent must choose the workflow.'
     Assert-True ($rules -notmatch 'gpt-[0-9]') 'Portable project rules must not pin a model generation.'
     $reference = Join-Path $fresh '.claude/skills/using-superpowers/references/antigravity-tools.md'
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
@@ -267,7 +268,7 @@ try {
     $founderUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'founder-upgrade')).FullName
     $null = [IO.Directory]::CreateDirectory((Join-Path $founderUpgrade '.agents/skills/smart-routing'))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-founder.md') -Destination (Join-Path $founderUpgrade 'AGENTS.md')
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-founder.md') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/SKILL.md')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/SKILL.md')
     Copy-Item -LiteralPath (Join-Path $source 'skills/smart-routing/design-routes.json') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/design-routes.json')
     $founderUpgradeRes = & $apply -Path $founderUpgrade
     Assert-True (($founderUpgradeRes.Updated -contains 'AGENTS.md') -and ($founderUpgradeRes.Updated -contains '.agents/skills/smart-routing') -and ($founderUpgradeRes.Added -contains '.agents/skills/founder') -and (Test-Path -LiteralPath (Join-Path $founderUpgrade '.agents/skills/smart-routing/founder-routes.json') -PathType Leaf)) 'Pre-Founder starter must upgrade cleanly and install founder-routes.json and founder skill.'
@@ -290,6 +291,7 @@ try {
         # Build a disposable local Git upstream repo simulating EFES releases v1.0.0, v1.1.0, v2.0.0-alpha.1, and v2.0.0-breaking
         $upRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'efes-upstream')).FullName
         & git -C $upRepo init -q -b main
+        & git -C $upRepo config --local core.autocrlf false
         & git -C $upRepo config user.name 'EFES Test'
         & git -C $upRepo config user.email 'test@example.invalid'
         & git -C $upRepo config core.autocrlf false
@@ -439,6 +441,7 @@ try {
         # 6. Pre-existing project without EFES + partial legacy install without manifest
         $preExist = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-preexist')).FullName
         & git -C $preExist init -q
+        & git -C $preExist config --local core.autocrlf false
         & git -C $preExist config user.name 'Host Dev'
         & git -C $preExist config user.email 'host@example.invalid'
         [IO.File]::WriteAllText((Join-Path $preExist 'app.py'), "print('host')`n", $utf8NoBom)
@@ -542,7 +545,7 @@ try {
     $priorRouter = Join-Path $advisorUpgrade '.agents/skills/smart-routing/SKILL.md'
     $priorChief = Join-Path $advisorUpgrade '.agents/skills/design-chief/SKILL.md'
     $customAdvisor = Join-Path $advisorUpgrade '.agents/skills/frontend-design/SKILL.md'
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-advisors.md') -Destination $priorRouter
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $priorRouter
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-advisors.md') -Destination $priorChief
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-design-advisors.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md')
     [IO.File]::WriteAllText($customAdvisor, 'Existing frontend guidance.')
@@ -554,58 +557,13 @@ try {
     Assert-True (($advisorUpgradeResult.Conflicts -contains '.agents/skills/frontend-design') -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Preserve an existing customized advisor.'
     Write-Output 'PASS known design guidance upgrades and customized advisor preservation'
 
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-quality-first.md') -Destination $priorRouter -Force
+    $expectedAntsRouter = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-quality-first.md') -Destination $priorChief -Force
     $qualityUpgrade = & $apply -Path $advisorUpgrade
-    foreach ($name in @('smart-routing', 'design-chief')) {
-        $path = ".agents/skills/$name"
-        Assert-True ($qualityUpgrade.Updated -contains $path) "Upgrade $name to the current design guidance."
-        $actual = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade "$path/SKILL.md")).Hash
-        $expected = (Get-FileHash -LiteralPath (Join-Path $fresh "$path/SKILL.md")).Hash
-        Assert-True ($actual -eq $expected) "Upgraded $name must match a fresh install."
-    }
+    Assert-True ($qualityUpgrade.Updated -contains '.agents/skills/design-chief') 'Upgrade design-chief to the current design guidance.'
+    Assert-True ((Get-FileHash -LiteralPath (Join-Path $advisorUpgrade '.agents/skills/design-chief/SKILL.md')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/design-chief/SKILL.md')).Hash) 'Upgraded design-chief must match a fresh install.'
     Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Design guidance upgrades must preserve custom advisor content.'
     Write-Output 'PASS quality-first guidance upgrades existing design bundles'
-
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-ants.md') -Destination $priorRouter -Force
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-ants.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
-    $antsUpgrade = & $apply -Path $advisorUpgrade
-    Assert-True (($antsUpgrade.Updated -contains '.agents/skills/smart-routing') -and ($antsUpgrade.Updated -contains 'AGENTS.md')) 'Upgrade pre-Ants stock smart-routing and AGENTS.md to the main-solver bundle.'
-    $actualAntsRouter = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade '.agents/skills/smart-routing/SKILL.md')).Hash
-    $expectedAntsRouter = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
-    Assert-True ($actualAntsRouter -eq $expectedAntsRouter) 'Upgraded pre-Ants smart-routing must match a fresh install.'
-    $actualAntsRules = (Get-FileHash -LiteralPath (Join-Path $advisorUpgrade 'AGENTS.md')).Hash
-    $expectedAntsRules = (Get-FileHash -LiteralPath (Join-Path $fresh 'AGENTS.md')).Hash
-    Assert-True ($actualAntsRules -eq $expectedAntsRules) 'Upgraded pre-Ants AGENTS.md must match a fresh install.'
-    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Ants routing upgrade must preserve custom advisor content.'
-    Write-Output 'PASS main-solver Ants routing upgrades previous stock smart-routing and AGENTS.md'
-
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-verified-pdf.md') -Destination $priorRouter -Force
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-verified-pdf.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
-    $pdfRoutingUpgrade = & $apply -Path $advisorUpgrade
-    foreach ($path in @('AGENTS.md', '.agents/skills/smart-routing')) {
-        Assert-True ($pdfRoutingUpgrade.Updated -contains $path) "Recognize and update the previous stock PDF routing component: $path."
-    }
-    Assert-True ((Get-FileHash -LiteralPath $priorRouter).Hash -eq $expectedAntsRouter) 'Upgraded PDF routing must match a fresh install.'
-    Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'PDF routing upgrades must preserve custom advisor content.'
-    Write-Output 'PASS verified PDF routing upgrades previous stock instructions and skill'
-
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-terra.md') -Destination $priorRouter -Force
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-terra.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md') -Force
-    $terraUpgrade = & $apply -Path $advisorUpgrade
-    Assert-True ($terraUpgrade.Updated -contains '.agents/skills/smart-routing' -and $terraUpgrade.Updated -contains 'AGENTS.md') 'Upgrade the previous stock instructions and router together.'
-    Assert-True ((Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and (Get-FileHash (Join-Path $advisorUpgrade 'AGENTS.md')).Hash -eq $expectedAntsRules) 'Terra upgrade must match a fresh install.'
-    Write-Output 'PASS Terra document intake upgrades previous stock rules and skill'
-
-    Copy-Item (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-office.md') $priorRouter -Force
-    Copy-Item (Join-Path $PSScriptRoot 'fixtures/project-rules-before-office.md') (Join-Path $advisorUpgrade 'AGENTS.md') -Force
-    [IO.File]::Delete((Join-Path (Split-Path $priorRouter) 'office-routes.json'))
-    $officeUpgrade = & $apply -Path $advisorUpgrade
-    Assert-True ($officeUpgrade.Updated -contains '.agents/skills/smart-routing' -and $officeUpgrade.Updated -contains 'AGENTS.md') 'Upgrade Terra stock to Smart Office.'
-    Assert-True ((Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and (Get-FileHash (Join-Path $advisorUpgrade 'AGENTS.md')).Hash -eq $expectedAntsRules) 'Office upgrade must match fresh rules and routing.'
-    & (Join-Path $PSScriptRoot 'Test-SmartOffice.ps1') -Project $advisorUpgrade
-    $officeAgain = & $apply -Path $advisorUpgrade
-    Assert-True ($officeAgain.Updated.Count -eq 0 -and $officeAgain.Added.Count -eq 0 -and [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Second upgrade must preserve custom work without writes.'
 
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $priorRouter -Force
     $selectionUpgrade = & $apply -Path $advisorUpgrade
@@ -639,7 +597,7 @@ try {
     [IO.File]::WriteAllText($noMapRules, $preAntsNoMap.Replace($preAntsQuery, '').TrimEnd() + [Environment]::NewLine)
     $antsWithoutMap = & $apply -Path $blockedMapUpgrade
     $guidance = [IO.File]::ReadAllText($noMapRules)
-    Assert-True (($antsWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'Head Ants' -and
+    Assert-True (($antsWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'Head Ant' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade pre-Ants stock rules without enabling an unavailable map helper.'
     Write-Output 'PASS generated design routing upgrade without an available map helper'
 
@@ -653,15 +611,15 @@ try {
     foreach ($file in @($oldRouting, $priorChiefRouting, $ownChief, $oldWrap, $ownWrap, $ownNav)) {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-design-chief.md') -Destination $oldRouting
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-first-design-chief.md') -Destination $priorChiefRouting
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $oldRouting
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $priorChiefRouting
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination (Join-Path $upgrade 'AGENTS.md')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/wrap-session-before-checkpoints.md') -Destination $oldWrap
     [IO.File]::WriteAllText($ownChief, 'Project-defined design workflow.')
     [IO.File]::WriteAllText($ownWrap, 'Project-defined handoff workflow.')
     [IO.File]::WriteAllText($ownNav, 'Project-defined navigation workflow.')
     $upgraded = & $apply -Path $upgrade
-    Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore Graphify startup rules for a recognized starter that previously lacked the query helper.'
+    Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore efesmap startup rules for a recognized starter that previously lacked the query helper.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
     Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to Smart Office.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/wrap-session') 'Update the known previous wrap-session skill to include task checkpoints.'
@@ -677,26 +635,12 @@ try {
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/wrap-session') -and [IO.File]::ReadAllText($ownWrap) -ceq 'Project-defined handoff workflow.') 'Upgrade must report a custom wrap-session and preserve its content.'
     Assert-True (($upgraded.Conflicts -contains '.claude/skills/efficient-codebase-navigation') -and [IO.File]::ReadAllText($ownNav) -ceq 'Project-defined navigation workflow.') 'Upgrade must report a custom navigation skill and preserve its content.'
 
-    $codeMapUpgrade = (New-Item -ItemType Directory -Path (Join-Path $root 'codemap-upgrade')).FullName
-    foreach ($layout in @('.agents/skills/efes-code-map', '.claude/skills/efes-code-map')) {
-        $dir = Join-Path $codeMapUpgrade $layout
-        $null = [IO.Directory]::CreateDirectory($dir)
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-SKILL.md') -Destination (Join-Path $dir 'SKILL.md')
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-GraphifyCli.ps1') -Destination (Join-Path $dir 'GraphifyCli.ps1')
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/efes-code-map-before-incremental-Query-CodeMap.ps1') -Destination (Join-Path $dir 'Query-CodeMap.ps1')
-    }
-    $customQueryPath = Join-Path $codeMapUpgrade '.claude/skills/efes-code-map/Query-CodeMap.ps1'
-    [IO.File]::WriteAllText($customQueryPath, '# Project-customized query helper')
-    $cmUp = & $apply -Path $codeMapUpgrade
-    Assert-True (($cmUp.Updated -contains '.agents/skills/efes-code-map') -and (Test-Path -LiteralPath (Join-Path $codeMapUpgrade '.agents/skills/efes-code-map/Update-CodeMap.ps1') -PathType Leaf)) 'Stock prior efes-code-map bundle must upgrade cleanly and add Update-CodeMap.ps1.'
-    Assert-True (($cmUp.Conflicts -contains '.claude/skills/efes-code-map') -and [IO.File]::ReadAllText($customQueryPath) -ceq '# Project-customized query helper') 'Customized efes-code-map companion script must be preserved as a conflict.'
-    Write-Output 'PASS Design Chief, navigation, wrap-session, and code-map upgrade preserves customized workflows'
+    Write-Output 'PASS Design Chief, navigation, and wrap-session upgrade preserves customized workflows'
     }
 
     if ($Scope -in @('All', 'Rules')) {
-    Assert-True ($first.Graphify.Status -eq 'missing') 'Report a missing CLI separately from the map.'
-    Assert-True ($rules -match 'start of every coding task' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must query Graphify first.'
-    Assert-True ($rules -match 'If the client denies the query, use targeted search for the rest of that session') 'Avoid repeating a denied query in the same session.'
+    Assert-True ($rules -match 'first prompt each local day' -and $rules -match 'efes-code-map/Query-CodeMap\.ps1') 'A fresh project must refresh efesmap daily.'
+    Assert-True ($rules -match 'fall back to targeted search') 'Source fallback required.'
     Assert-True ($rules -match 'Read `docs/memory/decisions\.md` when a decision affects the task') 'A fresh project must load decision history on demand.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $fresh 'CLAUDE.md') -Raw).Trim() -eq '@AGENTS.md') 'Claude should import the shared rule.'
     Assert-True (Test-Path -LiteralPath (Join-Path $fresh '.agents/skills/efes-code-map/Query-CodeMap.ps1')) 'The code-map command must ship with the skill.'
@@ -711,13 +655,13 @@ try {
     Assert-True ($adoptedRules.Updated.Count -eq 2) 'Compatible rules should be updated.'
     $agentText = [IO.File]::ReadAllText($customAgent)
     $claudeText = [IO.File]::ReadAllText($customClaude)
-    Assert-True ($agentText.StartsWith($originalRules) -and $agentText -match 'start of every coding task') 'Adoption did not preserve and extend AGENTS.md.'
+    Assert-True ($agentText.StartsWith($originalRules) -and $agentText -match 'first prompt each local day') 'Adoption did not preserve and extend AGENTS.md.'
     Assert-True ($claudeText.StartsWith('Use the release checklist.') -and $claudeText -match '@AGENTS\.md') 'Adoption did not preserve and extend CLAUDE.md.'
     $repeatRules = & $apply -Path $compatible -AdoptRules AGENTS.md,CLAUDE.md
     Assert-True ($repeatRules.Updated.Count -eq 0 -and [IO.File]::ReadAllText($customAgent) -ceq $agentText) 'Rule adoption should be idempotent.'
-    [IO.File]::WriteAllText($customAgent, 'Never use Graphify for discovery.')
+    [IO.File]::WriteAllText($customAgent, 'Never use efesmap for discovery.')
     $clash = & $apply -Path $compatible -AdoptRules AGENTS.md
-    Assert-True ($clash.Conflicts -contains 'AGENTS.md' -and [IO.File]::ReadAllText($customAgent) -ceq 'Never use Graphify for discovery.') 'A conflicting Graphify rule must be preserved.'
+    Assert-True ($clash.Conflicts -contains 'AGENTS.md' -and [IO.File]::ReadAllText($customAgent) -ceq 'Never use efesmap for discovery.') 'A conflicting efesmap rule must be preserved.'
     Write-Output 'PASS compatible rule adoption, repeat apply, and conflicting rule'
 
     $retrySkill = Join-Path $fresh '.agents/skills/grilling/SKILL.md'
@@ -727,7 +671,11 @@ try {
     [IO.File]::WriteAllText($retrySkill, $otherEnding)
     $equivalentImport = Join-Path $fresh 'CLAUDE.md'
     [IO.File]::WriteAllText($equivalentImport, '@./AGENTS.md')
+    $license=Join-Path $fresh '.agents/skills/frontend-design/LICENSE.txt'
+    $lf=[IO.File]::ReadAllText($license).Replace([string][char]13,'')
+    [IO.File]::WriteAllText($license,$lf.Replace([string][char]10,[Environment]::NewLine))
     $equivalent = & $apply -Path $fresh
+    Assert-True ($equivalent.Preserved -contains '.agents/skills/frontend-design') 'License line endings must agree with the catalog.'
     Assert-True ($equivalent.Preserved -contains '.agents/skills/grilling') 'Line endings must not make an identical Markdown skill conflict.'
     Assert-True ($equivalent.Preserved -contains 'CLAUDE.md' -and [IO.File]::ReadAllText($equivalentImport) -ceq '@./AGENTS.md') 'Keep an equivalent native import.'
     Write-Output 'PASS equivalent Linux and Windows skill text and Claude import'
@@ -747,133 +695,7 @@ try {
 
 
     if ($Scope -in @('All', 'Safety')) {
-    if ([IO.Path]::DirectorySeparatorChar -eq '\') {
-        $managerDir = Join-Path $root 'mock manager'
-        $installRoot = Join-Path $root 'install flow'
-        $null = [IO.Directory]::CreateDirectory($managerDir)
-        $null = [IO.Directory]::CreateDirectory($installRoot)
-        $env:PATH = $managerDir
-        # A local fixture exercises consent without downloading a package.
-        $manager = Join-Path $managerDir 'uv.cmd'
-        [IO.File]::WriteAllLines($manager, @(
-            '@echo off',
-            'if "%*"=="tool dir --bin" exit /b 1',
-            'if not "%*"=="tool install graphifyy" exit /b 2',
-            'echo called>"%~dp0attempt.txt"',
-            'exit /b 3'
-        ))
-        $declined = & $apply -Path $installRoot
-        Assert-True ($declined.Graphify.Status -eq 'missing' -and -not (Test-Path -LiteralPath (Join-Path $managerDir 'attempt.txt'))) 'Setup installed a package without consent.'
-        $failed = & $apply -Path $installRoot -InstallGraphify
-        Assert-True ($failed.Graphify.Status -eq 'failed' -and $failed.Map.Status -eq 'pending') 'Installer failure must leave the map pending.'
-        Assert-True (Test-Path -LiteralPath (Join-Path $managerDir 'attempt.txt')) 'Setup did not invoke the supported manager.'
-        [IO.File]::WriteAllLines((Join-Path $managerDir 'stub.txt'), @('@echo off', 'echo graphify 0.9.120', 'exit /b 0'))
-        [IO.File]::WriteAllLines($manager, @(
-            '@echo off',
-            'if "%*"=="tool dir --bin" exit /b 1',
-            'if not "%*"=="tool install graphifyy" exit /b 2',
-            'copy /Y "%~dp0stub.txt" "%~dp0graphify.cmd" >nul',
-            'exit /b %errorlevel%'
-        ))
-        $installed = & $apply -Path $installRoot -InstallGraphify
-        Assert-True ($installed.Graphify.Status -eq 'installed' -and $installed.Graphify.Executable -like '*graphify.cmd') 'Verify an accepted CLI install before building the map.'
-        Assert-True ($installed.Map.Status -eq 'pending') 'A verified CLI and empty map must have separate statuses.'
-        $checked = & $apply -Path $installRoot -InstallGraphify
-        Assert-True ($checked.Graphify.Status -eq 'available') 'Setup should reuse the installed CLI.'
-
-        $fakeOutput = Join-Path $installRoot 'graphify-out'
-        $null = [IO.Directory]::CreateDirectory($fakeOutput)
-        [IO.File]::WriteAllText((Join-Path $fakeOutput 'graph.json'), '{"nodes":[{"id":"Demo"}]}')
-        $incomplete = & $apply -Path $installRoot
-        Assert-True ($incomplete.Map.Status -eq 'pending') 'An index without a manifest and root marker cannot be used.'
-        $fakeOutside = Join-Path $root 'query-outside'
-        $null = [IO.Directory]::CreateDirectory($fakeOutside)
-        [IO.File]::WriteAllText((Join-Path $fakeOutside 'Example.ps1'), 'Write-Output "examples"')
-        $sourceLink = Join-Path $installRoot 'linked-source'
-        $null = New-Item -ItemType Junction -Path $sourceLink -Target $fakeOutside
-        try {
-            [IO.File]::WriteAllText((Join-Path $fakeOutput 'manifest.json'), '{"linked-source/Example.ps1":{"mtime":0}}')
-            [IO.File]::WriteAllText((Join-Path $fakeOutput '.graphify_root'), '.')
-            [IO.File]::SetLastWriteTimeUtc((Join-Path $fakeOutput 'graph.json'), [DateTime]::UtcNow.AddSeconds(1))
-            [IO.File]::WriteAllLines((Join-Path $managerDir 'graphify.cmd'), @('@echo off', 'echo NODE Example [src=linked-source/Example.ps1 loc=L1 community=1]', 'exit /b 0'))
-            $query = Join-Path $installRoot '.agents/skills/efes-code-map/Query-CodeMap.ps1'
-            $linkedQuery = & $query -Path $installRoot -Query Example
-            Assert-True ($LASTEXITCODE -ne 0 -and $linkedQuery -notmatch 'linked-source') 'The query must reject references behind an external junction.'
-        } finally {
-            [IO.Directory]::Delete($sourceLink)
-        }
-        $plainSource = Join-Path $installRoot 'Example.ps1'
-        [IO.File]::WriteAllText($plainSource, 'Write-Output "local example"')
-        [IO.File]::WriteAllText((Join-Path $fakeOutput 'manifest.json'), '{"Example.ps1":{"mtime":0}}')
-        [IO.File]::WriteAllText((Join-Path $fakeOutput 'graph.json'), '{"nodes":[null]}')
-        $junk = & $apply -Path $installRoot
-        Assert-True ($junk.Map.Status -eq 'pending') 'An empty node cannot make a map ready.'
-        [IO.File]::WriteAllText((Join-Path $fakeOutput 'graph.json'), '{"nodes":[{"id":"Example"}]}')
-        $longSymbol = 'A' * 270
-        [IO.File]::WriteAllLines((Join-Path $managerDir 'graphify.cmd'), @(
-            '@echo off',
-            "echo NODE $longSymbol [src=Example.ps1 loc=L1 community=1]",
-            'echo NODE Example [src=Example.ps1 loc=L1 community=1]',
-            'exit /b 0'
-        ))
-        $shortAnswer = & $query -Path $installRoot -Query Example -Budget 80
-        Assert-True ($LASTEXITCODE -eq 0 -and $shortAnswer -ceq 'Example.ps1:1 Example') 'Only emit complete references within the text budget.'
-        Write-Output 'PASS incomplete maps, linked sources, and bounded whole references'
-
-        $env:PATH = $managerDir
-        $offPath = Join-Path $managerDir 'bin'
-        $null = [IO.Directory]::CreateDirectory($offPath)
-        $resolvedPath = Join-Path $offPath 'graphify.exe'
-        [IO.File]::WriteAllText($resolvedPath, 'Resolver fixture')
-        [IO.File]::Delete((Join-Path $managerDir 'graphify.cmd'))
-        [IO.File]::WriteAllLines($manager, @('@echo off', 'echo %~dp0bin', 'exit /b 0'))
-        . (Join-Path $source 'skills/efes-code-map/GraphifyCli.ps1')
-        $global:LASTEXITCODE = 42
-        Assert-True ((Get-EfesGraphify) -eq $resolvedPath) 'Resolve an off-PATH CLI in the current shell after a nonzero command exit.'
-        $env:PATH = ''
-        $unavailable = & $apply -Path $installRoot -InstallGraphify
-        Assert-True ($unavailable.Graphify.Status -eq 'unavailable' -and $unavailable.Map.Status -eq 'pending') 'Setup should handle a missing package manager.'
-
-        # Offline incremental index unit checks (content hashes, renames, exclusions, config hash, interrupted swap recovery)
-        $incUnit = (New-Item -ItemType Directory -Path (Join-Path $root 'inc-unit')).FullName
-        [IO.File]::WriteAllText((Join-Path $incUnit 'a.py'), "def a():`n    return 1`n")
-        [IO.File]::WriteAllText((Join-Path $incUnit 'b.py'), "def b():`n    return 2`n")
-        [IO.File]::WriteAllText((Join-Path $incUnit '.env'), "SECRET=1`n")
-        [IO.File]::WriteAllText((Join-Path $incUnit 'priv.key'), "PRIVATE`n")
-        $null = [IO.Directory]::CreateDirectory((Join-Path $incUnit 'node_modules'))
-        [IO.File]::WriteAllText((Join-Path $incUnit 'node_modules/pkg.js'), "export const x = 1;`n")
-        $null = [IO.Directory]::CreateDirectory((Join-Path $incUnit 'dist'))
-        [IO.File]::WriteAllText((Join-Path $incUnit 'dist/out.js'), "console.log(1);`n")
-        $snap1 = Get-EfesIndexSnapshot $incUnit
-        Assert-True ($snap1.Count -eq 2 -and $snap1.Contains('a.py') -and $snap1.Contains('b.py')) 'Snapshot must include code files and exclude secrets and generated directories.'
-        $cfg1 = Get-EfesIndexConfigHash $incUnit
-        [IO.File]::WriteAllText((Join-Path $incUnit '.graphifyignore'), "custom_gen/`n")
-        $cfg2 = Get-EfesIndexConfigHash $incUnit
-        Assert-True ($cfg1 -cne $cfg2) 'Changing .graphifyignore must change the index config hash.'
-        # Touch-only mtime bump keeps identical content hash
-        [IO.File]::SetLastWriteTimeUtc((Join-Path $incUnit 'a.py'), [DateTime]::UtcNow.AddMinutes(2))
-        $snapTouch = Get-EfesIndexSnapshot $incUnit $snap1
-        $diffTouch = Compare-EfesIndexSnapshots $snap1 $snapTouch
-        Assert-True (($diffTouch.Added.Count + $diffTouch.Modified.Count + $diffTouch.Deleted.Count + $diffTouch.Renamed.Count) -eq 0) 'Touch-only mtime change must not produce content diff.'
-        # Add + modify + rename + delete
-        [IO.File]::WriteAllText((Join-Path $incUnit 'a.py'), "def a():`n    return 99`n")
-        [IO.File]::Move((Join-Path $incUnit 'b.py'), (Join-Path $incUnit 'b_renamed.py'))
-        [IO.File]::WriteAllText((Join-Path $incUnit 'c.py'), "def c():`n    return 3`n")
-        $snap2 = Get-EfesIndexSnapshot $incUnit $snap1
-        $diff2 = Compare-EfesIndexSnapshots $snap1 $snap2
-        Assert-True ($diff2.Modified -contains 'a.py' -and $diff2.Added -contains 'c.py' -and $diff2.Renamed.Count -eq 1 -and $diff2.Renamed[0].from -eq 'b.py' -and $diff2.Renamed[0].to -eq 'b_renamed.py') 'Snapshot diff must classify modify, add, and content-hash rename.'
-        # Interrupted swap recovery
-        $stageLeft = Join-Path $incUnit '.efes-map-stage-stale'
-        $backupLeft = Join-Path $incUnit '.efes-map-backup-valid'
-        $null = [IO.Directory]::CreateDirectory($stageLeft)
-        $null = [IO.Directory]::CreateDirectory($backupLeft)
-        [IO.File]::WriteAllText((Join-Path $backupLeft '.graphify_root'), '.')
-        [IO.File]::WriteAllText((Join-Path $backupLeft 'manifest.json'), '{"a.py":{"mtime":0}}')
-        [IO.File]::WriteAllText((Join-Path $backupLeft 'graph.json'), '{"nodes":[{"id":"a"}]}')
-        $rep = Repair-EfesInterruptedMapSwap $incUnit
-        Assert-True ($rep.Recovered -and -not (Test-Path -LiteralPath $stageLeft) -and -not (Test-Path -LiteralPath $backupLeft) -and (Test-Path -LiteralPath (Join-Path $incUnit 'graphify-out/graph.json') -PathType Leaf)) 'Interrupted swap recovery must restore backup to graphify-out and remove stale staging.'
-        Write-Output 'PASS declined, failed, accepted, unavailable Graphify install and offline incremental index checks'
-    }
+    Assert-True (Test-Path (Join-Path $source 'tools/efesmap/src/main.rs')) 'Native efesmap source must ship.'
 
 
 
@@ -941,6 +763,7 @@ try {
     if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
         $renamed = (New-Item -ItemType Directory -Path (Join-Path $root 'renamed')).FullName
         & git -C $renamed init -q
+        & git -C $renamed config --local core.autocrlf false
         $oldRule = Join-Path $renamed 'AGENTS.md'
         [IO.File]::WriteAllText($oldRule, 'Project rules.')
         & git -C $renamed add -- AGENTS.md
@@ -956,9 +779,12 @@ try {
 
         $cpRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'checkpoints')).FullName
         & git -C $cpRepo init -q
+        & git -C $cpRepo config --local core.autocrlf false
         $null = & $apply -Path $cpRepo -Goal 'Verify local checkpoint ignore and revision staleness.'
         & git -C $cpRepo check-ignore --quiet -- docs/memory/checkpoints/sample.md
         Assert-True ($LASTEXITCODE -eq 0) 'Fresh project .gitignore must exclude local checkpoints from Git.'
+        & git -C $cpRepo check-ignore --quiet -- .efesmap/probe
+        Assert-True ($LASTEXITCODE -eq 0) 'Fresh project .gitignore must exclude local efesmap cache from Git.'
         [IO.File]::WriteAllText((Join-Path $cpRepo 'app.txt'), 'v1')
         & git -C $cpRepo add -- app.txt .gitignore
         & git -C $cpRepo -c user.name='Efes Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -q -m 'Commit v1'
@@ -980,6 +806,7 @@ try {
 
         $guarded = (New-Item -ItemType Directory -Path (Join-Path $root 'deleted reserved paths')).FullName
         & git -C $guarded init -q
+        & git -C $guarded config --local core.autocrlf false
         $singleSkill = Join-Path $guarded '.agents/skills/efes-code-map'
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $singleSkill))
         [IO.File]::WriteAllText($singleSkill, 'Previous tracked file.')
@@ -993,9 +820,22 @@ try {
         Assert-True (-not (Test-Path -LiteralPath $singleSkill) -and -not (Test-Path -LiteralPath $oldDocs)) 'Preserve deleted tracked paths even when setup wants to create directories there.'
         Assert-True ($regular.Conflicts -contains '.agents/skills/efes-code-map') 'Report the deleted skill path.'
         Write-Output 'PASS deleted tracked parent and exact skill paths stay absent'
+        $retiredProject=(New-Item -ItemType Directory -Path (Join-Path $root 'retired companion')).FullName
+        & git -C $retiredProject init -q
+        & git -C $retiredProject config --local core.autocrlf false
+        $null=& $apply -Path $retiredProject
+        $legacyPath='.agents/skills/smart-routing/office-routes.json'
+        $legacyJson = "{`n  `"schemaVersion`": 1,`n  `"workerChecks`": [`"dispatchable`", `"sameProvider`", `"accessVerified`", `"contextFits`", `"modelConfirmed`", `"effortConfirmed`", `"slotAvailable`"],`n  `"stages`": [`n    { `"name`": `"Intake`", `"tier`": `"cheapest-fast`", `"when`": [], `"requires`": [`"readOnly`", `"inputSupported`", `"samplePassed`"] },`n    { `"name`": `"Assembly`", `"tier`": `"Sol`", `"when`": [`"outputsToCombine`"], `"requires`": [`"contractFrozen`", `"exclusivePaths`", `"baselineCaptured`"] },`n    { `"name`": `"QA`", `"tier`": `"Astra`", `"when`": [`"runChanges`"], `"requires`": [`"readOnly`", `"baselineCaptured`", `"isolatedDiff`"] },`n    { `"name`": `"Desk Ops`", `"tier`": `"cheapest-fast`", `"when`": [`"housekeepingRequested`"], `"requires`": [`"scopedPermissions`"] }`n  ],`n  `"intakeChecks`": {`n    `"astraOrSolDocument`": [`"terraConfirmed`", `"highOrHigher`"],`n    `"complexDocument`": [`"highOrHigher`", `"deepReadVerified`"],`n    `"video`": [`"requestedTracksVerified`", `"timestampsVerified`"]`n  },`n  `"reviewScope`": [`"createdThisRun`", `"changedThisRun`"],`n  `"pushChecks`": [`"pushRequested`", `"exactActionAuthorized`", `"leadVerifiedTests`", `"leadVerifiedDiff`", `"leadVerifiedRemote`", `"leadVerifiedBranch`", `"unchangedSinceApproval`", `"normalPush`", `"delegatedPermission`"]`n}`n"
+        [IO.File]::WriteAllText((Join-Path $retiredProject $legacyPath), $legacyJson)
+        & git -C $retiredProject add -- $legacyPath
+        $retirement=& $apply -Path $retiredProject
+        Assert-True (-not (Test-Path (Join-Path $retiredProject $legacyPath)) -and $retirement.Transaction.Backup) 'Retire only recognized obsolete companions and back them up.'
+        $repeat=& $apply -Path $retiredProject
+        Assert-True (-not $repeat.Conflicts -and -not $repeat.Updated) 'Retired companions must not cause a repeat conflict.'
 
         $corrupt = (New-Item -ItemType Directory -Path (Join-Path $root 'unreadable index')).FullName
         & git -C $corrupt init -q
+        & git -C $corrupt config --local core.autocrlf false
         [IO.File]::WriteAllText((Join-Path $corrupt '.git/index'), 'bad index')
         $blockedGit = $false
         try { $null = & $apply -Path $corrupt } catch { $blockedGit = $_.Exception.Message -match 'Git.+(state|index)' }
@@ -1007,189 +847,11 @@ try {
     }
     }
 
-    if ($WithGraphify -or $Scope -eq 'Graphify') {
+    if ($Scope -in @('Safety','All')) { $env:PATH=$originalPath; & (Join-Path $PSScriptRoot 'Test-EfesContinuity.ps1') }
+    if ($WithEfesMap -or $Scope -eq 'EfesMap') {
         $env:PATH = $originalPath
-        $broken = (New-Item -ItemType Directory -Path (Join-Path $root 'malformed map')).FullName
-        $output = Join-Path $broken 'graphify-out'
-        $null = [IO.Directory]::CreateDirectory($output)
-        $badGraph = Join-Path $output 'graph.json'
-        [IO.File]::WriteAllText($badGraph, '{"nodes":"invalid"}')
-        $badHash = (Get-FileHash -LiteralPath $badGraph).Hash
-        $badMap = & $apply -Path $broken
-        Assert-True ($badMap.Map.Status -eq 'pending') 'Malformed Graphify nodes should leave the map pending.'
-        Assert-True ((Get-FileHash -LiteralPath $badGraph).Hash -eq $badHash) 'Setup overwrote an existing malformed map.'
-        Write-Output 'PASS malformed existing map preserved and reported pending'
-        $mapRoot = (New-Item -ItemType Directory -Path (Join-Path $root 'map')).FullName
-        $emptyMap = & $apply -Path $mapRoot
-        Assert-True ($emptyMap.Map.Status -eq 'pending') 'A project with only starter files should have a pending map.'
-        Assert-True (-not (Test-Path -LiteralPath (Join-Path $mapRoot 'graphify-out'))) 'An empty build left output that blocks a later attempt.'
-        $src = Join-Path $mapRoot 'Routes.cs'
-        [IO.File]::WriteAllText($src, 'namespace Demo; public class Routes { public string OldRoute() => "old"; }')
-        $firstMap = & $apply -Path $mapRoot
-        Assert-True ($firstMap.Map.Status -eq 'ready') "Map should build after adding code: $($firstMap.Map.Reason)"
-        $updateHelper = Join-Path $mapRoot '.agents/skills/efes-code-map/Update-CodeMap.ps1'
-        [IO.File]::WriteAllText($src, 'namespace Demo; public class Routes { public string OldRoute() => "old"; public string FreshRoute() => "fresh"; }')
-        $incRefresh = & $updateHelper -Path $mapRoot
-        Assert-True ($LASTEXITCODE -eq 0 -and $incRefresh.Status -eq 'ready') 'Incremental code-map refresh failed.'
-        $answer = & graphify query FreshRoute --graph (Join-Path $mapRoot 'graphify-out/graph.json') --budget 200
-        Assert-True ($LASTEXITCODE -eq 0 -and ($answer -join ' ') -match 'Routes.FreshRoute') 'The refreshed map did not return the new method.'
-
-        $queryHelper = Join-Path $mapRoot '.agents/skills/efes-code-map/Query-CodeMap.ps1'
-        $knownAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
-        Assert-True ($LASTEXITCODE -eq 0 -and ($knownAnswer -join ' ') -match 'Routes.cs:\d+.*FreshRoute') 'The bundled query must return source references for the requested symbol.'
-
-        $guidance = Join-Path $mapRoot 'AGENTS.md'
-        $guidanceTime = [IO.File]::GetLastWriteTimeUtc($guidance)
-        try {
-            [IO.File]::SetLastWriteTimeUtc($guidance, [DateTime]::UtcNow.AddMinutes(1))
-            $docsAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
-            Assert-True ($LASTEXITCODE -eq 0 -and $docsAnswer -match 'FreshRoute') 'A Markdown-only change must not make the code graph stale.'
-        } finally {
-            [IO.File]::SetLastWriteTimeUtc($guidance, $guidanceTime)
-        }
-        $sourceTime = [IO.File]::GetLastWriteTimeUtc($src)
-        $sourceText = [IO.File]::ReadAllText($src)
-        try {
-            [IO.File]::SetLastWriteTimeUtc($src, [DateTime]::UtcNow.AddMinutes(1))
-            $touchAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
-            Assert-True ($LASTEXITCODE -eq 0 -and $touchAnswer -match 'FreshRoute') 'Touch-only mtime bump without content change must stay fresh.'
-            [IO.File]::WriteAllText($src, $sourceText + ' // edited')
-            $staleAnswer = & $queryHelper -Path $mapRoot -Query 'FreshRoute'
-            Assert-True ($LASTEXITCODE -ne 0 -and $staleAnswer -match 'stale') 'A graph should reject a content-changed indexed file.'
-        } finally {
-            [IO.File]::WriteAllText($src, $sourceText)
-            [IO.File]::SetLastWriteTimeUtc($src, $sourceTime)
-        }
-
-        $missingAnswer = & $queryHelper -Path $broken -Query 'FreshRoute'
-        Assert-True ($LASTEXITCODE -ne 0 -and $missingAnswer -match 'targeted source search') 'An unusable graph must fall back to targeted search.'
-        $missingGraphDir = if ($existing) { $existing } else { (New-Item -ItemType Directory -Path (Join-Path $root 'pending-map')).FullName }
-        $pendingAnswer = & $queryHelper -Path $missingGraphDir -Query 'FreshRoute'
-        Assert-True ($LASTEXITCODE -ne 0 -and $pendingAnswer -match 'targeted source search') 'A missing graph must fall back to targeted search.'
-        Write-Output 'PASS bounded source references and query fallback'
-
-
-        $tracked = (New-Item -ItemType Directory -Path (Join-Path $root 'tracked')).FullName
-        & git -C $tracked init -q
-        $trackedIgnore = Join-Path $tracked '.gitignore'
-        [IO.File]::WriteAllText($trackedIgnore, "*.zip`n")
-        Copy-Item -LiteralPath $src -Destination $tracked
-        $blocked = & $apply -Path $tracked
-        Assert-True ($blocked.Map.Status -eq 'pending' -and $blocked.Map.Reason -match 'Git') 'Setup should flag a missing Git exclusion for a generated map.'
-        Assert-True ((Get-Content -LiteralPath $trackedIgnore -Raw) -eq "*.zip`n") 'Setup replaced an existing ignore file.'
-
-        [IO.File]::AppendAllText($trackedIgnore, '/graphify-out/' + [Environment]::NewLine)
-        $trackedOutput = Join-Path $tracked 'graphify-out'
-        $null = [IO.Directory]::CreateDirectory($trackedOutput)
-        $trackedGraph = Join-Path $trackedOutput 'graph.json'
-        Copy-Item -LiteralPath (Join-Path $mapRoot 'graphify-out/graph.json') -Destination $trackedGraph
-        & git -C $tracked add -f -- graphify-out/graph.json
-        Assert-True ($LASTEXITCODE -eq 0) 'Could not seed a tracked graph.'
-        $trackedResult = & $apply -Path $tracked
-        Assert-True ($trackedResult.Map.Status -eq 'pending' -and $trackedResult.Map.Reason -match 'tracked') 'A force-added graph must stay pending even if the folder is ignored.'
-        Write-Output 'PASS initial map, pending-to-ready retry, refresh, query, and Git output protection'
-
-        $deletedRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'deleted')).FullName
-        & git -C $deletedRepo init -q
-        $deletedRule = Join-Path $deletedRepo 'AGENTS.md'
-        [IO.File]::WriteAllText($deletedRule, 'Project rules.')
-        & git -C $deletedRepo add -- AGENTS.md
-        Remove-Item -LiteralPath $deletedRule
-        $oldOutput = Join-Path $deletedRepo 'graphify-out'
-        [IO.File]::WriteAllText($oldOutput, 'Previous tracked output file.')
-        & git -C $deletedRepo add -- graphify-out
-        Assert-True ($LASTEXITCODE -eq 0) 'Could not seed the old output path.'
-        [IO.File]::Delete($oldOutput)
-        Copy-Item -LiteralPath $src -Destination $deletedRepo
-        $afterDeletion = & $apply -Path $deletedRepo
-        Assert-True (-not (Test-Path -LiteralPath $oldOutput) -and $afterDeletion.Map.Reason -match 'tracked') 'The exact deleted graph output path must stay absent.'
-        Assert-True (-not (Test-Path -LiteralPath $deletedRule)) 'Setup restored a locally deleted tracked file.'
-        Assert-True ($afterDeletion.Conflicts -contains 'AGENTS.md') 'Setup should report a protected deletion.'
-        Write-Output 'PASS locally deleted tracked file stays deleted'
-
-        # End-to-end real Graphify incremental indexing: add/modify/delete/rename equivalence, noop, exclusions, config invalidation, and crash recovery
-        $incRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'incremental-real')).FullName
-        & git -C $incRepo init -q
-        [IO.File]::WriteAllText((Join-Path $incRepo 'alpha.py'), "def alpha_keep():`n    return 1`n")
-        [IO.File]::WriteAllText((Join-Path $incRepo 'beta.py'), "from alpha import alpha_keep`n`ndef beta_edit():`n    return alpha_keep() + 1`n")
-        [IO.File]::WriteAllText((Join-Path $incRepo 'gamma.py'), "def gamma_delete():`n    return 3`n")
-        [IO.File]::WriteAllText((Join-Path $incRepo 'delta.py'), "def delta_rename():`n    return 4`n")
-        [IO.File]::WriteAllText((Join-Path $incRepo '.env'), "API_KEY=secret`n")
-        [IO.File]::WriteAllText((Join-Path $incRepo 'cert.key'), "KEYDATA`n")
-        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo 'node_modules'))
-        [IO.File]::WriteAllText((Join-Path $incRepo 'node_modules/vendor_mod.py'), "def vendor_secret():`n    return 0`n")
-        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo 'dist'))
-        [IO.File]::WriteAllText((Join-Path $incRepo 'dist/gen_mod.py'), "def generated_fn():`n    return 0`n")
-        $incInit = & $apply -Path $incRepo -Goal 'Incremental test repo.'
-        Assert-True ($incInit.Map.Status -eq 'ready') "Initial map build failed: $($incInit.Map.Reason)"
-
-        $incUpdater = Join-Path $incRepo '.agents/skills/efes-code-map/Update-CodeMap.ps1'
-        $incQuery = Join-Path $incRepo '.agents/skills/efes-code-map/Query-CodeMap.ps1'
-        $initGraphRaw = [IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json'))
-        Assert-True ($initGraphRaw -notmatch 'API_KEY|cert\.key|vendor_secret|generated_fn') 'Secrets and generated files must never enter graph.json.'
-
-        # No-op fast path
-        $noopRes = & $incUpdater -Path $incRepo
-        Assert-True ($LASTEXITCODE -eq 0 -and $noopRes.Mode -eq 'noop' -and $noopRes.ReparsedCount -eq 0) 'Unchanged repo must take the noop fast path without reparsing.'
-
-        # Record unchanged file ast_hash before incremental edit
-        $manifestBefore = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/manifest.json')))
-        $alphaHashBefore = $manifestBefore.'alpha.py'.ast_hash
-
-        # Apply add + modify + delete + rename
-        [IO.File]::WriteAllText((Join-Path $incRepo 'beta.py'), "from alpha import alpha_keep`n`ndef beta_edit():`n    return alpha_keep() + 2`n`ndef beta_added_fn():`n    return 22`n")
-        [IO.File]::Delete((Join-Path $incRepo 'gamma.py'))
-        [IO.File]::Move((Join-Path $incRepo 'delta.py'), (Join-Path $incRepo 'delta_moved.py'))
-        [IO.File]::WriteAllText((Join-Path $incRepo 'epsilon.py'), "def epsilon_new():`n    return 5`n")
-
-        $incRes = & $incUpdater -Path $incRepo
-        Assert-True ($LASTEXITCODE -eq 0 -and $incRes.Status -eq 'ready' -and $incRes.UnchangedCount -ge 1) 'Incremental update must succeed after add/modify/delete/rename.'
-        $manifestAfter = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/manifest.json')))
-        Assert-True ($manifestAfter.'alpha.py'.ast_hash -ceq $alphaHashBefore) 'Unchanged alpha.py must retain its cached AST hash.'
-
-        $incGraph = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json')))
-        $incNodes = @($incGraph.nodes | ForEach-Object { "$($_.source_file)|$($_.label)" } | Sort-Object -Unique)
-        $incLinks = @($incGraph.links | ForEach-Object { "$($_.source_file)|$($_.relation)" } | Sort-Object)
-        Assert-True (($incNodes -join "`n") -notmatch 'gamma\.py|gamma_delete|delta\.py') 'Deleted and old-renamed symbols must disappear from the incremental graph.'
-        Assert-True (($incNodes -join "`n") -match 'beta_added_fn' -and ($incNodes -join "`n") -match 'delta_moved\.py' -and ($incNodes -join "`n") -match 'epsilon_new') 'Added, modified, and renamed symbols must appear in the incremental graph.'
-        $delQuery = & $incQuery -Path $incRepo -Query 'gamma_delete'
-        Assert-True ($LASTEXITCODE -ne 0) 'Querying a deleted symbol must not return a hit.'
-        $newQuery = & $incQuery -Path $incRepo -Query 'epsilon_new'
-        Assert-True ($LASTEXITCODE -eq 0 -and ($newQuery -join ' ') -match 'epsilon\.py:\d+.*epsilon_new') 'Querying an added symbol must return a verified source reference.'
-
-        # Compare incremental graph against clean -Rebuild
-        $rebRes = & $incUpdater -Path $incRepo -Rebuild
-        Assert-True ($LASTEXITCODE -eq 0 -and $rebRes.Mode -eq 'rebuild') 'Explicit -Rebuild must perform a clean rebuild.'
-        $rebGraph = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $incRepo 'graphify-out/graph.json')))
-        $rebNodes = @($rebGraph.nodes | ForEach-Object { "$($_.source_file)|$($_.label)" } | Sort-Object -Unique)
-        $rebLinks = @($rebGraph.links | ForEach-Object { "$($_.source_file)|$($_.relation)" } | Sort-Object)
-        Assert-True ((($incNodes -join "`n") -ceq ($rebNodes -join "`n")) -and (($incLinks -join "`n") -ceq ($rebLinks -join "`n"))) 'Incremental graph nodes and dependency edges must match a clean rebuild.'
-
-        # Config invalidation when .graphifyignore changes
-        [IO.File]::AppendAllText((Join-Path $incRepo '.graphifyignore'), "ignored_extra/`n")
-        $cfgStale = & $incQuery -Path $incRepo -Query 'epsilon_new'
-        Assert-True ($LASTEXITCODE -ne 0 -and $cfgStale -match 'stale') 'Changing .graphifyignore must mark the map stale.'
-        $cfgReb = & $incUpdater -Path $incRepo
-        Assert-True ($LASTEXITCODE -eq 0 -and $cfgReb.Mode -eq 'rebuild' -and $cfgReb.FallbackReason -eq 'config-hash-changed') 'Config change must trigger automatic clean rebuild.'
-
-        # Interrupted update recovery on live repo
-        [IO.Directory]::Move((Join-Path $incRepo 'graphify-out'), (Join-Path $incRepo '.efes-map-backup-crash'))
-        $null = [IO.Directory]::CreateDirectory((Join-Path $incRepo '.efes-map-stage-crash'))
-        $null = & $incQuery -Path $incRepo -Query 'epsilon_new' -ReadOnly
-        Assert-True ($LASTEXITCODE -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $incRepo 'graphify-out')) -and
-            (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-backup-crash')) -and
-            (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-stage-crash'))) 'A read-only readiness query must leave interrupted map files untouched.'
-        $recQuery = & $incQuery -Path $incRepo -Query 'epsilon_new'
-        Assert-True ($LASTEXITCODE -eq 0 -and ($recQuery -join ' ') -match 'epsilon\.py:\d+.*epsilon_new' -and -not (Test-Path -LiteralPath (Join-Path $incRepo '.efes-map-stage-crash'))) 'Query must recover live map from backup after an interrupted update.'
-
-        $readinessMap = (New-Item -ItemType Directory -Path (Join-Path $root 'Graphify readiness with spaces')).FullName
-        [IO.File]::WriteAllLines((Join-Path $readinessMap 'efes_ready_probe.py'), @('def efes_ready_probe():', '    return True'))
-        $mapApply = & $apply -Path $readinessMap
-        Assert-True ($mapApply.Map.Status -eq 'ready') 'The readiness query fixture requires a local map.'
-        . (Join-Path $source 'scripts/EfesReadiness.ps1')
-        $graphCapability = Get-EfesGraphifyCapability $readinessMap
-        Assert-True ($graphCapability.Status -eq 'PASS' -and $graphCapability.Observed -match '^\d+\.\d+\.\d+$') 'A same-name source file and symbol must pass using an exact graph node ID.'
-        Write-Output 'PASS real Graphify incremental equivalence, noop, exclusions, config invalidation, and crash recovery'
+        & cargo test --locked --release --manifest-path (Join-Path $source 'tools/efesmap/Cargo.toml')
+        if ($LASTEXITCODE) { throw 'Native map regression' }
     }
     $global:LASTEXITCODE = 0
 } finally {

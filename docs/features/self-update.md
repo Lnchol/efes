@@ -39,7 +39,7 @@ These are installer and updater commands for a reviewed local checkout. The `v1.
 | `unknown` | Pre-existing file with no manifest entry and unrecognized hash | Preserve byte-for-byte |
 | `excluded` | Listed in `profile.excludedComponents` | Skip cleanly on install and update |
 
-The [Windows Codex bootstrap profile](project-bootstrap.md#profile-and-installed-wiring) also derives exclusions from its Graphify selection and Founder eligibility. Schema 1 keeps these in `profile.policyExcludedComponents` and preserves explicit exclusions in `profile.excludedComponents`. `PresentPaths` in the plan reports excluded files that remain on disk. Earlier managed hashes remain ownership baselines for those files. The updater preserves them and the v1 result reports affected paths for review.
+The [Windows Codex bootstrap profile](project-bootstrap.md#profile-and-installed-wiring) also derives exclusions from its efesmap selection and Founder eligibility. Schema 1 keeps these in `profile.policyExcludedComponents` and preserves explicit exclusions in `profile.excludedComponents`. `PresentPaths` in the plan reports excluded files that remain on disk. Earlier managed hashes remain ownership baselines for those files. The updater preserves them and the v1 result reports affected paths for review.
 
 ## Approved pin and component evidence
 
@@ -53,7 +53,7 @@ Use the reviewed installer with an independently approved full Git commit SHA. A
 & $reviewedInstaller -Path $project -Ref $reviewedTag -ExpectedCommit $reviewedCommit -Offline -Mode Check
 ```
 
-With `-ExpectedCommit` and no `-Ref`, the installer uses its local checkout and records the SHA as the ref. Both approved forms fetch the exact Git object into private temporary storage and extract the committed payload. They skip reusable extracted trees and validate the release descriptor against the canonical repository and any selected release tag. The local form restricts Git to file transport and disables lazy fetching. Pinned mode rejects floating channels, upstream overrides, and combined Graphify package installation. Existing setup and update commands still work and report `Source.Provenance = unverified` when no approved commit was supplied.
+With `-ExpectedCommit` and no `-Ref`, the installer uses its local checkout and records the SHA as the ref. Both approved forms fetch the exact Git object into private temporary storage and extract the committed payload. They skip reusable extracted trees and validate the release descriptor against the canonical repository and any selected release tag. The local form restricts Git to file transport and disables lazy fetching. Pinned mode rejects floating channels, upstream overrides, and combined efesmap package installation. Existing setup and update commands still work and report `Source.Provenance = unverified` when no approved commit was supplied.
 
 The caller approves the SHA and trusts the entry-point script, Git installation, and local execution environment. The pin verifies the payload against the approved Git object. Publisher approval remains with the caller. The [one-paste launcher](project-bootstrap.md) stages the installer from the verified Git object before invoking it.
 
@@ -66,7 +66,7 @@ For a compatible approved source, `UpdatePlan.ComponentIdentities` contains the 
 | `missing_evidence` | No observed hash differed, and at least one expected path could not be verified. |
 | No record | Source was unverified, the host schema was incompatible, or the component was excluded or outside the current catalog. |
 
-The plan describes the files at the start of the command. After Apply, run the same pinned `-Mode Check` to verify the resulting files. The installed manifest is an ownership baseline. Codex discovery and invocation require their own evidence. Managed bundles lack a native version probe, so the plan uses their file digests. Native executables such as Graphify are outside the managed catalog and can supply their own runtime version when probed.
+The plan describes the files at the start of the command. After Apply, run the same pinned `-Mode Check` to verify the resulting files. The installed manifest is an ownership baseline. Codex discovery and invocation require their own evidence. Managed bundles lack a native version probe, so the plan uses their file digests. The native efesmap executable is installed separately. See [efesmap](efesmap.md) for recovery and upgrade checks.
 
 ## Provenance, caching, and transactional rollback
 

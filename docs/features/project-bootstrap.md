@@ -4,13 +4,13 @@ Open the target Git repository at its root in Codex. Replace the two instances o
 
 > Bootstrap this open Git repository with EFES from approved Lnchol/efes commit `<SHA>`. Read `https://github.com/Lnchol/efes/blob/<SHA>/docs/features/project-bootstrap.md` and run its single marked PowerShell invocation with the open repository root, that commit, profile `unknown`, and goal `<goal>` as literal data. Report readiness and any required next action.
 
-Codex supplies `$project`, `$reviewedCommit`, `$goal`, and `$profile` as data in the shell call. Set `$reviewedCheckout = $null` for ordinary setup. For offline development, set it to the full path of a reviewed local EFES Git checkout containing the approved commit. Set `$enableGraphify = $null` and `$excludeComponents = @()` unless the owner supplies explicit choices. Use `$verifyOnly = $true` in the reopened chat to repeat verification without applying changes. Both source forms use the same invocation.
+Codex supplies `$project`, `$reviewedCommit`, `$goal`, and `$profile` as data in the shell call. Set `$reviewedCheckout = $null` for ordinary setup. For offline development, set it to the full path of a reviewed local EFES Git checkout containing the approved commit. Set `$enableEfesMap = $null` and `$excludeComponents = @()` unless the owner supplies explicit choices. Use `$verifyOnly = $true` in the reopened chat to repeat verification without applying changes. Both source forms use the same invocation.
 
 <!-- bootstrap-command -->
 ```powershell
 & {
     param([string] $ProjectRoot, [string] $Commit, [string] $ProjectGoal,
-        [string] $Intent, [string] $LocalCheckout, [Nullable[bool]] $GraphifyOptIn, [string[]] $ExcludedComponents,
+        [string] $Intent, [string] $LocalCheckout, [Nullable[bool]] $EfesMapOptIn, [string[]] $ExcludedComponents,
         [switch] $VerifyOnly)
 
     $ErrorActionPreference = 'Stop'
@@ -98,7 +98,7 @@ Codex supplies `$project`, `$reviewedCommit`, `$goal`, and `$profile` as data in
         $installation = $null
         if (-not $VerifyOnly) {
             $selection = @{}
-            if ($null -ne $GraphifyOptIn) { $selection.EnableGraphify = [bool]$GraphifyOptIn }
+            if ($null -ne $EfesMapOptIn) { $selection.EnableEfesMap = [bool]$EfesMapOptIn }
             try {
                 $installation = & (Join-Path $scratch 'scripts/Apply-Efes.ps1') -Path $root -Goal $ProjectGoal `
                     -ProjectIntent $Intent -ExpectedCommit $Commit -Offline -Bootstrap -ExcludeComponents $ExcludedComponents @selection
@@ -119,7 +119,7 @@ Codex supplies `$project`, `$reviewedCommit`, `$goal`, and `$profile` as data in
         }
     }
 } -ProjectRoot $project -Commit $reviewedCommit -ProjectGoal $goal -Intent $profile -LocalCheckout $reviewedCheckout `
-    -GraphifyOptIn $enableGraphify -ExcludedComponents $excludeComponents -VerifyOnly:$verifyOnly
+    -EfesMapOptIn $enableEfesMap -ExcludedComponents $excludeComponents -VerifyOnly:$verifyOnly
 ```
 
 The launcher checks for the Codex shell's `CODEX_THREAD_ID`, Windows PowerShell, Git, the target root, and source access. It fetches the approved Git object before executing the extracted installer. `Apply-Efes.ps1` validates the project intent and checks root write access with an exclusive delete-on-close file when Apply or recovery first needs to change the project. An unchanged rerun skips the write check and leaves the project untouched. Compatible additions and existing-file conflicts use the regular Apply transaction. A blocked preflight throws a PowerShell error. The launcher reports the [readiness outcome](project-readiness.md) separately from the installation and its conflicts.
@@ -133,9 +133,9 @@ After a successful Apply, use the installed Smart Routing skill's [Project skill
 | All v1 intents | A compact root `AGENTS.md`, the `CLAUDE.md` import when compatible, handoff files under `docs/memory/`, and the selected project-local skill bundles. Codex reads `.agents/skills/`. The `.claude/skills/` mirror preserves the legacy layout. `smart-routing` uses its pinned advisor tables and checks the manifest profile when selecting skills. |
 | `commercial_product` | Founder is included when permitted by the existing project profile and exclusions. Its skill remains explicit-only in Codex. |
 | `external_user_product`, `personal_internal`, `unknown` | Founder is excluded by the `codex-v1` profile. A preserved project intent takes precedence over the requested intent. Older installations without this wiring profile retain their existing Founder rules. |
-| Graphify | Off by default. An explicit `$enableGraphify = $true` selects the local wrapper and permits probing an existing CLI. The v1 profile leaves map builds and queries to the project-local skill on request. `$enableGraphify = $false` disables the selection. |
+| efesmap | Enabled by default. The legacy input `$enableEfesMap = $false` excludes the native wrapper. Install the Rust tool from the reviewed checkout. |
 | Explicit exclusions | Set `$excludeComponents` to existing managed IDs, such as `@('skill:remotion-best-practices')`. They take precedence over profile choices and remain in effect on subsequent updates. |
 
-The schema-1 receipt records `profile.wiring`, the Graphify selection, the effective Founder state, and both requested and policy exclusions. The plan reports `excluded` with `PresentPaths` for excluded files that remain on disk. Existing files are preserved as conflicts and remain available for the owner to review. A receipt records ownership and installation evidence. Runtime discovery and invocation require their own checks. See [the existing self-update contract](self-update.md).
+The schema-1 receipt records `profile.wiring`, the efesmap selection, the effective Founder state, and both requested and policy exclusions. The plan reports `excluded` with `PresentPaths` for excluded files that remain on disk. Existing files are preserved as conflicts and remain available for the owner to review. A receipt records ownership and installation evidence. Runtime discovery and invocation require their own checks. See [the existing self-update contract](self-update.md).
 
 Run the clean and existing project fixtures from the EFES development checkout with `./tests/Test-Efes.ps1 -Scope Bootstrap`. The tests use a disposable committed source and route the canonical URL to it using process-local fixture settings. The clean target has no EFES checkout. Existing project rules stay byte-identical. Client skill discovery requires its own live check.

@@ -20,7 +20,7 @@ skills/
 
 ## Built-in (general, project-agnostic)
 
-These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Founder (explicit-only, gated by project intent), Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, Graphify, and Superpowers.
+These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Founder (explicit-only, gated by project intent), Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, efesmap, and Superpowers.
 
 - **`wrap-session`** — end-of-session handoff plus compact, local, versioned task checkpoints (`docs/memory/checkpoints/`) with stale-state verification on resume.
 - **`write-adr`** — scaffold a numbered ADR from the template.
@@ -42,14 +42,12 @@ These are available in the Efes checkout for projects that use its governance ki
   directly and shared contracts live in one place.
 - **`commit-msg`** — format/validate a commit message against the chosen
   convention, only once a commit has been explicitly asked for.
-- **`specialize-agents`** — fill or refresh the 4 vendored agent files'
-  project-orientation blocks with this project's real paths and commands.
 
 ## Wiring and edits
 
 Edit the source under `skills/`, then apply the starter in a fresh project to test the change. The helper copies complete bundles into `.agents/skills/` for Codex and Antigravity and `.claude/skills/` for Claude Code. It upgrades recognized Efes code-map, routing, and handoff bundles and preserves customized versions. Review other conflicts before updating a project.
 
-- **[smart-routing](./smart-routing/SKILL.md)** — starts commands with read-only Intake, verifies document readers and worker settings, and coordinates Assembly, QA, and authorized Desk Ops. Includes design and Founder advisors. [Office route table](./smart-routing/office-routes.json)
+The agent handling the user's main command is the Head Ant. It owns the response, decides whether delegation helps, and chooses how to coordinate the work. Respect the user's model settings and host permissions. No mandatory worker, role sequence or dispatch command.
 - **[design-chief](./design-chief/SKILL.md)** — use pinned Impeccable guidance for direction and a single final design review.
 - **[founder](./founder/SKILL.md)** — product positioning, marketing hypotheses, and synthetic user walkthroughs for eligible commercial or external-user products (explicit-only, gated by `docs/memory/project.json`).
 - **[frontend-design](./frontend-design/SKILL.md)** — implement a validated UI brief with pinned Anthropic guidance.
@@ -57,10 +55,9 @@ Edit the source under `skills/`, then apply the starter in a fresh project to te
 - **[webapp-testing](./webapp-testing/SKILL.md)** — reproduce and verify web behavior with browser evidence.
 - **starter-check** — check setup and report the first blocker.
 - **grilling** — ask one consequential question and recommend an answer.
-- **`efes-code-map`** — build, refresh, and query the local Graphify code map.
+- **`efes-code-map`** — build, refresh, and query the local efesmap code map.
 - **`efficient-codebase-navigation`** — navigate repositories with minimal tokens using repo maps, targeted symbol search, bounded line reads, exclusions, and stale-index fallback.
 - **Superpowers** — complete skill bundles from v7.0.2, commit `22f0b463e7a5e579904dd6211a520321035526f7`. Keep upstream source unchanged. Put Efes-specific behavior in project rules and Efes-owned skills. See the [upstream repository](https://github.com/obra/superpowers/tree/v7.0.2/skills) and the [MIT license](./superpowers/LICENSE).
-- **`specialize-agents`** — use when a project chooses the optional agent templates. Those templates are independent of first-run setup.
 
 Project-local skills can be opened by plain name or read from their local path. A new session may be needed after applying Efes.
 

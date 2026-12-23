@@ -1,2 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.exe binary
+*.zip binary
 skills/superpowers/**/scripts/* text eol=lf
 skills/superpowers/**/*.sh text eol=lf

@@ -22,21 +22,21 @@ The original real-client trial used `14f34681`, which declares `1.0.0`. The late
 
 ## Candidate validation
 
-Ran the commands below against the `14f34681` baseline on Windows on 2026-12-06 and against the `cdeeabb4` candidate on 2026-12-07. The suites used disposable local Git fixtures and the existing Graphify `0.9.125` runtime.
+Ran the commands below against the `14f34681` baseline on Windows on 2026-12-06 and against the `cdeeabb4` candidate on 2026-12-07. The suites used disposable local Git fixtures and the existing efesmap `0.9.125` runtime.
 
 ```powershell
 pwsh -NoProfile -File ./tests/Test-Efes.ps1 -Scope BootstrapRegression
 powershell.exe -NoProfile -File ./tests/Test-Efes.ps1 -Scope BootstrapRegression
-pwsh -NoProfile -File ./tests/Test-Efes.ps1 -Scope All -WithGraphify
-powershell.exe -NoProfile -File ./tests/Test-Efes.ps1 -Scope All -WithGraphify
+pwsh -NoProfile -File ./tests/Test-Efes.ps1 -Scope All -WithEfesMap
+powershell.exe -NoProfile -File ./tests/Test-Efes.ps1 -Scope All -WithEfesMap
 ```
 
 | Suite | PowerShell `7.7.0` | Windows PowerShell `5.1.26100.9818` |
 | --- | --- | --- |
 | `BootstrapRegression` | Exit `0`, 12 PASS groups | Exit `0`, 12 PASS groups |
-| `All -WithGraphify` | Exit `0`, 32 PASS groups | Exit `0`, 32 PASS groups |
+| `All -WithEfesMap` | Exit `0`, 32 PASS groups | Exit `0`, 32 PASS groups |
 
-Both focused runs recorded `events=0` for unchanged repeat and dry run, identical snapshots across late write failure, zero residual directories after rollback, and verifier exit `1` for the failed install. The full suites also exercised controlled readiness and the native local Graphify runtime. The existing [GitHub CI run](https://github.com/Lnchol/efes/actions/runs/47706784802/job/146263034039) passed its base suite on both Windows shells for `14f34681`.
+Both focused runs recorded `events=0` for unchanged repeat and dry run, identical snapshots across late write failure, zero residual directories after rollback, and verifier exit `1` for the failed install. The full suites also exercised controlled readiness and the native local efesmap runtime. The existing [GitHub CI run](https://github.com/Lnchol/efes/actions/runs/47706784802/job/146263034039) passed its base suite on both Windows shells for `14f34681`.
 
 The candidate fixtures and the real-client trial are recorded separately. The Windows fixture suites passed on `cdeeabb4`. The real-client bootstrap and workflow remain open under Task 07.
 
@@ -47,7 +47,7 @@ Use the [setup guide](../../HOW-TO-USE.md#set-up-a-project) for the [exact line 
 | Client and profile | Install and identity evidence | Live one-paste status |
 | --- | --- | --- |
 | Windows Codex CLI, `unknown` default | Windows fixture install and verifier checks. The real trial verified PowerShell and the approved pin, with no release receipt produced. | **Blocked** during bootstrap. First acceptance target. |
-| Windows Codex CLI, `commercial_product`, `external_user_product`, `personal_internal`, and Graphify opt-in | Controlled profile and runtime fixtures. Founder is commercial-only in `codex-v1`. Graphify is off by default and becomes a required probe when selected. | **Unverified** for real one-paste use. |
+| Windows Codex CLI, `commercial_product`, `external_user_product`, `personal_internal`, and efesmap opt-in | Controlled profile and runtime fixtures. Founder is commercial-only in `codex-v1`. efesmap is off by default and becomes a required probe when selected. | **Unverified** for real one-paste use. |
 | Windows Codex Desktop | No acceptance message was submitted. | **Unverified**. |
 | Claude Code, any profile | Legacy import and skill mirror on disk. | **Unverified** for EFES v1. |
 | Antigravity, any profile | Earlier discovery observations on a different setup. | **Unverified** for EFES v1. |
@@ -66,7 +66,7 @@ See the [human and JSON report contract](project-readiness.md) for per-capabilit
 
 - Add one reviewed-commit Windows Codex bootstrap with the same entry point for remote and explicit offline sources.
 - Verify release provenance and compatible metadata, and report expected versus observed component digests using the existing schema-1 receipt and component catalog.
-- Apply project-local wiring through the existing updater. Preserve customized inputs and surface conflicts. Keep Graphify explicit and Founder commercial-only under the new profile.
+- Apply project-local wiring through the existing updater. Preserve customized inputs and surface conflicts. Keep efesmap explicit and Founder commercial-only under the new profile.
 - Add human and JSON readiness reporting, native project and chat probes, and a distinct restart status.
 - Harden update recovery and reruns with scoped locking, safe restoration, zero-write unchanged bootstrap, and cleanup of new empty directories after rollback.
 

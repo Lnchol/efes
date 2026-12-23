@@ -47,8 +47,8 @@ Target size: **<= 2,500 bytes (~40–65 lines)**. Exclude repeated `AGENTS.md` r
 
 ### Automated starter suite (2026-12-01)
 
-- `powershell -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify` (Windows PowerShell 5.1): exit `0`, **19/19 PASS**.
-- `pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithGraphify` (PowerShell 7): exit `0`, **19/19 PASS**.
+- `powershell -NoProfile -File ./tests/Test-Efes.ps1 -WithEfesMap` (Windows PowerShell 5.1): exit `0`, **19/19 PASS**.
+- `pwsh -NoProfile -File ./tests/Test-Efes.ps1 -WithEfesMap` (PowerShell 7): exit `0`, **19/19 PASS**.
 - `git check-ignore --quiet -- docs/memory/checkpoints/test.md` in this checkout: exit `0`.
 - Verified fresh install ships updated `wrap-session` in `.agents/skills/` and `.claude/skills/`, seeds `/docs/memory/checkpoints/` in `.gitignore`, auto-upgrades recognized prior `wrap-session` via fixture (`tests/fixtures/wrap-session-before-checkpoints.md`), preserves custom `wrap-session`, keeps local checkpoints untracked by Git, and detects revision drift when `HEAD` advances.
 

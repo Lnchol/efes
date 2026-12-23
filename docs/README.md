@@ -26,7 +26,7 @@ Who writes what:
 | `process/efes-dev-policy.md` | EFES-only research-first development and evaluation budget (not exported downstream). |
 | `features/design-advisor-routing.md` | Design routing, source provenance, and evaluation. |
 | `features/founder-skill.md` | Founder eligibility, routing, guardrails, worked samples, and context overhead. |
-| `features/incremental-indexing.md` | Content-hash incremental indexing, invalidation policy, atomic updates, and rebuild command. |
+| `features/efesmap.md` | Local Rust `efesmap` indexing, hybrid checkpoints, and recovery. |
 | `features/self-update.md` | Smart version control, upstream resolution, 3-way manifest diff, dry-run, and transactional rollback. |
 | `features/ants-collaboration.md` | Opt-in Ants collaboration coordinated by Head Ants, model-ownership split, narrow briefs, and review scenarios. |
 | `features/_template.md`  | Spec-before-code template.                       |

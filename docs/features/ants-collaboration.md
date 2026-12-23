@@ -1,6 +1,6 @@
 # Ants collaboration
 
-**Head Ants** coordinates workers through [Smart Routing](../../skills/smart-routing/SKILL.md) and its [Office route table](../../skills/smart-routing/office-routes.json). The owner selects the exact lead model. Head Ants keeps that model and selects worker settings from the active client. Each Office stage picks the access it needs from the existing unpinned roles (`code-explorer`, `fast-task-executor`, `hard-task-specialist`, and `validation-runner`). [ADR-0023](../architecture/adr/0023-smart-office.md) updates the earlier Ants and document-intake decisions.
+**Head Ants** coordinates workers through [Smart Routing](../../skills/smart-routing/SKILL.md) (the earlier Office route table was retired in v2.0.0). The owner selects the exact lead model. Head Ants keeps that model and selects worker settings from the active client. Each Office stage picks the access it needs from the existing unpinned roles (`code-explorer`, `fast-task-executor`, `hard-task-specialist`, and `validation-runner`). [ADR-0023](../architecture/adr/0023-smart-office.md) updates the earlier Ants and document-intake decisions.
 
 ## Work in order
 

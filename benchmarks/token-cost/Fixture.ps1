@@ -43,7 +43,6 @@ function New-TaskCopy($Template, [string] $Destination) {
 }
 
 function Set-TaskContext($Task, [string] $Repo, [string] $Arm) {
-    if ($Profile -eq 'Graphify') { return Set-GraphifyTaskContext $Task $Repo $Arm }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $rulesPath = Join-Path $Repo 'AGENTS.md'
     $paths = [Collections.Generic.List[string]]::new()
@@ -51,7 +50,7 @@ function Set-TaskContext($Task, [string] $Repo, [string] $Arm) {
     $mapSeconds = $null
     $checkpointSeconds = $null
     $mapDirect = 'not-configured'
-    Add-Content -LiteralPath (Join-Path $Repo '.git/info/exclude') -Value @('/.agents/', '/.bench-tmp/', '/graphify-out/',
+    Add-Content -LiteralPath (Join-Path $Repo '.git/info/exclude') -Value @('/.agents/', '/.bench-tmp/', '/.efesmap/',
         '/BENCHMARK-REPO-MAP.md', '/BENCHMARK-HANDOFF.md', '/docs/memory/checkpoints/')
     $null = [IO.Directory]::CreateDirectory((Join-Path $Repo '.bench-tmp'))
 
@@ -77,30 +76,8 @@ function Set-TaskContext($Task, [string] $Repo, [string] $Arm) {
             $mapPath = 'BENCHMARK-REPO-MAP.md'
             $paths.Add($mapPath)
             [IO.File]::WriteAllText((Join-Path $Repo $mapPath), "# Repository map`n`n- src/click/ contains the command framework, parameter types, and CLI testing tools.`n- tests/ contains upstream pytest tests.`n- pyproject.toml and uv.lock define dependencies and tests.`n")
-            if ($graphify) {
-                $rules += "`nThe repository map is $mapPath. Query an available index once with & '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<symbol>'. Fall back to targeted search on a miss, stale map, or denial."
-                $helper = Join-Path $Repo '.agents/skills/efes-code-map'
-                $null = [IO.Directory]::CreateDirectory($helper)
-                foreach ($file in @('Query-CodeMap.ps1', 'GraphifyCli.ps1')) {
-                    $paths.Add(".agents/skills/efes-code-map/$file")
-                    Copy-Item -LiteralPath (Join-Path $Project "skills/efes-code-map/$file") -Destination $helper
-                }
-                $build = Invoke-BenchmarkProcess $graphify @('extract', '.', '--code-only') $Repo 120
-                $mapSeconds = $build.seconds
-                [IO.File]::WriteAllText("$Repo-map-build.txt", $build.stdout + $build.stderr)
-                if ($build.exitCode -eq 0) {
-                    if ($Task.map -eq 'stale') {
-                        $graphFile = Get-Item -LiteralPath (Join-Path $Repo 'graphify-out/graph.json')
-                        [IO.File]::SetLastWriteTimeUtc((Join-Path $Repo 'src/click/testing.py'), $graphFile.LastWriteTimeUtc.AddMinutes(1))
-                    }
-                    $query = Invoke-BenchmarkProcess $pwsh @('-NoProfile', '-File',
-                        '.agents/skills/efes-code-map/Query-CodeMap.ps1', '-Query', $Task.probe) $Repo 60
-                    $mapDirect = if ($query.exitCode -eq 0) { 'hit' } elseif ($query.stdout -match 'Map is stale') { 'stale' } else { 'failed' }
-                } else { $mapDirect = 'build-failed' }
-            } else {
-                $rules += "`nThe repository map is $mapPath. A code index is unavailable for this fixture."
-                $mapDirect = 'dependency-unavailable'
-            }
+            $rules += "`nThe repository map is $mapPath. A code index is unavailable for this fixture."
+            $mapDirect = 'dependency-unavailable'
         }
     }
 

@@ -14,7 +14,7 @@ For v1 bootstrap provenance, an explicitly approved SHA selects a fresh extracti
 
 The [Windows Codex bootstrap command](../../features/project-bootstrap.md) stages the approved installer from Git and hands off to `Apply-Efes.ps1` in its pinned offline mode. Keeping the command in the runbook lets Codex run it before a checkout exists and lets the fixture test the exact documented invocation. Apply checks actual root write access before creating a transaction or starting recovery. The journal includes newly created directories so recovery can remove them if empty.
 
-The v1 wiring profile stays in the schema-1 receipt and remains active on later updates. Apply derives Graphify and Founder policy exclusions separately from the owner's persistent exclusions. It renders a compact shared rules file and reports any excluded payload it preserved on disk. Optional map generation runs on request through the installed skill.
+The v1 wiring profile stays in the schema-1 receipt and remains active on later updates. Apply derives efesmap and Founder policy exclusions separately from the owner's persistent exclusions. It renders a compact shared rules file and reports any excluded payload it preserved on disk. Optional map generation runs on request through the installed skill.
 
 The [v1 readiness probe](../../features/project-readiness.md) reuses the pinned read-only plan and keeps runtime evidence out of the installed receipt. Its Windows Codex adapter measures discovery and startup context and checks that the active chat is newer than the installation before reporting readiness.
 

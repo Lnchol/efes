@@ -9,7 +9,7 @@ function Get-EfesLfHash([string] $Text) {
 
 function Get-EfesFileLfHash([string] $FullPath, [switch] $Exact) {
     $ext = [IO.Path]::GetExtension($FullPath)
-    if (-not $Exact -and $ext -in @('.md', '.ps1', '.json', '.txt', '.yaml', '.yml', '.gitignore', '.graphifyignore', '')) {
+    if (-not $Exact -and $ext -in @('.md', '.ps1', '.json', '.txt', '.yaml', '.yml', '.gitignore', '.efesmapignore', '')) {
         $utf8 = [Text.UTF8Encoding]::new($false, $true)
         try {
             $text = $utf8.GetString([IO.File]::ReadAllBytes($FullPath))
@@ -458,6 +458,26 @@ function Get-EfesUpdatePlan(
             continue
         }
 
+        # Removed companions have no target hash. Only retire reviewed stock copies.
+        if ($id -in 'skill:smart-routing','skill:efes-code-map' -and $KnownLegacyCompanionHashes) {
+            $name=$id.Substring(6)
+            $legacy=$KnownLegacyCompanionHashes[$name]
+            foreach ($oldName in 'office-routes.json','ant.mjs') {
+                if (-not $legacy -or -not $legacy.ContainsKey($oldName)) { continue }
+                foreach ($layout in '.agents','.claude') {
+                    $rel="$layout/skills/$name/$oldName"
+                    if ($upFiles.ContainsKey($rel)) { continue }
+                    try { $full=Get-EfesProjectFilePath $ProjectRoot $rel } catch { continue }
+                    if (-not [IO.File]::Exists($full)) { continue }
+                    if ($legacy[$oldName] -contains (Get-EfesFileLfHash $full)) { $hasMismatch=$true }
+                    else { $pathConflict="Preserve customized $rel" }
+                }
+            }
+            if ($pathConflict) {
+                $items.Add([pscustomobject]@{Id=$id;State='locally_modified';Action='pause';Paths=$paths;Reason=$pathConflict})
+                continue
+            }
+        }
         $allMatchUpstream = ($localFiles.Count -eq $paths.Count -and -not $hasMismatch)
         if ($allMatchUpstream) {
             $items.Add([pscustomobject]@{ Id = $id; State = 'current'; Action = 'noop'; Paths = $paths; Reason = 'Matches target release.' })
@@ -701,4 +721,29 @@ function Test-EfesPostApplySmoke([string] $ProjectRoot, [string[]] $WrittenPaths
         $man = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($manPath))
         if ($man.schemaVersion -ne 1) { throw 'Smoke check failed: invalid docs/efes/manifest.json schemaVersion.' }
     }
+}
+
+function Get-EfesRecoveryHash([string] $File) {
+    if ([IO.File]::Exists($File)) { return (Get-FileHash -LiteralPath $File -Algorithm SHA256 -ErrorAction Stop).Hash }
+    return ''
+}
+
+function Save-EfesRecovery($Tx,[string]$ProjectRoot) {
+    if (-not $Tx.Backups.Count) { return }
+    $dir=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('EFES/recovery/'+[guid]::NewGuid().ToString('N'))
+    $null=[IO.Directory]::CreateDirectory($dir)
+    $items=foreach ($rel in @($Tx.Backups.Keys)+@($Tx.Added.ToArray())) {
+        $file=$Tx.Backups[$rel]
+        $before=''
+        if ($file) {
+            $from=Join-Path $Tx.Dir $file
+            $to=Join-Path $dir $file
+            $before=Get-EfesRecoveryHash $from
+            [IO.File]::Copy($from,$to)
+            if (-not $before -or $before -cne (Get-EfesRecoveryHash $to)) { throw 'Failed to verify recovery copy.' }
+        }
+        [ordered]@{path=$rel;file=$file;before=$before;after=(Get-EfesRecoveryHash (Get-EfesProjectFilePath $ProjectRoot $rel))}
+    }
+    Write-EfesJsonFile (Join-Path $dir 'recovery.json') ([ordered]@{schema=1;root=$ProjectRoot;items=@($items)})
+    $dir
 }

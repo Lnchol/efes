@@ -13,7 +13,11 @@ Run the relevant final checks. In `docs/memory/progress.md`, add a short dated e
 
 If `docs/process/ai-session-protocol.md` exists, follow its end-of-session checklist and rotation rules. Otherwise keep the latest handoff easy to scan.
 
-## Mid-task checkpoint and resume (temporary task state)
+## Automatic private memory
+
+Resume with `& '.agents/skills/smart-routing/Checkpoint.ps1'` when present. At meaningful milestones save a short private next step with `-Action Save -Task <slug> -Next <step> -Files <paths>`. Verify stale state before use. On completion record durable facts in project notes and use `-Action Finish -Task <slug>`. Never save secrets or chats.
+
+## Legacy Markdown checkpoints
 
 Write or update a task checkpoint **only** on: (1) explicit user request (handoff, checkpoint, pause, switch agent/provider), (2) host-signaled context-window pressure (rely on existing host signals; never add a model call per message), or (3) pausing an unfinished multi-step task at a meaningful milestone. Do **not** write checkpoints for routine single-turn or completed small tasks.
 

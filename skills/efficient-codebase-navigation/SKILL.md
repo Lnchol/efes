@@ -22,7 +22,7 @@ Use when locating, tracing, reviewing, or modifying code in a repository so you 
 
 3. **Run targeted path and symbol search with exclusions.**
    - Search by exact symbol, function name, error string, or path glob using `rg`, `git grep`, `Select-String`, or native search tools scoped to the owning directory.
-   - Exclude generated, vendor, build, fixture, and mirror trees unless the task explicitly targets them: `node_modules/`, `vendor/`, `.venv/`, `__pycache__/`, `dist/`, `build/`, `out/`, `target/`, `graphify-out/`, `.agents/skills/`, `.claude/skills/`, `skills/superpowers/`, `tests/fixtures/`, `docs/memory/checkpoints/`, plus `.gitignore` and `.graphifyignore` entries.
+   - Exclude generated, vendor, build, fixture, and mirror trees unless the task explicitly targets them: `node_modules/`, `vendor/`, `.venv/`, `__pycache__/`, `dist/`, `build/`, `out/`, `target/`, `.efesmap/`, `.agents/skills/`, `.claude/skills/`, `skills/superpowers/`, `tests/fixtures/`, `docs/memory/checkpoints/`, plus `.gitignore` and `.efesmapignore` entries.
 
 4. **Read bounded line ranges.**
    - Open only the matched symbol or block plus ~30–80 surrounding lines rather than reading whole files.

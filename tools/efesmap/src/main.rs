@@ -1,0 +1,348 @@
+mod scan;
+use scan::Entry;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+#[derive(Default, Serialize, Deserialize)]
+struct Map {
+    schema: u8,
+    root: String,
+    day: String,
+    files: BTreeMap<String, Entry>,
+}
+fn allowed(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    !n.starts_with('.')
+        && !matches!(
+            n.as_str(),
+            "target"
+                | "node_modules"
+                | "build"
+                | "dist"
+                | "vendor"
+                | "out"
+                | "checkpoints"
+                | "venv"
+                | "__pycache__"
+                | "coverage"
+                | "bin"
+                | "obj"
+                | "deriveddata"
+                | "pods"
+                | "secrets"
+                | "id_rsa"
+                | "id_ed25519"
+        )
+        && !["credential", "password", "secret.", "secrets."]
+            .iter()
+            .any(|s| n.contains(s))
+        && ![
+            ".key",
+            ".pem",
+            ".pfx",
+            ".p12",
+            ".log",
+            ".local.json",
+            ".keystore",
+            ".der",
+            ".env",
+            ".mobileprovision",
+        ]
+        .iter()
+        .any(|s| n.ends_with(s))
+}
+fn link(m: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        m.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        m.is_symlink()
+    }
+}
+fn read(root: &Path, p: &str) -> Option<String> {
+    let mut file = root.to_owned();
+    for part in p.split('/') {
+        if !allowed(part) || part.contains(['\\', ':']) || part.is_empty() {
+            return None;
+        }
+        file.push(part);
+        if link(&fs::symlink_metadata(&file).ok()?) {
+            return None;
+        }
+    }
+    let meta = fs::metadata(&file).ok()?;
+    if !meta.is_file() || meta.len() > 2_000_000 {
+        return None;
+    }
+    let t = fs::read_to_string(file).ok()?;
+    (!t.contains('\0')).then_some(t)
+}
+fn digest(s: &str) -> String {
+    blake3::hash(s.as_bytes()).to_hex().to_string()
+}
+fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value> {
+    let mut map = Map {
+        schema: 2,
+        root: root.to_string_lossy().into(),
+        day,
+        ..Default::default()
+    };
+    let mut parsed = 0;
+    let walk = ignore::WalkBuilder::new(root)
+        .add_custom_ignore_filename(".efesmapignore")
+        .require_git(false)
+        .parents(false)
+        .follow_links(false)
+        .filter_entry(|e| {
+            e.depth() == 0
+                || (e.file_name().to_str().is_some_and(allowed)
+                    && fs::symlink_metadata(e.path()).is_ok_and(|m| !link(&m)))
+        })
+        .build();
+    for e in walk {
+        let e = e?;
+        if !e.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let Some(p) = e
+            .path()
+            .strip_prefix(root)?
+            .to_str()
+            .map(|s| s.replace('\\', "/"))
+        else {
+            continue;
+        };
+        let Some(t) = read(root, &p) else { continue };
+        let h = digest(&t);
+        let item = old
+            .files
+            .remove(&p)
+            .filter(|x| x.hash == h)
+            .unwrap_or_else(|| {
+                parsed += 1;
+                scan::parse(&p, h, &t)
+            });
+        map.files.insert(p, item);
+    }
+    let removed = old.files.len();
+    if parsed > 0 || removed > 0 || old.day != map.day {
+        let tmp = dir.join("next");
+        if tmp.try_exists()? {
+            fs::remove_file(&tmp)?
+        }
+        let mut f = fs::File::create_new(&tmp)?;
+        f.write_all(&serde_json::to_vec(&map)?)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(tmp, dir.join("index.json"))?;
+    }
+    Ok(
+        json!({"mode":"indexed","files":map.files.len(),"parsed":parsed,"removed":removed,"day":map.day}),
+    )
+}
+fn impact(root: &Path, map: &Map, q: &str) -> Value {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let mut edges = HashMap::<String, Vec<(&str, usize, Option<String>, bool)>>::new();
+    let mut stale = false;
+    let key = |s: &str| {
+        Path::new(s)
+            .file_stem()
+            .and_then(|n| n.to_str())
+            .unwrap_or(s)
+            .to_lowercase()
+    };
+    for (p, e) in &map.files {
+        let Some(t) = read(root, p).filter(|t| digest(t) == e.hash) else {
+            stale = true;
+            continue;
+        };
+        for (i, name, owner) in scan::callers(p, &t) {
+            edges.entry(name).or_default().push((p, i, owner, false));
+        }
+        for (i, n) in &e.links {
+            edges.entry(key(n)).or_default().push((p, *i, None, true));
+        }
+    }
+    let mut queue = VecDeque::from([key(q)]);
+    let mut seen = HashSet::new();
+    let mut hits = Vec::new();
+    let mut truncated = false;
+    'walk: while let Some(term) = queue.pop_front() {
+        if !seen.insert(term.clone()) {
+            continue;
+        }
+        if seen.len() > 32 {
+            truncated = true;
+            break;
+        }
+        for (p, i, owner, dependency) in edges.remove(&term).unwrap_or_default() {
+            if hits.len() == 40 {
+                truncated = true;
+                break 'walk;
+            }
+            if dependency {
+                queue.push_back(key(p))
+            } else if let Some(n) = &owner {
+                queue.push_back(n.to_lowercase())
+            }
+            let kind = if dependency {
+                "possible_dependency"
+            } else {
+                "possible_call"
+            };
+            hits.push(json!({"path":p,"line":i,"owner":owner,"kind":kind,"via":term}));
+        }
+    }
+    json!({"results":hits,"stale":stale,"truncated":truncated,"indexed":map.day,"evidence":"lexical; verify in source"})
+}
+fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
+    let mut hits = Vec::new();
+    let term = q.to_lowercase();
+    let mut stale = false;
+    let mut truncated = false;
+    'walk: for (p, e) in &map.files {
+        let mut local = Vec::new();
+        if mode == "query" {
+            if p.to_lowercase().contains(&term) {
+                local.push((2, 1, "path"));
+            }
+            for (i, n) in &e.symbols {
+                let n = n.to_lowercase();
+                if n.contains(&term) {
+                    local.push((if n == term { 0 } else { 1 }, *i, "symbol"));
+                }
+            }
+            for (i, n) in &e.links {
+                if n.to_lowercase().contains(&term) {
+                    local.push((3, *i, "reference"));
+                }
+            }
+            if local.is_empty() {
+                continue;
+            }
+        }
+        let Some(t) = read(root, p).filter(|t| digest(t) == e.hash) else {
+            stale = true;
+            continue;
+        };
+        if mode == "text" {
+            local.extend(
+                t.lines()
+                    .enumerate()
+                    .filter(|(_, l)| l.to_lowercase().contains(&term))
+                    .take(20)
+                    .map(|(i, _)| (1, i + 1, "text")),
+            );
+        }
+        for (rank, i, kind) in local {
+            let owner = e
+                .symbols
+                .iter()
+                .rev()
+                .find(|(ln, _)| *ln == i)
+                .map(|(_, n)| n.as_str());
+            hits.push((
+                rank,
+                json!({"path":p,"line":i,"kind":kind,"owner":owner,"via":term}),
+            ));
+            if hits.len() >= 1000 {
+                truncated = true;
+                break 'walk;
+            }
+        }
+    }
+    hits.sort_by_key(|x| x.0);
+    truncated |= hits.len() > 40;
+    json!({"results":hits.into_iter().take(40).map(|(_,v)|v).collect::<Vec<_>>(),"stale":stale,"truncated":truncated,"indexed":map.day,"evidence":"lexical; verify in source"})
+}
+fn run() -> Result<Value> {
+    let root = env::current_dir()?.canonicalize()?;
+    let name = root.to_str().ok_or("invalid path")?;
+    let base = env::var_os("EFESMAP_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(
+                env::var_os("LOCALAPPDATA")
+                    .or_else(|| env::var_os("HOME"))
+                    .unwrap_or_default(),
+            )
+            .join(".efesmap")
+        });
+    if !base.is_absolute() {
+        return Err("missing private cache directory".into());
+    }
+    let dir = base.join(digest(name));
+    let mut args = env::args().skip(1);
+    let cmd = args
+        .next()
+        .ok_or("expected index, daily, status, query, impact or text")?;
+    let day = chrono::Local::now().format("%F").to_string();
+    let write = matches!(cmd.as_str(), "index" | "daily" | "rebuild");
+    let _guard = if write {
+        fs::create_dir_all(&dir)?;
+        let f = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(dir.join("lock"))?;
+        f.try_lock()?;
+        Some(f)
+    } else {
+        None
+    };
+    let old = fs::read(dir.join("index.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Map>(&b).ok())
+        .filter(|m| m.schema == 2 && m.root == name);
+    if !write && old.is_none() {
+        return Err("map unavailable; search source".into());
+    }
+    let mut map = if cmd == "rebuild" {
+        Map::default()
+    } else {
+        old.unwrap_or_default()
+    };
+    let mut v = match cmd.as_str() {
+        "daily" if map.day == day => json!({"mode":"current"}),
+        "index" | "daily" | "rebuild" => refresh(&root, &mut map, day, &dir)?,
+        "status" => json!({"day":map.day,"files":map.files.len(),"current":map.day==day}),
+        "impact" => impact(
+            &root,
+            &map,
+            &args
+                .next()
+                .filter(|q| !q.trim().is_empty() && q.len() < 256)
+                .ok_or("provide a search term")?,
+        ),
+        "query" | "text" => search(
+            &root,
+            &map,
+            &args
+                .next()
+                .filter(|x| !x.trim().is_empty() && x.len() < 256)
+                .ok_or("provide a search term")?,
+            &cmd,
+        ),
+        _ => return Err("unknown command".into()),
+    };
+    v["schema"] = json!(1);
+    Ok(v)
+}
+fn main() {
+    match run() {
+        Ok(v) => println!("{v}"),
+        Err(e) => {
+            eprintln!("{}", json!({"schema":1,"error":e.to_string()}));
+            std::process::exit(1)
+        }
+    }
+}

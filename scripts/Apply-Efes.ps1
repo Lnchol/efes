@@ -3,7 +3,6 @@ param(
     [Parameter(Mandatory)][string] $Path,
     [string] $Goal,
     [ValidateSet('AGENTS.md', 'CLAUDE.md')][string[]] $AdoptRules = @(),
-    [switch] $InstallGraphify,
     [ValidateSet('commercial_product', 'external_user_product', 'personal_internal', 'unknown')][string] $ProjectIntent = 'unknown',
     [switch] $DisableFounder,
     [ValidateSet('Apply', 'Check', 'Plan')][string] $Mode = 'Apply',
@@ -15,7 +14,7 @@ param(
     [ValidatePattern('\A[0-9a-f]{40}\z')][string] $ExpectedCommit,
     [switch] $Offline,
     [switch] $Bootstrap,
-    [switch] $EnableGraphify,
+    [switch] $EnableEfesMap,
     [string[]] $ExcludeComponents = @(),
     [switch] $AllowBreaking
 )
@@ -25,11 +24,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 if ($Bootstrap -and (-not $ExpectedCommit -or -not $Offline -or $DryRun -or $Mode -ne 'Apply')) {
     throw 'Run the bootstrap with an approved local commit in Apply mode.'
 }
-if (($ExpectedCommit -or $Offline) -and $InstallGraphify) {
-    throw 'Apply an approved EFES release separately from optional Graphify package installation.'
-}
 $source = Split-Path -Parent $PSScriptRoot
-. (Join-Path $source 'skills/efes-code-map/GraphifyCli.ps1')
 . (Join-Path $source 'scripts/EfesUpdate.ps1')
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $project = Get-Item -LiteralPath $Path -Force
@@ -104,7 +99,6 @@ if (-not $upstream.Ok) {
         Updated = @()
         Preserved = @()
         Conflicts = @()
-        Graphify = $null
         Map = $null
     }
 }
@@ -114,6 +108,7 @@ if ($upstream.PinVerified) {
 }
 
 $knownLegacyAgentsHashes = @(
+        '5B15EAC5F4C120A8669837723556892827B284EA511E7A611AA7143612C05728',
     '3FF595824A338C5599D23BCD65B63CF468A2FB29B12B4FB181A742FAF6C67FE3',
     'E403FCDE944D4A6F047364F0003779D91378CBBB397FD536A0592BEFD92BC15D',
     '57127D4401B559A42433D1C045E07E9483B768484709B26933130315BF171FDC',
@@ -141,6 +136,7 @@ $knownLegacySkillHashes = @{
         'ABC838DE303C5C3984899F3ACCF9BDB30834BBCD21A22D3F36BD0C9F757EF3FC'
     )
     'smart-routing' = @(
+        'C1D30ACFFCE9124E6CAF416B4ABBF68B781536E03012349D113CA236EAEBD9DB',
         '9E770582A35CF2D7604840706E1107FAFB597CDADBB47192DA2AC27DF0602C07',
         'B99BEBF764BDF8A102ECA7E1ACB0ABC1DF6D94102E5438A53C76BF952A1FB8B0',
         '32C4127EB099A5825E5AA5D6C44300B7AA758E1620E94106FF0CF8FD2983FC79',
@@ -157,20 +153,17 @@ $knownLegacySkillHashes = @{
     'founder' = @('CDFF02879A9FFA1E932E189DE78095BC0D1F7321F826D6DB6489819C6BA14AFA')
     'design-chief' = @('8FD0BD8518173CA1955ED83D59165D0321FD7FA9801424EE1D7F0FBC32D3FEF6', '2E3D8E1EA05C2494F0E75D0C501CC686F47627B609741DE221CF7178FD7DC316')
     'wrap-session' = @(
+        'A1FFB0CCD74FBA0944AB80D8C150BD62B66BF045FDA7DDCAA0C317BC7B015055',
         '07AF31B37CE4BC3F0A205DF45A2BEAD8E1200B20F1CBB1D930E2AEE2DC9A5C5E',
         'B0E203ED71939B6FB7199A9A8A7F0FF86223F1D0BEED08B1A3FC12EB5895055B',
         '84ABAC4F57F5C92B0ED0F358F7ACD737D0F47C9E6472DE569359A49DC875694C'
     )
 }
 $knownLegacyCompanionHashes = @{
+    'smart-routing' = @{ 'ant.mjs' = @('FBD8E73F307C3CEB25F861CB0C8D4EDD627824B4EFF91DA18CD33C7CBD3923D2'); 'office-routes.json' = @('44D1F1F247FE6DB9D99FF25618F51B1E7C8EBCD0B943E0939E1F32E294D5655B') }
     'efes-code-map' = @{
-        'GraphifyCli.ps1' = @(
-            '6A032448C22D0EAF679705B6379DB9FE060C95F71AF2DBDD397F42B409A49E89',
-            '4F8638F72780C99D69B61AA4C11832F49FBCD0DDF42EE7A0F528EC58740CD668',
-            'B4806E38FE8890437D46E7664848D4CF395FFE013580948352D7B8CB0226256D',
-            'FFEFDEF7C041DA986723E275762C54AE6E22C52B433F730AF32DB418EC6EB9B5'
-        )
         'Query-CodeMap.ps1' = @(
+        '8DFDA8E494DA4F622D8C40EF108749A5945B4B7EC52EEFC1D24579274BE0F2C7',
             'F30C1640AEFCA9BC93EEEE97A5411800D54DE53F234A9019A495DF2216222CD9',
             '3FE46310BEB3770EE62693B873BBE909DCB344B7BB8EB9B609860EC70EC494C2',
             '711041C7C2B4D4E927526A51874BC81742E98F23A65533D6A3EFB09C69606736'
@@ -201,7 +194,7 @@ $skills = @(
 )
 
 $agentsTemplate = [IO.File]::ReadAllText((Join-Path $contentSource 'templates/project/AGENTS.md'))
-$queryRule = $agentsTemplate -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*efes-code-map*' } | Select-Object -First 1
+$queryRule = $agentsTemplate -split '\r?\n' | Where-Object { $_ -like 'On the first prompt each local day,*efes-code-map*' } | Select-Object -First 1
 $agentsWithoutQuery = if ($queryRule) { $agentsTemplate.Replace($queryRule, '').TrimEnd() + "`n" } else { $agentsTemplate }
 $existingManifest = Read-EfesHostManifest $root
 $codexProfile = $Bootstrap -or $existingManifest.profile.wiring -eq 'codex-v1'
@@ -213,7 +206,6 @@ $profilePath = 'docs/memory/project.json'
 $profileConflict = $false
 $projectSettings = $null
 if ($codexProfile) {
-    if ($InstallGraphify) { throw 'The v1 bootstrap uses an existing Graphify CLI. Run with -EnableGraphify to select it.' }
     $receiptPath = 'docs/efes/manifest.json'
     if ($deleted -contains 'docs' -or $deleted -contains 'docs/efes' -or $deleted -contains $receiptPath) {
         throw "The v1 profile requires '$receiptPath'. Review the tracked deletion before applying Efes."
@@ -239,21 +231,22 @@ if ($codexProfile) {
         Write-Verbose $_.Exception.Message
     }
 
-    $graphifyEnabled = if ($PSBoundParameters.ContainsKey('EnableGraphify')) { [bool]$EnableGraphify }
-                       else { $existingManifest.profile.graphifyEnabled -eq $true }
+    $efesmapEnabled = if ($PSBoundParameters.ContainsKey('EnableEfesMap')) { [bool]$EnableEfesMap }
+                      else { $existingManifest.profile.efesmapEnabled -ne $false }
     $founderEligible = $effectiveIntent -eq 'commercial_product' -and $projectSettings.founder.enabled -ne $false
     if ($DisableFounder -and $requestedExclusions -notcontains 'skill:founder') {
         $requestedExclusions = @($requestedExclusions + 'skill:founder' | Sort-Object)
     }
     $effectiveFounder = $founderEligible -and $requestedExclusions -notcontains 'skill:founder'
-    $policyExclusions = @(if (-not $graphifyEnabled) { 'skill:efes-code-map' }; if (-not $founderEligible) { 'skill:founder' })
+    $policyExclusions = @(if (-not $efesmapEnabled) { 'skill:efes-code-map' }; if (-not $founderEligible) { 'skill:founder' })
 
     $selectionRule = 'Before selecting an EFES skill, read only the profile in `docs/efes/manifest.json`. Skip IDs in `excludedComponents` or `policyExcludedComponents`.'
-    $installedAgents = ($agentsWithoutQuery -replace '\r\n', "`n") -replace '\n{3,}', "`n`n"
+    $renderedRules = if ($efesmapEnabled -and $requestedExclusions -notcontains 'skill:efes-code-map') { $agentsTemplate } else { $agentsWithoutQuery }
+    $installedAgents = ($renderedRules -replace '\r\n', "`n") -replace '\n{3,}', "`n`n"
     $installedAgents = $installedAgents -replace '\A([^\n]+)', "`$1`n`n$selectionRule"
     if (-not $effectiveFounder) { $installedAgents = $installedAgents.Replace(', eligible product/Founder reviews', '') }
-} elseif ($PSBoundParameters.ContainsKey('EnableGraphify')) {
-    throw 'Select -EnableGraphify through the approved v1 bootstrap or an existing v1 installation.'
+} elseif ($PSBoundParameters.ContainsKey('EnableEfesMap')) {
+    throw 'Select -EnableEfesMap through the approved v1 bootstrap or an existing v1 installation.'
 }
 $effectiveExclusions = @($requestedExclusions + $policyExclusions | Sort-Object -Unique)
 $catalog = Get-EfesUpstreamCatalog -SourceRoot $contentSource -Skills $skills -AgentsTemplate $installedAgents
@@ -293,7 +286,6 @@ if ($effectiveMode -in @('Check', 'Plan')) {
         Updated = @()
         Preserved = @($plan.Items | Where-Object { $_.State -in @('current', 'locally_modified', 'unknown', 'obsolete', 'excluded') } | ForEach-Object Id)
         Conflicts = $conflicts.ToArray() + @($plan.Items | Where-Object { $_.State -in @('locally_modified', 'unknown', 'obsolete', 'incompatible') } | ForEach-Object Id)
-        Graphify = $null
         Map = $null
     }
 }
@@ -310,7 +302,6 @@ if (-not $plan.Compatible) {
         Updated = @()
         Preserved = @()
         Conflicts = @($plan.Items | Where-Object State -eq 'incompatible' | ForEach-Object Id)
-        Graphify = $null
         Map = $null
     }
 }
@@ -423,7 +414,7 @@ function Set-ProjectInstructions([string] $Name) {
             if ($codexProfile) { $conflicts.Add($Name); return }
             if (-not $queryReady -or -not $rule -or ($before -split '\r?\n') -ccontains $rule) { $preserved.Add($Name); return }
             $known = $trimmed -ceq $agentsWithoutQuery.Trim()
-            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bGraphify\b|efes-code-map')) {
+            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\befesmap\b|efes-code-map')) {
                 $conflicts.Add($Name)
                 return
             }
@@ -437,7 +428,7 @@ function Set-ProjectInstructions([string] $Name) {
                 return
             }
             $known = $trimmed -cmatch '\A# Project instructions\s+Read and follow \[AGENTS\.md\]\(\./AGENTS\.md\)\.\z'
-            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bAGENTS\.md\b|\bGraphify\b')) {
+            if (-not $known -and ($AdoptRules -notcontains $Name -or $before -match '(?i)\bAGENTS\.md\b|\befesmap\b')) {
                 $conflicts.Add($Name)
                 return
             }
@@ -460,9 +451,8 @@ function Set-ProjectInstructions([string] $Name) {
 }
 
 function Test-SameSkillFile([string] $InstalledPath, $Original, [string] $UpstreamHash) {
-    $exact = $Original.Extension -ne '.md'
-    if ($exact) { $UpstreamHash = Get-EfesFileLfHash $Original.FullName -Exact }
-    (Get-EfesFileLfHash $InstalledPath -Exact:$exact) -ceq $UpstreamHash
+    # Use the same text normalization and binary fallback as the update plan.
+    (Get-EfesFileLfHash $InstalledPath) -ceq $UpstreamHash
 }
 
 function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Writing) {
@@ -481,12 +471,20 @@ function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Wr
     $installed = @(Get-ChildItem -LiteralPath $Folder.FullName -File -Recurse -Force)
     if (-not $entry -and $installed.Count -gt 0) { return $false }
 
+    $retired = @()
     $fileUpdates = @()
     foreach ($item in $installed) {
         Assert-RegularItem $item $false
         $suffix = $item.FullName.Substring($Folder.FullName.Length + 1).Replace('\', '/')
         $expected = $Files | Where-Object { $_.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/') -ceq $suffix } | Select-Object -First 1
-        if (-not $expected) { return $false }
+        if (-not $expected) {
+            $known = $knownLegacyCompanionHashes[$Skill.Name]
+            if ($known -and $suffix -in @('office-routes.json','ant.mjs') -and $known[$suffix] -contains (Get-EfesFileLfHash $item.FullName)) {
+                $retired += "$Relative/$suffix"
+                continue
+            }
+            return $false
+        }
         if (Test-SameSkillFile $item.FullName $expected $catalog[$compId].Files["$Relative/$suffix"]) { continue }
         $itemBefore = $utf8.GetString([IO.File]::ReadAllBytes($item.FullName))
         if (-not $manifestOutdated -and $suffix -cne 'SKILL.md') {
@@ -504,9 +502,13 @@ function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Wr
         if ([IO.File]::Exists($target)) { continue }
         $fileAdds += [pscustomobject]@{ Destination = $target; Relative = $fileRelative; Source = $file.FullName }
     }
-    if ($fileAdds.Count -eq 0 -and $fileUpdates.Count -eq 0) { return $false }
+    if (-not $retired -and $fileAdds.Count -eq 0 -and $fileUpdates.Count -eq 0) { return $false }
     $Writing.Value = $true
     Backup-EfesTxFile $tx $root @(($fileAdds + $fileUpdates) | ForEach-Object Relative)
+    if ($retired) {
+        Backup-EfesTxFile $tx $root $retired
+        foreach ($old in $retired) { [IO.File]::Delete((Get-EfesProjectFilePath $root $old)) }
+    }
     foreach ($u in $fileAdds) {
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($u.Destination))
         [IO.File]::Copy($u.Source, $u.Destination, $false)
@@ -522,7 +524,9 @@ function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Wr
 function Add-ProjectSkill($Skill, [string] $Relative) {
     $compId = "skill:$($Skill.Name)"
     if ($excludedSet.Contains($compId)) { return }
-    if ($deleted -contains $Relative -or $deleted -like "$Relative/*") { $conflicts.Add($Relative); return }
+    # A retired companion may still appear in Git until the upgrade is committed.
+    $missingTracked = @($deleted -like "$Relative/*" | Where-Object { $catalog[$compId].Files.Contains($_) })
+    if ($deleted -contains $Relative -or $missingTracked.Count) { $conflicts.Add($Relative); return }
     $writing = $false
     try {
         $destination = Resolve-ProjectPath $Relative
@@ -578,91 +582,6 @@ function Remove-StagingFolder([string] $Stage) {
     }
 }
 
-function Test-GraphNodes([string] $GraphFile) {
-    $nodes = (Get-Content -LiteralPath $GraphFile -Raw | ConvertFrom-Json).nodes
-    return ($nodes -is [array] -and $nodes.Length -gt 0 -and -not [string]::IsNullOrWhiteSpace([string] $nodes[0].id))
-}
-
-function Initialize-Graphify {
-    $executable = Get-EfesGraphify
-    $status = 'available'
-    if (-not $executable) {
-        if (-not $InstallGraphify) {
-            return [pscustomobject]@{ Status = 'missing'; Reason = 'Graphify is missing.'; NextAction = 'Offer to install the standalone Graphify CLI.'; Executable = $null }
-        }
-        $manager = Get-EfesPackageManager
-        if (-not $manager) {
-            return [pscustomobject]@{ Status = 'unavailable'; Reason = 'No supported package manager is available.'; NextAction = 'Install uv or pipx, then retry with consent.'; Executable = $null }
-        }
-
-        $ErrorActionPreference = 'SilentlyContinue'
-        $arguments = if ([IO.Path]::GetFileNameWithoutExtension($manager.Name) -eq 'uv') { @('tool', 'install', 'graphifyy') } else { @('install', 'graphifyy') }
-        try {
-            $null = & $manager.Source @arguments 2>&1
-            if ($LASTEXITCODE -eq 0) { $executable = Get-EfesGraphify }
-        } catch { Write-Verbose $_.Exception.Message }
-        $status = 'installed'
-    }
-
-    if ($executable -and (Invoke-EfesGraphify $executable @('--version')).ExitCode -eq 0) {
-        return [pscustomobject]@{ Status = $status; Reason = 'Graphify CLI verified.'; NextAction = $null; Executable = $executable }
-    }
-    [pscustomobject]@{ Status = 'failed'; Reason = 'Graphify CLI could not be verified.'; NextAction = 'Check the package manager result and Graphify executable.'; Executable = $null }
-}
-
-function Initialize-CodeMap($Cli) {
-    $pending = { param($Reason, $Next) [pscustomobject]@{ Status = 'pending'; Reason = $Reason; NextAction = $Next } }
-    if (-not $Cli.Executable) { return & $pending $Cli.Reason $Cli.NextAction }
-    try {
-        if ($gitWorktree) {
-            if ($deleted -contains 'graphify-out' -or ($deleted -like 'graphify-out/*') -or (& $git.Source -C $root ls-files -- graphify-out/)) {
-                return & $pending 'The generated output path contains tracked changes.' 'Review the tracked graphify-out files before building a map.'
-            }
-            & $git.Source -C $root check-ignore --quiet --no-index -- graphify-out/
-            if ($LASTEXITCODE -ne 0) {
-                return & $pending 'Git can stage the generated map.' 'Exclude /graphify-out/ using the project ignore rules, then apply Efes again.'
-            }
-        }
-
-        $null = Repair-EfesInterruptedMapSwap $root
-        $output = Get-ProjectItem 'graphify-out'
-        Assert-RegularItem $output $true
-        if ($output) {
-            $existing = Get-EfesMapFiles $output.FullName $root
-            if ($existing -and (Test-GraphNodes $existing.Graph.FullName)) {
-                return [pscustomobject]@{ Status = 'existing'; Reason = 'Project map preserved.'; NextAction = 'Refresh the map before use if its freshness is unknown.' }
-            }
-            return & $pending 'An existing Graphify output folder has no usable map.' 'Inspect the project output and retry the map build.'
-        }
-
-        $stage = Join-Path $root ('.efes-map-stage-' + [Guid]::NewGuid().ToString('N'))
-        $null = [IO.Directory]::CreateDirectory($stage)
-        try {
-            Push-Location -LiteralPath $root
-            try {
-                $build = Invoke-EfesGraphify $Cli.Executable @('extract', '.', '--code-only', '--out', $stage) @{ GRAPHIFY_OUT = 'graphify-out' }
-                $exitCode = $build.ExitCode
-            } finally { Pop-Location }
-            $stagedOut = Join-Path $stage 'graphify-out'
-            $stagedMap = Get-EfesMapFiles $stagedOut $root
-            if ($exitCode -ne 0 -or -not $stagedMap -or -not (Test-GraphNodes $stagedMap.Graph.FullName)) {
-                return & $pending 'Graphify produced no usable graph.' 'Check for supported source files and retry setup when code is available.'
-            }
-            $cliVersion = Get-EfesGraphifyVersion $Cli.Executable
-            if ($cliVersion) {
-                Write-EfesIndexState $stagedOut $cliVersion (Get-EfesIndexConfigHash $root) (Get-EfesIndexSnapshot $root)
-            }
-            [IO.Directory]::Move($stagedOut, (Join-Path $root 'graphify-out'))
-            return [pscustomobject]@{ Status = 'ready'; Reason = 'A local code map was built.'; NextAction = 'Refresh it incrementally with Update-CodeMap.ps1 after source changes.' }
-        } finally {
-            Remove-StagingFolder $stage
-        }
-    } catch {
-        Write-Verbose $_.Exception.Message
-        return & $pending 'Graphify setup could not read or write its output safely.' 'Inspect graphify-out and run the code map skill when the path is ready.'
-    }
-}
-
 $tx = Start-EfesTransaction $root -CheckWriteAccess:$Bootstrap
 $txRolledBack = $false
 try {
@@ -673,10 +592,7 @@ try {
     $founderEnabled = if ($DisableFounder) { 'false' } else { 'null' }
     $projectProfileJson = "{`n  `"schemaVersion`": 1,`n  `"intent`": `"$ProjectIntent`",`n  `"founder`": {`n    `"enabled`": $founderEnabled,`n    `"domain`": null`n  }`n}`n"
     if (-not $profileConflict) { Add-ProjectFile $profilePath $projectProfileJson }
-    Add-ProjectFile '.gitignore' "/graphify-out/`n/docs/memory/checkpoints/`n/.efes-update-*/`n"
-    if (-not $excludedSet.Contains('skill:efes-code-map')) {
-        Add-ProjectFile '.graphifyignore' (((Get-EfesDefaultIgnoreLines) -join "`n") + "`n")
-    }
+    Add-ProjectFile '.gitignore' "/docs/memory/checkpoints/`n/.efesmap/`n/.efes-update-*/`n"
     Add-ProjectFile 'docs/efes/ponytail-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $contentSource 'skills/licenses/ponytail.txt')))
     Add-ProjectFile 'docs/efes/superpowers-LICENSE.txt' ([IO.File]::ReadAllText((Join-Path $contentSource 'skills/superpowers/LICENSE')))
 
@@ -713,10 +629,10 @@ try {
     $wiringChanged = $false
     if ($codexProfile) {
         $receiptProfile.wiring = 'codex-v1'
-        $receiptProfile.graphifyEnabled = $graphifyEnabled
+        $receiptProfile.efesmapEnabled = $efesmapEnabled
         $receiptProfile.policyExcludedComponents = $policyExclusions
         $wiringChanged = $existingManifest.profile.wiring -cne $receiptProfile.wiring -or
-            $existingManifest.profile.graphifyEnabled -cne $graphifyEnabled -or
+            $existingManifest.profile.efesmapEnabled -cne $efesmapEnabled -or
             ($existingManifest.profile.policyExcludedComponents -join ',') -cne ($policyExclusions -join ',')
     }
     $manifestNeedsWrite = ($null -eq $existingManifest) -or ($added.Count -gt 0) -or ($updated.Count -gt 0) -or
@@ -789,6 +705,7 @@ try {
     }
 
     Test-EfesPostApplySmoke $root $writtenPaths.ToArray()
+    $recoveryDir = Save-EfesRecovery $tx $root
     Complete-EfesTransaction $tx
 } catch {
     $txRolledBack = $true
@@ -796,27 +713,16 @@ try {
     throw
 }
 
-$graphifyExcluded = $excludedSet.Contains('skill:efes-code-map')
-$cli = if ($graphifyExcluded) {
-    [pscustomobject]@{ Status = 'excluded'; Reason = 'The effective project profile excludes the Graphify wrapper.'; NextAction = 'Review the project profile before enabling Graphify.'; Executable = $null }
-} elseif ($codexProfile -and $queryReady -notcontains '.agents/skills/efes-code-map') {
-    [pscustomobject]@{ Status = 'blocked'; Reason = 'The Codex Graphify wrapper could not be wired.'; NextAction = 'Resolve the reported Codex skill path conflict.'; Executable = $null }
-} else { Initialize-Graphify }
-$map = if ($graphifyExcluded) {
-    [pscustomobject]@{ Status = 'excluded'; Reason = $cli.Reason; NextAction = $cli.NextAction }
-} elseif ($codexProfile) {
-    $nextMapAction = if ($cli.Executable) { 'Use the project-local code map skill when a map is needed.' } else { $cli.NextAction }
-    [pscustomobject]@{ Status = 'pending'; Reason = 'The v1 profile builds or refreshes a map only on request.'; NextAction = $nextMapAction }
-} else { Initialize-CodeMap $cli }
+$state = if ($excludedSet.Contains('skill:efes-code-map')) { 'excluded' } else { 'pending' }
+$map = [pscustomobject]@{ Status = $state; NextAction = 'Use the local efesmap daily refresh when enabled.' }
 [pscustomobject]@{
     Status = 'ok'
     Mode = $effectiveMode
     Source = $sourceResult
     UpdatePlan = $plan
-    Transaction = [pscustomobject]@{ Recovered = $recovery.Recovered; RolledBack = $txRolledBack }
+    Transaction = [pscustomobject]@{ Recovered = $recovery.Recovered; RolledBack = $txRolledBack; Backup = $recoveryDir }
     Added = $added.ToArray()
     Updated = $updated.ToArray()
-    Graphify = $cli
     Preserved = $preserved.ToArray()
     Conflicts = $conflicts.ToArray()
     Map = $map

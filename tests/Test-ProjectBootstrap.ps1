@@ -11,6 +11,7 @@ $origin = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'reviewed 
 Copy-Item -LiteralPath @((Join-Path $Source 'scripts'), (Join-Path $Source 'templates'),
     (Join-Path $Source 'skills'), (Join-Path $Source 'efes-release.json')) -Recurse -Destination $origin
 & git -C $origin init -q
+& git -C $origin config --local core.autocrlf false
 & git -C $origin add -- .
 & git -C $origin -c user.name='EFES Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -qm 'Fixture without bootstrap runbook'
 Assert-True ($LASTEXITCODE -eq 0) 'Could not commit the older bootstrap fixture.'
@@ -25,7 +26,7 @@ $reviewedCommit = (& git -C $origin rev-parse HEAD).Trim()
 $goal = 'Plot Efe''s CSV; $(throw ''goal must be data'')'
 $profile = 'commercial_product'
 $reviewedCheckout = $null
-$enableGraphify = $null
+$enableEfesMap = $null
 $excludeComponents = @()
 $verifyOnly = $false
 
@@ -42,9 +43,6 @@ $environment = @{
 $environment["GIT_CONFIG_KEY_$([int]$env:GIT_CONFIG_COUNT)"] = "url.$origin.insteadOf"
 $environment["GIT_CONFIG_VALUE_$([int]$env:GIT_CONFIG_COUNT)"] = 'https://github.com/Lnchol/efes.git'
 $toolDirectory = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'bootstrap tool fixture')).FullName
-$graphifyCalled = Join-Path $toolDirectory 'called.txt'
-[IO.File]::WriteAllLines((Join-Path $toolDirectory 'graphify.cmd'), @('@echo off', 'if not "%*"=="--version" exit /b 2',
-    'echo called>"%~dp0called.txt"', 'echo graphify 0.9.125', 'exit /b 0'))
 $fixtureGit = (Get-Command git -CommandType Application | Select-Object -First 1).Source
 $environment.PATH = "$toolDirectory;$(Split-Path -Parent $fixtureGit);$env:SystemRoot\System32"
 $previous = @{}
@@ -108,6 +106,7 @@ try {
 
     $project = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'clean project with spaces')).FullName
     & git -C $project init -q
+    & git -C $project config --local core.autocrlf false
     $emptyProject = Get-FixtureFileSnapshot $project
     $cleanRun = Invoke-ProjectBootstrapFixture -Report
     $result = $cleanRun.Installation
@@ -115,19 +114,18 @@ try {
     $receipt = Get-Content -LiteralPath (Join-Path $project 'docs/efes/manifest.json') -Raw | ConvertFrom-Json
     Assert-True ($receipt.upstream.commit -ceq $reviewedCommit -and $receipt.upstream.ref -ceq $reviewedCommit) 'The existing installer must record the pin in the target receipt.'
     Assert-True ($receipt.profile.wiring -eq 'codex-v1' -and $receipt.profile.founderEnabled -eq $true -and
-        $receipt.profile.policyExcludedComponents -contains 'skill:efes-code-map' -and $result.Graphify.Status -eq 'excluded' -and
-        -not [IO.File]::Exists($graphifyCalled)) 'The v1 commercial profile must include Founder and leave even an available Graphify CLI off by default.'
+        $receipt.profile.policyExcludedComponents -notcontains 'skill:efes-code-map') 'The v1 commercial profile must include Founder and keep efes-code-map enabled by default.'
     foreach ($layout in @('.agents/skills', '.claude/skills')) {
         foreach ($skill in @('smart-routing', 'wrap-session', 'starter-check', 'founder')) {
             $skillPath = "$layout/$skill/SKILL.md"
             Assert-True ([IO.File]::Exists((Join-Path $project $skillPath)) -and
                 $receipt.components."skill:$skill".files.$skillPath -match '^[A-F0-9]{64}$') "Expected installed and tracked component $skillPath."
         }
-        Assert-True (-not (Test-Path -LiteralPath (Join-Path $project "$layout/efes-code-map"))) 'The wrapper is optional and must stay absent under the default policy.'
+        Assert-True ((Test-Path -LiteralPath (Join-Path $project "$layout/efes-code-map"))) 'Native mapper wrappers must be installed by default.'
     }
     $generatedRules = [IO.File]::ReadAllText((Join-Path $project 'AGENTS.md'))
-    Assert-True ([Text.Encoding]::UTF8.GetByteCount($generatedRules) -lt 1700 -and $generatedRules -match 'Smart Office Intake' -and $generatedRules -match 'policyExcludedComponents' -and
-        $generatedRules -notmatch 'Query-CodeMap' -and ([IO.File]::ReadAllText((Join-Path $project 'CLAUDE.md'))).Trim() -ceq '@AGENTS.md') 'Generated rules must be compact, respect selection, and keep one shared startup rule.'
+    Assert-True ([Text.Encoding]::UTF8.GetByteCount($generatedRules) -lt 2400 -and $generatedRules -match 'Head Ant' -and $generatedRules -match 'policyExcludedComponents' -and
+        $generatedRules -match 'Query-CodeMap' -and ([IO.File]::ReadAllText((Join-Path $project 'CLAUDE.md'))).Trim() -ceq '@AGENTS.md') 'Generated rules must be compact, respect selection, and keep one shared startup rule.'
     $config = Get-Content -LiteralPath (Join-Path $project 'docs/memory/project.json') -Raw | ConvertFrom-Json
     $context = [IO.File]::ReadAllText((Join-Path $project 'docs/memory/context.md'))
     Assert-True ($context.Contains($goal) -and $config.intent -ceq $profile -and -not (Test-Path -LiteralPath (Join-Path $project 'scripts/Apply-Efes.ps1'))) 'The entry point must treat the goal and profile as data and stage the installer outside the target.'
@@ -160,31 +158,30 @@ try {
     }
     $check = & (Join-Path $origin 'scripts/Apply-Efes.ps1') -Path $project -ExpectedCommit $reviewedCommit -Offline -Mode Check
     Assert-True (($check.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'instructions:AGENTS.md').Status -eq 'match' -and
-        ($check.UpdatePlan.Items | Where-Object Id -eq 'skill:efes-code-map').State -eq 'excluded') 'Pinned Check must use the persisted policy and the rendered rule identity.'
+        ($check.UpdatePlan.Items | Where-Object Id -eq 'skill:efes-code-map').State -eq 'current') 'Pinned Check must use the persisted policy and the rendered rule identity.'
     & (Join-Path $PSScriptRoot 'Test-EfesReadiness.ps1') -Project $project -Source $origin -ExpectedCommit $reviewedCommit
 
     $dirtyPath = '.agents/skills/smart-routing/SKILL.md'
     [IO.File]::AppendAllText((Join-Path $project $dirtyPath), "`r`nProject customization.`r`n")
     $dirtyBefore = (Get-FileHash -LiteralPath (Join-Path $project $dirtyPath)).Hash
-    $enableGraphify = $true
+    $enableEfesMap = $true
     $optIn = Invoke-ProjectBootstrapFixture
     $dirtyAfter = (Get-FileHash -LiteralPath (Join-Path $project $dirtyPath)).Hash
     Assert-True ($dirtyAfter -ceq $dirtyBefore -and $optIn.Conflicts -contains '.agents/skills/smart-routing' -and
-        $optIn.Graphify.Status -eq 'available' -and [IO.File]::Exists($graphifyCalled) -and
-        $optIn.Map.Status -eq 'pending' -and -not (Test-Path -LiteralPath (Join-Path $project 'graphify-out'))) 'Explicit Graphify opt-in must probe the existing tool without building a map or replacing a modified managed skill.'
-    & (Join-Path $PSScriptRoot 'Test-EfesReadiness.ps1') -Project $project -Source $origin -ExpectedCommit $reviewedCommit -GraphifyUnavailable
+        $optIn.Map.Status -eq 'pending' -and -not (Test-Path -LiteralPath (Join-Path $project '.efesmap'))) 'Enabling efesmap must keep the native wrapper without building a map or replacing a modified managed skill.'
+    & (Join-Path $PSScriptRoot 'Test-EfesReadiness.ps1') -Project $project -Source $origin -ExpectedCommit $reviewedCommit -EfesMapUnavailable
     Write-Output "PRESERVE $dirtyPath $dirtyBefore $dirtyAfter"
-    [IO.File]::Delete($graphifyCalled)
-    $enableGraphify = $false
+    $enableEfesMap = $false
     $optOut = Invoke-ProjectBootstrapFixture
     $leftoverMap = $optOut.UpdatePlan.Items | Where-Object Id -eq 'skill:efes-code-map'
-    Assert-True ($optOut.Graphify.Status -eq 'excluded' -and -not [IO.File]::Exists($graphifyCalled) -and
+    Assert-True ($optOut.Map.Status -eq 'excluded' -and
         $leftoverMap.PresentPaths -contains '.agents/skills/efes-code-map/SKILL.md' -and
-        $optOut.Conflicts -contains '.agents/skills/efes-code-map/SKILL.md') 'Opt-out must stop tool invocation and explicitly report existing excluded files without removing them.'
-    Write-Output "EXCLUDED GRAPHIFY PATHS $($leftoverMap.PresentPaths -join ', ')"
+        $optOut.Conflicts -contains '.agents/skills/efes-code-map/SKILL.md') 'Opt-out must explicitly report existing excluded files without removing them.'
+    Write-Output "EXCLUDED EFESMAP PATHS $($leftoverMap.PresentPaths -join ', ')"
 
     $project = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'existing project with spaces')).FullName
     & git -C $project init -q
+    & git -C $project config --local core.autocrlf false
     $owned = [ordered]@{
         'AGENTS.md' = "# Host rules`r`nKeep our release checklist.`r`n"
         'CLAUDE.md' = "Use the host review notes.`r`n"
@@ -201,7 +198,7 @@ try {
         $before[$rel] = (Get-FileHash -LiteralPath $path).Hash
     }
     $reviewedCheckout = $origin
-    $enableGraphify = $true
+    $enableEfesMap = $true
     $excludeComponents = @('skill:efes-code-map', 'skill:remotion-best-practices')
     $existing = Invoke-ProjectBootstrapFixture
     $existingReceipt = Get-Content -LiteralPath (Join-Path $project 'docs/efes/manifest.json') -Raw | ConvertFrom-Json
@@ -209,8 +206,8 @@ try {
         $existingReceipt.profile.projectIntent -eq 'external_user_product' -and $existingReceipt.profile.founderEnabled -eq $false -and
         $existingReceipt.profile.policyExcludedComponents -contains 'skill:founder' -and
         $existingReceipt.profile.excludedComponents -contains 'skill:remotion-best-practices' -and
-        $existing.Graphify.Status -eq 'excluded' -and -not [IO.File]::Exists($graphifyCalled) -and
-        -not (Test-Path -LiteralPath (Join-Path $project '.claude/skills/founder'))) 'The existing project intent and explicit exclusions must override the requested profile and Graphify opt-in.'
+        $existing.Map.Status -eq 'excluded' -and
+        -not (Test-Path -LiteralPath (Join-Path $project '.claude/skills/founder'))) 'The existing project intent and explicit exclusions must override the requested profile and efesmap opt-in.'
     foreach ($rel in $owned.Keys) {
         $after = (Get-FileHash -LiteralPath (Join-Path $project $rel)).Hash
         Assert-True ($after -ceq $before[$rel]) "Preserve the exact bytes of $rel."
@@ -221,11 +218,11 @@ try {
     Write-Output "CONFLICTS $($existing.Conflicts -join ', ')"
     $existingReceiptPath = Join-Path $project 'docs/efes/manifest.json'
     $existingReceiptHash = (Get-FileHash -LiteralPath $existingReceiptPath).Hash
-    $enableGraphify = $null
+    $enableEfesMap = $null
     $excludeComponents = @()
     $repeatExisting = Invoke-ProjectBootstrapFixture
     Assert-True ($repeatExisting.Added.Count -eq 0 -and $repeatExisting.Updated.Count -eq 0 -and
-        $repeatExisting.Graphify.Status -eq 'excluded' -and $repeatExisting.Conflicts.Count -eq $expectedConflicts.Count -and
+        $repeatExisting.Map.Status -eq 'excluded' -and $repeatExisting.Conflicts.Count -eq $expectedConflicts.Count -and
         (Get-FileHash -LiteralPath $existingReceiptPath).Hash -ceq $existingReceiptHash) 'A repeated run must leave the customized project and its receipt unchanged while reporting the remaining conflicts.'
     Write-Output 'PASS bootstrap clean and existing projects, literal goal and profile, spaces, and repeat setup'
 
@@ -248,6 +245,7 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($baselineArchive, $baseline)
     $project = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'upgrade project with spaces')).FullName
     & git -C $project init -q
+    & git -C $project config --local core.autocrlf false
     & git -C $project config --local core.autocrlf false
     $baselineInstall = & (Join-Path $baseline 'scripts/Apply-Efes.ps1') -Path $project -Goal 'Existing goal' `
         -ProjectIntent commercial_product -ExcludeComponents 'skill:efes-code-map'
@@ -346,6 +344,7 @@ try {
 
     $project = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'late apply failure')).FullName
     & git -C $project init -q
+    & git -C $project config --local core.autocrlf false
     [IO.File]::WriteAllText((Join-Path $project 'owned.txt'), 'preserve on failed apply')
     $receiptFolder = Join-Path $project 'docs/efes'
     $null = [IO.Directory]::CreateDirectory($receiptFolder)
@@ -378,6 +377,7 @@ try {
 
     $project = (New-Item -ItemType Directory -Path (Join-Path $FixtureRoot 'blocked bootstrap')).FullName
     & git -C $project init -q
+    & git -C $project config --local core.autocrlf false
     $env:CODEX_THREAD_ID = $null
     Assert-BootstrapBlocked 'Open .*Codex'
     $env:CODEX_THREAD_ID = $environment.CODEX_THREAD_ID

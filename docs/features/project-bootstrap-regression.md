@@ -10,7 +10,7 @@
 | Actual write and recovery authorization | Fresh installation and interrupted recovery both stopped when root file creation was denied. Their file snapshots were preserved. |
 | Late failure and interrupted recovery | Rollback and recovery restored file contents and removed all empty directories introduced by the failed transaction. The pre-existing empty directory survived, and the same bootstrap retried without conflicts. The verifier returned exit `1` for the failed install. |
 
-The focused fixture commits after the fixes were `81b360de52f853282861a2574065a7b90e39c30f` on PowerShell 7.7 and `4742cb1834ed4b8382981337df8e4f31a5ca3488` on Windows PowerShell 5.1. On both shells `-Scope All` exited `0` with 27 passing groups and `-Scope Graphify` exited `0` with five passing groups using the local Graphify runtime. The commands below reproduce the bootstrap checks. The remaining sections record the initial failed gate and its evidence.
+The focused fixture commits after the fixes were `81b360de52f853282861a2574065a7b90e39c30f` on PowerShell 7.7 and `4742cb1834ed4b8382981337df8e4f31a5ca3488` on Windows PowerShell 5.1. On both shells `-Scope All` exited `0` with 27 passing groups and `-Scope efesmap` exited `0` with five passing groups using the local efesmap runtime. The commands below reproduce the bootstrap checks. The remaining sections record the initial failed gate and its evidence.
 
 ## Tested revisions and commands
 

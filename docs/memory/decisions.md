@@ -2,6 +2,7 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- [ADR-0027](../architecture/adr/0027-efesmap.md) records efesmap and hybrid memory. Build the mapper before the broader audit. The main agent decides delegation.
 - [ADR-0026](../architecture/adr/0026-evren-worker.md) records the opt-in EVREN worker, scoped approval, and the provider evidence required before live use.
 - [ADR-0025](../architecture/adr/0025-project-skill-selection.md) keeps the optional shortlist in existing project context and gives Head Ants task-level selection through Smart Routing.
 - [ADR-0023](../architecture/adr/0023-smart-office.md) replaces earlier stock effort and inline defaults with Smart Office Intake on every command and conditional Assembly, QA and Desk Ops. Keep high+ for complex documents and Terra first reads under Astra or Sol.
@@ -34,13 +35,12 @@
 - Keep the startup handoff focused on current context and progress. Read decisions and archived sessions when relevant.
   [ADR-0013](../architecture/adr/0013-short-startup-handoff.md)
 
-- Start coding tasks with a bounded local Graphify query and offer standalone installation when missing. Require measured savings at equal correctness before rollout.
-  [ADR-0012](../architecture/adr/0012-graphify-first-discovery.md)
+- Start coding tasks with a bounded local `efesmap` query and fall back to direct search when unavailable. (Earlier discovery ADR retired in v2.0.0.)
 
 - Verify a current worker model and effort for the actual assignment and client. Keep work inline when the required settings cannot be verified.
   [ADR-0011](../architecture/adr/0011-session-verified-routing.md)
 
-- Apply Efes from the target assistant. Preserve existing project files and keep a Markdown handoff plus a local Graphify map with a pending fallback.
+- Apply Efes from the target assistant. Preserve existing project files and keep a Markdown handoff plus a local `efesmap` map with a pending fallback.
   [ADR-0010](../architecture/adr/0010-project-local-starter.md)
 
 - Assess each scoped task before selecting a verified worker model/effort pair;

@@ -23,8 +23,8 @@
 | --- | --- | --- |
 | **Simple** | Docs, memory bank, typos, minor copy | Direct edit + 0–1 targeted check (native read, link/path check). Skip `Test-Efes.ps1` and benchmarks. |
 | **Moderate** | Single skill, scoped script or test update | Brief research if needed + implementation + one focused changed-scope pass (`./tests/Test-Efes.ps1 -Scope <slice>` on one shell). |
-| **Complex** | Multi-file routing, upgrade hashes, template/contract changes | Concise research-backed plan + risk-based tests (`./tests/Test-Efes.ps1` on one shell; add `-WithGraphify` only if Graphify/map code changed). |
-| **Critical** | Security, file-preservation invariants, cross-shell regression, release/PR milestone | Full independent validation (`pwsh` + `powershell`, `-WithGraphify` if applicable) and required approval gates. |
+| **Complex** | Multi-file routing, upgrade hashes, template/contract changes | Concise research-backed plan + risk-based tests (`./tests/Test-Efes.ps1` on one shell; add `-WithEfesMap` only if efesmap/map code changed). |
+| **Critical** | Security, file-preservation invariants, cross-shell regression, release/PR milestone | Full independent validation (`pwsh` + `powershell`, `-WithEfesMap` if applicable) and required approval gates. |
 
 ## 4. Local execution budget
 

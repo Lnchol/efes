@@ -51,43 +51,6 @@ function Get-EfesHandoffCapability([string] $Root, $Profile) {
     }
 }
 
-function Get-EfesGraphifyCapability([string] $Root) {
-    $id = 'runtime:graphify'
-    $expected = 'versioned Graphify and a usable local map query'
-    $cli = Get-Command graphify.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $cli) {
-        return New-EfesCapability $id 'required' $expected 'missing' 'Graphify executable lookup' 'BLOCKED' `
-            'Make the reviewed Graphify executable available on PATH or opt out of Graphify, then verify again.'
-    }
-    $version = 'unknown'
-    try {
-        $versionProbe = Invoke-EfesProbeProcess $cli.Source @('--version') $Root
-        if ($versionProbe.ExitCode -ne 0 -or $versionProbe.Text -notmatch '\b([0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)\b') { throw 'Version unavailable.' }
-        $version = $Matches[1]
-        $graphPath = Get-EfesProjectFilePath $Root 'graphify-out/graph.json'
-        $graphFile = Get-Item -LiteralPath $graphPath -ErrorAction SilentlyContinue
-        if (-not $graphFile -or $graphFile.Length -gt 8388608) {
-            return New-EfesCapability $id 'required' $expected $version 'Version reported; local graph absent or over the 8 MiB probe budget' 'BLOCKED' `
-                'Build or refresh a scoped project map with efes-code-map, then verify again, or opt out of Graphify.'
-        }
-        $graph = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($graphPath))
-        # A file basename can match both its file node and a declaration with the same name.
-        $entry = $graph.nodes | Where-Object { $_.source_file -and $_.source_file -notmatch '\.md$' -and
-            $_.id -cmatch '\A[A-Za-z0-9_][A-Za-z0-9._:/@~-]{0,255}\z' } |
-            Sort-Object { $_.id.Length } -Descending | Select-Object -First 1
-        if (-not $entry) { throw 'No source node to query.' }
-        $wrapper = Get-EfesProjectFilePath $Root '.agents/skills/efes-code-map/Query-CodeMap.ps1'
-        $shell = (Get-Process -Id $PID -ErrorAction Stop).Path
-        $query = Invoke-EfesProbeProcess $shell @('-NoProfile', '-File', $wrapper, '-Path', $Root,
-            '-Query', $entry.id, '-Budget', '80', '-ReadOnly') $Root
-        if ($query.ExitCode -ne 0 -or $query.Text -notmatch '(?m)^.+:\d+ .+$') { throw 'No usable query hit.' }
-        New-EfesCapability $id 'required' $expected $version 'Read-only map query returned a source hit' 'PASS'
-    } catch {
-        New-EfesCapability $id 'required' $expected $version 'Version or read-only map query failed' 'FAILED' `
-            'Check the Graphify version, refresh the project map, and verify that a known source can be queried.'
-    }
-}
-
 function Get-EfesReadinessReport([string] $Path, [string] $ExpectedCommit, [string] $Installer) {
     $rows = [Collections.Generic.List[object]]::new()
     $expectedPin = $ExpectedCommit.ToLowerInvariant()
@@ -159,7 +122,6 @@ function Get-EfesReadinessReport([string] $Path, [string] $ExpectedCommit, [stri
 
     $optional = @('skill:frontend-design', 'skill:remotion-best-practices', 'skill:webapp-testing')
     $lastWrite = [IO.File]::GetLastWriteTimeUtc($manifestPath)
-    $graphifySkill = $null
     foreach ($item in $check.UpdatePlan.Items) {
         $id = $item.Id
         if ($id -eq 'instructions:CLAUDE.md') {
@@ -215,7 +177,6 @@ function Get-EfesReadinessReport([string] $Path, [string] $ExpectedCommit, [stri
                 }
             }
         }
-        if ($id -eq 'skill:efes-code-map') { $graphifySkill = $status }
         $rows.Add((New-EfesCapability $id $requirement (Get-EfesIdentityDigest $expected) (Get-EfesIdentityDigest $observed) $probe $status $next))
     }
 
@@ -232,13 +193,13 @@ function Get-EfesReadinessReport([string] $Path, [string] $ExpectedCommit, [stri
             'Use an approved release that supplies Founder or opt out, then verify again.'))
     }
 
-    if (-not $receipt.profile.graphifyEnabled -or $check.UpdatePlan.ExcludedComponents -contains 'skill:efes-code-map') {
-        $rows.Add((New-EfesCapability 'runtime:graphify' 'not_applicable' 'Graphify off or excluded by profile' 'not probed' 'Profile selection check' 'NOT APPLICABLE'))
-    } elseif ($graphifySkill -ne 'PASS') {
-        $rows.Add((New-EfesCapability 'runtime:graphify' 'required' 'approved map wrapper and local CLI' '' 'Wrapper readiness gate' 'BLOCKED' `
-            'Reconcile the approved Graphify wrapper and verify again, or opt out of Graphify.'))
+    $exe = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'EFES/bin/efesmap.exe'
+    if ($check.UpdatePlan.ExcludedComponents -contains 'skill:efes-code-map') {
+        $rows.Add((New-EfesCapability 'runtime:efesmap' 'not_applicable' 'Excluded by profile' 'not probed' 'Profile selection check' 'NOT APPLICABLE'))
+    } elseif ([IO.File]::Exists($exe)) {
+        $rows.Add((New-EfesCapability 'runtime:efesmap' 'optional' 'Local binary' 'installed' 'File presence only' 'PASS'))
     } else {
-        $rows.Add((Get-EfesGraphifyCapability $root))
+        $rows.Add((New-EfesCapability 'runtime:efesmap' 'optional' 'Local binary' 'unavailable' 'File presence only' 'NOT APPLICABLE' 'Use direct search or install efesmap.'))
     }
     New-EfesReadyReport $rows $native.EvidenceSource
 }
