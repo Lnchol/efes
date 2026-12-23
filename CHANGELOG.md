@@ -11,18 +11,13 @@ delete it); your own history lives in `docs/memory/progress.md`.
 - Added sandbox-safe workspace-local storage under gitignored `.efesmap/` and `docs/memory/checkpoints/.state/` with fail-closed `git check-ignore` and reparse-point checks, pure-.NET SHA-256 hashing (no `Get-FileHash` dependency in restricted AppContainers), and graceful source-search fallback when an external binary is denied.
 - Added `Start-Session.ps1` for one-shot daily refresh + private checkpoint resume, updated `templates/project/AGENTS.md`, and normalized repository line endings via `.gitattributes`.
 - Kept `Head Ant` as the main agent controlling delegation; retired preset role roster and dispatcher scripts.
-
-## Unreleased
-
 - Added the Impeccable Design Chief skill for independent interface work.
 - Added Smart Office Intake for every command and conditional Assembly, QA and Desk Ops. Routine workers may use lower verified effort. Complex document intake retains high effort and sample checks.
 - Made current, task-appropriate subagent routing part of the default starter.
 - Shortened Grilling, handoff, code-map, and setup-check guidance.
 - Fixed non-Git startup in Windows PowerShell, staged-rename preservation, and malformed map status.
-
 - Added prompt-driven, project-local setup for Codex, Antigravity, and Claude Code.
 - Added Grilling, Superpowers, and a local code map with a pending fallback.
-
 - Replaced fixed worker model/effort tiers and the strongest-manager
   recommendation with task assessment, verified adaptive selection, explicit
   overrides, proportionate delegation and reassessment.
