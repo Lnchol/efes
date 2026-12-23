@@ -56,7 +56,11 @@ try {
             $global:LASTEXITCODE=0
             & $checkpoint -Path $ignoredRepo -Action Save -Task ws -Next 'Workspace local step' -Files AGENTS.md
             if (-not (Test-Path -LiteralPath (Join-Path $ignoredRepo 'docs/memory/checkpoints/.state'))) { throw 'Ignored Git repo must store checkpoint in workspace .state' }
-            $started=& $startSession -Path $ignoredRepo | ConvertFrom-Json
+            # Startup can also emit a plain-text map fallback and a separate budget report.
+            $started=& $startSession -Path $ignoredRepo |
+                Where-Object { $_ -match '^\s*\{' } |
+                ForEach-Object { $_ | ConvertFrom-Json } |
+                Where-Object { $_.task -eq 'ws' }
             if ($started.next -ne 'Workspace local step' -or $started.stale) { throw 'Start-Session failed to restore workspace checkpoint' }
             if ([IO.File]::Exists($exe)) {
                 $null=& $updateMap -Path $ignoredRepo -Daily

@@ -41,7 +41,7 @@ function Test-EfesWorkspaceDirSafe([string]$Base,[string[]]$Segments) {
         $node=$node.Parent
     }
     if (-not $inGit) { return $true }
-    $git=Get-Command git -CommandType Application -ErrorAction SilentlyContinue
+    $git=Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $git) { return $false }
     $prev=$ErrorActionPreference
     $ErrorActionPreference='SilentlyContinue'

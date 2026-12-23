@@ -22,7 +22,7 @@ function Get-EfesMapHome([string]$Root,[string]$FallbackBase) {
         $node = $node.Parent
     }
     if (-not $inGit) { return $localCache }
-    $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
+    $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $git) { return Join-Path $FallbackBase '.efesmap' }
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'SilentlyContinue'

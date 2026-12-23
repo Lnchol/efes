@@ -2,6 +2,12 @@
 
 [Completed sessions and prior open items](./progress-archive.md)
 
+## 2026-12-23 - Windows CI repair
+
+Shortened the starter rules to retain the 2,400-byte bootstrap limit. Checkpoint and map helpers now select the first Git executable on PATH. The continuity test reads the checkpoint separately from map diagnostics and budget reports.
+
+The full Test-Efes.ps1 suite passed locally on PowerShell 7 and Windows PowerShell 5.1. A separate continuity test passed with the native mapper unavailable. Hosted verification awaits a push.
+
 ## 2026-12-23 - EFES v2.0.0 release
 
 Completed the migration to the native Rust `efesmap` v2.0.0 indexer, removed all legacy code-map files, flags, fixtures, docs, and personal leftovers (`git grep` returns zero legacy matches), and added sandbox-safe workspace-local storage under gitignored `.efesmap/` and `docs/memory/checkpoints/.state/` with fail-closed `git check-ignore`, reparse-point checks, pure-.NET SHA-256 hashing (no `Get-FileHash` dependency in restricted AppContainers), and graceful source-search fallback when an external binary is blocked.
