@@ -193,7 +193,7 @@ function Get-EfesReadinessReport([string] $Path, [string] $ExpectedCommit, [stri
             'Use an approved release that supplies Founder or opt out, then verify again.'))
     }
 
-    $exe = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'EFES/bin/efesmap.exe'
+    $exe = Join-Path (Get-EfesLocalAppData) 'EFES/bin/efesmap.exe'
     if ($check.UpdatePlan.ExcludedComponents -contains 'skill:efes-code-map') {
         $rows.Add((New-EfesCapability 'runtime:efesmap' 'not_applicable' 'Excluded by profile' 'not probed' 'Profile selection check' 'NOT APPLICABLE'))
     } elseif ([IO.File]::Exists($exe)) {

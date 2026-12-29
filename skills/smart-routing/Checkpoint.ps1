@@ -10,10 +10,18 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Path).ProviderPath
 $branch='local'
 $rev=''
-if ((Test-Path -LiteralPath (Join-Path $root '.git')) -and (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) {
+$inGitRoot = $false
+$gitNode = [IO.DirectoryInfo]$root
+while ($null -ne $gitNode) {
+    $gitMarker = Join-Path $gitNode.FullName '.git'
+    if ([IO.File]::Exists($gitMarker) -or [IO.Directory]::Exists($gitMarker)) { $inGitRoot = $true; break }
+    $gitNode = $gitNode.Parent
+}
+$gitCmd = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($inGitRoot -and $gitCmd) {
     $ErrorActionPreference='SilentlyContinue'
-    $branch=[string](& git -C $root symbolic-ref -q HEAD 2>$null)
-    $rev=[string](& git -C $root rev-parse --verify HEAD 2>$null)
+    $branch=[string](& $gitCmd.Source -C $root symbolic-ref -q HEAD 2>$null)
+    $rev=[string](& $gitCmd.Source -C $root rev-parse --verify HEAD 2>$null)
     $ErrorActionPreference='Stop'
     $global:LASTEXITCODE=0
     if (-not $branch) { $branch="detached-$rev" }
@@ -129,6 +137,9 @@ $json=$data | ConvertTo-Json -Compress
 if ([IO.File]::Exists($target) -and [IO.File]::ReadAllText($target) -ceq $json) { return }
 $tmp=Join-Path $dir ([IO.Path]::GetRandomFileName())
 try {
-    [IO.File]::WriteAllText($tmp,$json)
+    [IO.File]::WriteAllText($tmp,$json,[Text.UTF8Encoding]::new($false))
     if ([IO.File]::Exists($target)) { [IO.File]::Replace($tmp,$target,"$tmp.bak"); [IO.File]::Delete("$tmp.bak") } else { [IO.File]::Move($tmp,$target) }
-} finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
+} finally {
+    if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    if ([IO.File]::Exists("$tmp.bak")) { [IO.File]::Delete("$tmp.bak") }
+}

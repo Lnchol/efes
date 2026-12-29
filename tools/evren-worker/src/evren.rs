@@ -140,13 +140,21 @@ impl Evren<'_> {
             self.connection = None;
             return Err(Blocked::InvalidResponse);
         }
-        connection.evidence.included_credits_remaining -= usage.included_charge_units;
+        if usage.included_charge_units > connection.evidence.included_credits_remaining {
+            self.connection = None;
+            return Err(Blocked::Exhausted);
+        }
+        connection.evidence.included_credits_remaining = connection
+            .evidence
+            .included_credits_remaining
+            .saturating_sub(usage.included_charge_units);
         if response.model != model
             || !response.finished
             || response.tool_calls
             || response.text.trim().is_empty()
             || response.text.len() > MAX_REPORT_BYTES
         {
+            self.connection = None;
             return Err(Blocked::InvalidResponse);
         }
         Ok(Report {

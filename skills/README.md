@@ -18,6 +18,10 @@ skills/
   <skill-name>/SKILL.md  # one folder per skill (+ optional scripts/, refs/)
 ```
 
+## Global meta-installer skill
+
+- **[efes-install](./efes-install/SKILL.md)** — global/portable installer skill that lets you say `"implement efes into my current project"` or `"implement efes and begin new project"` in any folder. Installed once per machine via [`scripts/Install-EfesGlobal.ps1`](../scripts/Install-EfesGlobal.ps1) into `~/.agents/skills/efes-install` and `~/.claude/skills/efes-install` (intentionally skipped in `~/.gemini/config/skills/` to avoid duplicate skill warnings). It is **not** copied into downstream projects by `Apply-Efes.ps1`.
+
 ## Built-in (general, project-agnostic)
 
 These are available in the Efes checkout for projects that use its governance kit. The starter installs Smart Routing, Design Chief, Founder (explicit-only, gated by project intent), Frontend Design, Remotion, Web App Testing, Grilling, Wrap Session, Starter Check, Ponytail, Efficient Codebase Navigation, efesmap, and Superpowers.

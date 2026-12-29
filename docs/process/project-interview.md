@@ -94,7 +94,7 @@ them pick. Possible layers (not a checklist to force):
 - **Skills** — the built-in general skills (`wrap-session`, `write-adr`,
   `review-own-diff`, `clean-code`, `write-tests`, `ponytail`, `caveman`) ship
   already; `ponytail` (minimal code) and `caveman` (terse chat output) are
-  always-on baselines ([ADR-0004](docs/architecture/adr/0004-vendor-ponytail-caveman-skills.md)).
+  always-on baselines ([ADR-0004](../architecture/adr/0004-vendor-ponytail-caveman-skills.md)).
   Ask whether to **research and add project-type skills** (from skill
   registries / the web) for the chosen stack, into `skills/`.
 - **Skill wiring (per tool in use)** — `skills/` stays the single source, but

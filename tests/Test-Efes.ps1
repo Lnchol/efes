@@ -844,6 +844,202 @@ try {
         $global:LASTEXITCODE = 0
         Write-Output 'PASS corrupt Git index blocks setup before writes'
 
+        # Pure-.NET hashing check (no Get-FileHash dependency in restricted AppContainers)
+        Assert-True ([IO.File]::ReadAllText((Join-Path $source 'scripts/EfesUpdate.ps1')) -notmatch '\bGet-FileHash\b') 'EfesUpdate.ps1 must not call Get-FileHash.'
+        Assert-True ([IO.File]::ReadAllText((Join-Path $source 'scripts/Install-EfesMap.ps1')) -notmatch '\bGet-FileHash\b') 'Install-EfesMap.ps1 must not call Get-FileHash.'
+
+        # .gitignore safe idempotent merge (LF + CRLF preservation, partial entries, read-only conflict)
+        $giLf = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-lf')).FullName
+        [IO.File]::WriteAllText((Join-Path $giLf '.gitignore'), "node_modules/`n/.efesmap/`n", [Text.UTF8Encoding]::new($false))
+        $giLfRes = & $apply -Path $giLf -Goal 'LF gitignore test.'
+        $giLfText = [IO.File]::ReadAllText((Join-Path $giLf '.gitignore'))
+        Assert-True (($giLfRes.Updated -contains '.gitignore') -and -not $giLfText.Contains("`r`n") -and
+            $giLfText -match '(?m)^# EFES$' -and $giLfText -match '(?m)^/docs/memory/checkpoints/$' -and
+            $giLfText -match '(?m)^/\.efes-update-\*/$' -and
+            ([regex]::Matches($giLfText, '(?m)^/?\.efesmap/$').Count -eq 1)) 'LF .gitignore must append only missing entries without CRLF or duplicates.'
+        $giLfRepeat = & $apply -Path $giLf -Goal 'LF gitignore test.'
+        Assert-True (($giLfRepeat.Preserved -contains '.gitignore') -and $giLfRepeat.Updated.Count -eq 0 -and $giLfRepeat.Conflicts.Count -eq 0) 'Repeat .gitignore merge must be a no-op.'
+
+        $giCrlf = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-crlf')).FullName
+        [IO.File]::WriteAllText((Join-Path $giCrlf '.gitignore'), "dist/`r`n*.log`r`n", [Text.UTF8Encoding]::new($false))
+        $giCrlfRes = & $apply -Path $giCrlf -Goal 'CRLF gitignore test.'
+        $giCrlfText = [IO.File]::ReadAllText((Join-Path $giCrlf '.gitignore'))
+        Assert-True (($giCrlfRes.Updated -contains '.gitignore') -and $giCrlfText.Contains("`r`n") -and
+            ($giCrlfText -notmatch '(?<!\r)\n')) 'CRLF .gitignore must preserve CRLF line endings.'
+
+        $giNoSlash = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-noslash')).FullName
+        [IO.File]::WriteAllText((Join-Path $giNoSlash '.gitignore'), "docs/memory/checkpoints`n.efesmap`n.efes-update-*`n", [Text.UTF8Encoding]::new($false))
+        $giNoSlashRes = & $apply -Path $giNoSlash -Goal 'No trailing slash gitignore test.'
+        $giNoSlashText = [IO.File]::ReadAllText((Join-Path $giNoSlash '.gitignore'))
+        Assert-True (($giNoSlashRes.Preserved -contains '.gitignore') -and -not ($giNoSlashRes.Updated -contains '.gitignore') -and
+            $giNoSlashText -ceq "docs/memory/checkpoints`n.efesmap`n.efes-update-*`n") 'Pre-existing .gitignore entries without trailing slash must not be duplicated.'
+
+        $giRo = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-readonly')).FullName
+        $giRoPath = Join-Path $giRo '.gitignore'
+        [IO.File]::WriteAllText($giRoPath, "build/`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::SetAttributes($giRoPath, ([IO.File]::GetAttributes($giRoPath) -bor [IO.FileAttributes]::ReadOnly))
+        try {
+            $giRoDry = & $apply -Path $giRo -Goal 'Readonly gitignore test.' -DryRun
+            Assert-True (($giRoDry.Conflicts -contains '.gitignore') -and
+                (@($giRoDry.ConflictDetails | Where-Object { $_.Path -eq '.gitignore' -and $_.Kind -eq 'incompatible_path' }).Count -eq 1)) 'DryRun must report read-only .gitignore incompatible_path conflict.'
+            $giRoRes = & $apply -Path $giRo -Goal 'Readonly gitignore test.'
+            Assert-True (($giRoRes.Conflicts -contains '.gitignore') -and
+                (@($giRoRes.ConflictDetails | Where-Object { $_.Path -eq '.gitignore' -and $_.Kind -eq 'incompatible_path' }).Count -eq 1)) 'Read-only .gitignore must report incompatible_path conflict.'
+        } finally {
+            [IO.File]::SetAttributes($giRoPath, ([IO.File]::GetAttributes($giRoPath) -band (-bnot [IO.FileAttributes]::ReadOnly)))
+        }
+        Write-Output 'PASS .gitignore safe idempotent merge (LF, CRLF, no-slash, read-only DryRun/Apply conflict)'
+
+        # Invalid docs/memory/project.json in non-codex path + DryRun ConflictDetails
+        $badProj = (New-Item -ItemType Directory -Path (Join-Path $root 'bad-project-json')).FullName
+        & git -C $badProj init -q
+        & git -C $badProj config --local core.autocrlf false
+        $null = [IO.Directory]::CreateDirectory((Join-Path $badProj 'docs/memory'))
+        [IO.File]::WriteAllText((Join-Path $badProj 'docs/memory/project.json'), '{not valid json', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $badProj 'AGENTS.md'), "# My custom rules`nAlways keep this.`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $badProj 'CLAUDE.md'), "# My Claude notes`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $badProj 'GEMINI.md'), "# My Gemini notes`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $badProj '.gitignore'), "node_modules/`n", [Text.UTF8Encoding]::new($false))
+        & git -C $badProj add -- .
+        & git -C $badProj -c user.name='Efes Test' -c user.email='efes@example.invalid' -c commit.gpgsign=false commit -q -m 'seed'
+        [IO.File]::Delete((Join-Path $badProj '.gitignore'))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $badProj '.agents/skills/ponytail'))
+        [IO.File]::WriteAllText((Join-Path $badProj '.agents/skills/ponytail/SKILL.md'), 'Custom ponytail skill', [Text.UTF8Encoding]::new($false))
+        $badDry = & $apply -Path $badProj -DryRun
+        Assert-True ($badDry.ConflictDetails -and $badDry.ConflictDetails.Count -ge 5) 'DryRun must populate structured ConflictDetails for catalog and non-catalog conflicts.'
+        foreach ($d in $badDry.ConflictDetails) {
+            Assert-True ($d.Id -and $d.Path -and $d.Kind -and $d.Reason -and $d.RecommendedAction -and ($null -ne $d.ResolvableWith)) 'Each ConflictDetails entry must expose all required fields.'
+        }
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq 'docs/memory/project.json' -and $_.Kind -eq 'invalid_json' }).Count -eq 1) 'DryRun must report invalid docs/memory/project.json.'
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq '.gitignore' -and $_.Kind -eq 'tracked_deletion' }).Count -eq 1) 'DryRun must report deleted tracked .gitignore.'
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq 'AGENTS.md' -and $_.Kind -eq 'existing_custom_rules' }).Count -eq 1) 'DryRun must report custom AGENTS.md.'
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq 'CLAUDE.md' -and $_.Kind -eq 'existing_custom_rules' }).Count -eq 1) 'DryRun must report custom CLAUDE.md.'
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq 'GEMINI.md' -and $_.Kind -eq 'existing_custom_rules' }).Count -eq 1) 'DryRun must report custom GEMINI.md.'
+        Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq '.agents/skills/ponytail' -and $_.Kind -eq 'unknown_skill' }).Count -eq 1) 'DryRun must report unknown skill.'
+
+        $badApply = & $apply -Path $badProj -Goal 'Survive bad project.json'
+        Assert-True ($badApply.Status -eq 'ok' -and -not $badApply.Transaction.RolledBack -and
+            ($badApply.Conflicts -contains 'docs/memory/project.json') -and
+            ($badApply.Conflicts -contains '.gitignore') -and
+            -not [IO.File]::Exists((Join-Path $badProj '.gitignore')) -and
+            ([IO.File]::ReadAllText((Join-Path $badProj 'docs/memory/project.json')) -ceq '{not valid json')) 'Apply must record invalid project.json and deleted .gitignore as conflicts without rolling back.'
+        Assert-True ($badApply.Added -contains 'docs/memory/context.md' -and $badApply.Conflicts -contains 'GEMINI.md') 'Apply must continue safe writes and report GEMINI.md conflict.'
+        Write-Output 'PASS invalid project.json conflict, GEMINI.md detection, and DryRun ConflictDetails'
+
+        # -ResolveConflicts Merge: marker-block insert, stale marker update, user text preservation, repeat-run idempotency
+        $mergeRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'resolve-merge')).FullName
+        [IO.File]::WriteAllText((Join-Path $mergeRepo 'AGENTS.md'), "# User Rules`nKeep user line 1.`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $mergeRepo 'CLAUDE.md'), "User Claude preamble.`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $mergeRepo 'GEMINI.md'), "User Gemini preamble.`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $mergeRepo '.gitignore'), "dist/`n", [Text.UTF8Encoding]::new($false))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $mergeRepo '.agents/skills/ponytail'))
+        [IO.File]::WriteAllText((Join-Path $mergeRepo '.agents/skills/ponytail/SKILL.md'), 'Local custom ponytail', [Text.UTF8Encoding]::new($false))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $mergeRepo 'docs/memory'))
+        [IO.File]::WriteAllText((Join-Path $mergeRepo 'docs/memory/context.md'), 'Existing context.', [Text.UTF8Encoding]::new($false))
+
+        $mergeDry = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge -DryRun
+        $mergeDryDetailPaths = @($mergeDry.ConflictDetails | ForEach-Object { $_.Path } | Select-Object -Unique | Sort-Object)
+        $mergeDryConflictList = @($mergeDry.Conflicts | Select-Object -Unique | Sort-Object)
+        Assert-True (($mergeDryConflictList -join '|') -ceq ($mergeDryDetailPaths -join '|') -and
+            ($mergeDry.Conflicts -contains '.agents/skills/ponytail') -and
+            -not ($mergeDry.Conflicts -contains 'AGENTS.md') -and
+            -not ($mergeDry.Conflicts -contains 'CLAUDE.md') -and
+            -not ($mergeDry.Conflicts -contains 'instructions:AGENTS.md') -and
+            -not ($mergeDry.Conflicts -contains 'instructions:CLAUDE.md')) 'DryRun Merge Conflicts must match unresolved ConflictDetails without resolved instruction/skill IDs.'
+
+        $mergeRes = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        Assert-True ($mergeRes.Status -eq 'ok' -and ($mergeRes.Updated -contains 'AGENTS.md') -and ($mergeRes.Updated -contains 'CLAUDE.md') -and
+            ($mergeRes.Updated -contains 'GEMINI.md') -and ($mergeRes.Updated -contains '.gitignore') -and
+            ($mergeRes.Conflicts -contains '.agents/skills/ponytail')) 'Merge must update rules and .gitignore while preserving locally modified skills.'
+        $mergedAgents = [IO.File]::ReadAllText((Join-Path $mergeRepo 'AGENTS.md'))
+        $mergedClaude = [IO.File]::ReadAllText((Join-Path $mergeRepo 'CLAUDE.md'))
+        $mergedGemini = [IO.File]::ReadAllText((Join-Path $mergeRepo 'GEMINI.md'))
+        Assert-True ($mergedAgents.StartsWith("# User Rules`nKeep user line 1.`n") -and
+            $mergedAgents.Contains('<!-- EFES:START -->') -and $mergedAgents.Contains('<!-- EFES:END -->')) 'Merge must insert marker block without altering user AGENTS.md text.'
+        Assert-True ($mergedClaude -ceq "User Claude preamble.`n`n@AGENTS.md`n") 'Merge must adopt @AGENTS.md with a single blank line without altering user CLAUDE.md text.'
+        Assert-True ($mergedGemini -ceq "User Gemini preamble.`n`nRead and follow [AGENTS.md](./AGENTS.md).`n") 'Merge must adopt pointer with a single blank line without altering user GEMINI.md text.'
+        Assert-True (([IO.File]::ReadAllText((Join-Path $mergeRepo '.agents/skills/ponytail/SKILL.md'))) -ceq 'Local custom ponytail') 'Merge must preserve locally modified skill.'
+        Assert-True (([IO.File]::ReadAllText((Join-Path $mergeRepo 'docs/memory/context.md'))) -ceq 'Existing context.') 'Merge must preserve docs/memory/context.md.'
+
+        $mergeRepeat = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        Assert-True ($mergeRepeat.Added.Count -eq 0 -and $mergeRepeat.Updated.Count -eq 0 -and
+            ($mergeRepeat.Preserved -contains 'AGENTS.md') -and ($mergeRepeat.Preserved -contains 'CLAUDE.md') -and
+            ($mergeRepeat.Preserved -contains 'GEMINI.md') -and ($mergeRepeat.Preserved -contains '.gitignore')) 'Merge repeat run must be idempotent.'
+
+        # Mutate ONLY inside the marker block and add user footer -> Merge updates only inside markers
+        $staleMarkerAgents = "# User Rules`nKeep user line 1.`n`n<!-- EFES:START -->`nOLD EFES CONTENT`n<!-- EFES:END -->`n`n# User Footer`nKeep footer.`n"
+        [IO.File]::WriteAllText((Join-Path $mergeRepo 'AGENTS.md'), $staleMarkerAgents, [Text.UTF8Encoding]::new($false))
+        $markerRefresh = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        $refreshedAgents = [IO.File]::ReadAllText((Join-Path $mergeRepo 'AGENTS.md'))
+        Assert-True (($markerRefresh.Updated -contains 'AGENTS.md') -and
+            $refreshedAgents.StartsWith("# User Rules`nKeep user line 1.`n") -and
+            $refreshedAgents.EndsWith("# User Footer`nKeep footer.`n") -and
+            -not $refreshedAgents.Contains('OLD EFES CONTENT')) 'Merge must refresh only content inside marker tags.'
+        Write-Output 'PASS -ResolveConflicts Merge marker-block insert, stale update, and preservation'
+
+        # -ResolveConflicts Overwrite + Restore-Efes.ps1 rollback (including empty created dirs & memory protection)
+        $owRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'resolve-overwrite')).FullName
+        [IO.File]::WriteAllText((Join-Path $owRepo 'AGENTS.md'), 'Custom AGENTS before overwrite', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $owRepo 'CLAUDE.md'), 'Custom CLAUDE before overwrite', [Text.UTF8Encoding]::new($false))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $owRepo 'docs/memory'))
+        [IO.File]::WriteAllText((Join-Path $owRepo 'docs/memory/context.md'), 'Keep context!', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $owRepo 'docs/memory/progress.md'), 'Keep progress!', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $owRepo 'docs/memory/decisions.md'), 'Keep decisions!', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $owRepo 'docs/memory/project.json'), "{`"schemaVersion`":1,`"intent`":`"commercial_product`",`"founder`":{`"enabled`":true,`"domain`":null}}`n", [Text.UTF8Encoding]::new($false))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $owRepo '.agents/skills/ponytail'))
+        [IO.File]::WriteAllText((Join-Path $owRepo '.agents/skills/ponytail/SKILL.md'), 'Custom ponytail before overwrite', [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText((Join-Path $owRepo '.agents/skills/ponytail/extra-user.txt'), 'Extra file before overwrite', [Text.UTF8Encoding]::new($false))
+        $owExtraDir = Join-Path $owRepo '.agents/skills/ponytail/extra-sub/nested'
+        $null = [IO.Directory]::CreateDirectory($owExtraDir)
+        [IO.File]::WriteAllText((Join-Path $owExtraDir 'orphan.txt'), 'Nested orphan', [Text.UTF8Encoding]::new($false))
+
+        $owRes = & $apply -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
+        Assert-True ($owRes.Status -eq 'ok' -and $owRes.Conflicts.Count -eq 0 -and $owRes.Transaction.Backup -and
+            ($owRes.Updated -contains 'AGENTS.md') -and ($owRes.Updated -contains 'CLAUDE.md') -and
+            ($owRes.Updated -contains '.agents/skills/ponytail')) 'Overwrite must replace conflicting rules/skills cleanly with backup.'
+        Assert-True (-not [IO.File]::Exists((Join-Path $owRepo '.agents/skills/ponytail/extra-user.txt'))) 'Overwrite must remove extra files inside overwritten managed skill.'
+        Assert-True (-not [IO.Directory]::Exists((Join-Path $owRepo '.agents/skills/ponytail/extra-sub')) -and
+            [IO.Directory]::Exists((Join-Path $owRepo '.agents/skills/ponytail'))) 'Overwrite must prune empty extra subdirectories without removing the skill folder.'
+        Assert-True (([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/context.md'))) -ceq 'Keep context!' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/progress.md'))) -ceq 'Keep progress!' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/decisions.md'))) -ceq 'Keep decisions!' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/project.json'))) -match 'commercial_product') 'Overwrite must NEVER overwrite docs/memory/*.'
+        $owRepeat = & $apply -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
+        Assert-True ($owRepeat.Added.Count -eq 0 -and $owRepeat.Updated.Count -eq 0 -and $owRepeat.Conflicts.Count -eq 0) 'Overwrite repeat run must be idempotent.'
+        $restoredOw = & (Join-Path $source 'scripts/Restore-Efes.ps1') -Path $owRepo -Backup $owRes.Transaction.Backup -Apply
+        Assert-True ($restoredOw.Applied -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo 'AGENTS.md'))) -ceq 'Custom AGENTS before overwrite' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo 'CLAUDE.md'))) -ceq 'Custom CLAUDE before overwrite' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo '.agents/skills/ponytail/SKILL.md'))) -ceq 'Custom ponytail before overwrite' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo '.agents/skills/ponytail/extra-user.txt'))) -ceq 'Extra file before overwrite' -and
+            ([IO.File]::ReadAllText((Join-Path $owRepo '.agents/skills/ponytail/extra-sub/nested/orphan.txt'))) -ceq 'Nested orphan' -and
+            -not (Test-Path -LiteralPath (Join-Path $owRepo 'docs/efes')) -and
+            -not (Test-Path -LiteralPath (Join-Path $owRepo '.agents/skills/grilling'))) 'Restore-Efes.ps1 must revert Overwrite changes and prune empty created directories.'
+
+        # Overwrite + Restore when 0 new directories are created (verifies empty createdDirectories serializes as JSON array [], not {} or null)
+        $owNoDir = (New-Item -ItemType Directory -Path (Join-Path $root 'resolve-overwrite-nodirs')).FullName
+        $null = & $apply -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Merge
+        [IO.File]::WriteAllText((Join-Path $owNoDir 'AGENTS.md'), 'Custom AGENTS on existing layout', [Text.UTF8Encoding]::new($false))
+        $owNoDirRes = & $apply -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Overwrite
+        Assert-True ($owNoDirRes.Status -eq 'ok' -and $owNoDirRes.Transaction.Backup -and ($owNoDirRes.Updated -contains 'AGENTS.md')) 'Overwrite on existing layout must succeed with backup.'
+        $owNoDirJson = [IO.File]::ReadAllText((Join-Path $owNoDirRes.Transaction.Backup 'recovery.json')) | ConvertFrom-Json
+        Assert-True ($owNoDirJson.createdDirectories -is [array] -and $owNoDirJson.createdDirectories.Count -eq 0 -and $owNoDirJson.items -is [array]) 'recovery.json must serialize empty createdDirectories and items as JSON arrays.'
+        $restoredNoDir = & (Join-Path $source 'scripts/Restore-Efes.ps1') -Path $owNoDir -Backup $owNoDirRes.Transaction.Backup -Apply
+        Assert-True ($restoredNoDir.Applied -and ([IO.File]::ReadAllText((Join-Path $owNoDir 'AGENTS.md'))) -ceq 'Custom AGENTS on existing layout') 'Restore-Efes.ps1 must revert Overwrite even when 0 new directories were created.'
+        Write-Output 'PASS -ResolveConflicts Overwrite, memory protection, repeat idempotency, and Restore-Efes.ps1 rollback'
+
+        # Checkpoint.ps1 BOM-free UTF-8
+        $cpBomRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'cp-bom')).FullName
+        [IO.File]::WriteAllText((Join-Path $cpBomRepo 'AGENTS.md'), 'rules', [Text.UTF8Encoding]::new($false))
+        $cpScript = Join-Path $source 'skills/smart-routing/Checkpoint.ps1'
+        & $cpScript -Path $cpBomRepo -Action Save -Task bomcheck -Next 'Verify UTF-8 without BOM' -Files AGENTS.md
+        $cpJsonFile = Get-ChildItem -LiteralPath (Join-Path $cpBomRepo 'docs/memory/checkpoints/.state') -Recurse -Filter 'bomcheck.json' | Select-Object -First 1
+        Assert-True ($null -ne $cpJsonFile) 'Checkpoint.ps1 must write bomcheck.json.'
+        $cpBytes = [IO.File]::ReadAllBytes($cpJsonFile.FullName)
+        Assert-True (-not ($cpBytes.Length -ge 3 -and $cpBytes[0] -eq 0xEF -and $cpBytes[1] -eq 0xBB -and $cpBytes[2] -eq 0xBF)) 'Checkpoint.ps1 must write UTF-8 without BOM.'
+        & $cpScript -Path $cpBomRepo -Action Finish -Task bomcheck
+        Write-Output 'PASS Checkpoint.ps1 writes BOM-free UTF-8'
+
     }
     }
 

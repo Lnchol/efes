@@ -15,6 +15,16 @@ foreach ($item in $record.items) {
         if ($item.file -cnotmatch '^b-[a-f0-9]{32}\.bak$' -or (Get-EfesRecoveryHash (Get-EfesProjectFilePath $dir $item.file)) -cne $item.before) { throw 'Invalid recovery data.' }
     }
 }
+$createdDirectories=@()
+$createdProp=$record.PSObject.Properties['createdDirectories']
+if ($createdProp) {
+    if ($createdProp.Value -isnot [array] -or @($createdProp.Value | Where-Object { $_ -isnot [string] }).Count) {
+        throw 'Invalid recovery directory entries.'
+    }
+    $createdDirectories=@(foreach ($rel in $createdProp.Value) {
+        Get-EfesProjectFilePath $root $rel -Directory
+    })
+}
 if ($Apply) {
     $tx=Start-EfesTransaction $root
     try {
@@ -22,8 +32,18 @@ if ($Apply) {
         foreach ($item in $record.items) {
             $dest=Get-EfesProjectFilePath $root $item.path
             if ((Get-EfesRecoveryHash $dest) -cne $item.after) { throw 'Destination changed during recovery.' }
-            if ($item.before) { [IO.File]::Copy((Join-Path $dir $item.file),$dest,$true) }
+            if ($item.before) {
+                $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+                [IO.File]::Copy((Join-Path $dir $item.file),$dest,$true)
+            }
             else { [IO.File]::Delete($dest) }
+        }
+        foreach ($directory in ($createdDirectories | Sort-Object Length -Descending)) {
+            if ([IO.Directory]::Exists($directory) -and
+                -not ([IO.File]::GetAttributes($directory) -band [IO.FileAttributes]::ReparsePoint) -and
+                -not ([IO.Directory]::EnumerateFileSystemEntries($directory) | Select-Object -First 1)) {
+                [IO.Directory]::Delete($directory)
+            }
         }
         Complete-EfesTransaction $tx
     } catch { Restore-EfesTransaction $tx $root; throw }

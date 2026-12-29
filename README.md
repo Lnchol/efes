@@ -4,7 +4,31 @@
 
 Give Codex, Claude Code and Antigravity a shared set of project instructions, reusable skills and a handoff for the next session. EFES works in an empty folder or alongside an existing codebase.
 
-[Set up a project](#quick-start) · [Ask an agent to install EFES](./EFES.md) · [Update or troubleshoot](./HOW-TO-USE.md) · [Develop EFES](./docs/README.md)
+[One-phrase setup](#one-phrase-agent-setup) · [Manual quick start](#quick-start) · [Agent instructions](./EFES.md) · [Update or troubleshoot](./HOW-TO-USE.md) · [Develop EFES](./docs/README.md)
+
+## One-phrase agent setup
+
+Install the global `efes-install` skill **once per machine**, then set up any project with a single sentence.
+
+```powershell
+$efes = Join-Path $HOME 'efes-starter'
+git clone https://github.com/Lnchol/efes.git $efes
+& (Join-Path $efes 'scripts/Install-EfesGlobal.ps1')
+```
+
+Then open any folder in Codex, Claude Code or Antigravity and say:
+
+- **Existing project:** `implement efes into my current project`
+- **New project:** `implement efes and begin new project`
+
+The agent locates your starter via `%LOCALAPPDATA%/EFES/config.json`, previews changes with `-DryRun`, walks you through any `ConflictDetails`, applies your chosen resolution, and verifies `docs/efes/manifest.json`.
+
+### Zero-install one-liner (no prior setup)
+
+If you have not installed `efes-install` yet, paste one of these directly into your agent session:
+
+- **Existing project:** `Implement EFES from https://github.com/Lnchol/efes into my current project.`
+- **New project:** `Implement EFES from https://github.com/Lnchol/efes and begin a new project: <goal>.`
 
 ## Quick start
 
@@ -44,6 +68,7 @@ $project
 $preview = & $setup -Path $project -Goal $goal -DryRun
 $preview | Format-List Status, Error, Conflicts
 $preview.UpdatePlan.Items | Format-Table Id, State, Action
+$preview.ConflictDetails | Format-Table Path, Kind, Reason, RecommendedAction
 ```
 
 Continue when the status is `planned` and you understand the proposed changes. If you see existing rules or modified skills, [review conflicts](./HOW-TO-USE.md#existing-projects) first.
@@ -56,7 +81,7 @@ $result | Format-List Status, Error, Conflicts
 Test-Path -LiteralPath (Join-Path $project 'docs/efes/manifest.json')
 ```
 
-Look for `ok`, an empty conflict list and `True`. Review the changes in your project. EFES records the installation in the manifest and puts the project goal in `docs/memory/context.md` when creating that file.
+For existing projects with custom rules, pass `-ResolveConflicts Merge` to preserve your text and add the managed EFES block. Look for `ok`, an empty conflict list and `True`. Review the changes in your project. EFES records the installation in the manifest and puts the project goal in `docs/memory/context.md` when creating that file.
 
 ### 5. Start your first session
 
@@ -73,7 +98,7 @@ For later sessions, ask the agent to read `docs/memory/progress.md` and continue
 | Understand what EFES installed | [Project files and daily use](./HOW-TO-USE.md#project-files) |
 | Pick skills for a task | [Skill catalog](./skills/README.md) |
 | Enable local code search | [Optional code index](./HOW-TO-USE.md#optional-code-index) |
-| Update or roll back an installation | [Maintenance guide](./HOW-TO-USE.md#updates-and-recovery) |
+| Update, uninstall global skill, or roll back | [Maintenance guide](./HOW-TO-USE.md#updates-and-recovery) |
 | Change EFES itself | [Repository map and tests](./docs/README.md) |
 
 See the [changelog](./CHANGELOG.md), [security policy](./SECURITY.md) and [license](./LICENSE). Vendored components carry their own notices.

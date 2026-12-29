@@ -57,15 +57,18 @@ try {
             $global:LASTEXITCODE = 0
         }
         if ($code -eq 0 -and $raw) {
-            $data = $raw | ConvertFrom-Json
-            if ($data.stale) { 'Stale map. Verify in source.' }
-            foreach ($hit in $data.results) {
-                $line = '{0}:{1} [{2}] {3} via {4}' -f $hit.path,$hit.line,$hit.kind,$hit.owner,$hit.via
-                if ($line.Length -gt $remaining) { break }
-                $line
-                $remaining -= $line.Length
+            $data = $null
+            try { $data = ($raw -join "`n") | ConvertFrom-Json } catch { $data = $null }
+            if ($data) {
+                if ($data.stale) { 'Stale map. Verify in source.' }
+                foreach ($hit in $data.results) {
+                    $line = '{0}:{1} [{2}] {3} via {4}' -f $hit.path,$hit.line,$hit.kind,$hit.owner,$hit.via
+                    if ($line.Length -gt $remaining) { break }
+                    $line
+                    $remaining -= $line.Length
+                }
+                if ($remaining -lt 4 * $Budget) { return }
             }
-            if ($remaining -lt 4 * $Budget) { return }
         }
     }
     'No usable match. Use targeted source search.'

@@ -31,6 +31,13 @@ Verified:
 
 **Next step** Propagate v2.0.0 to downstream projects when requested and re-run Codex fresh-session checks once Codex quota resets.
 
+## 2026-12-29 - Conflict handling, one-phrase install, Rust fixes, and CI
+
+- Conflict detection and resolution: added `ConflictDetails`, `-ResolveConflicts Preserve|Merge|Overwrite`, safe `.gitignore` merging, pure-.NET SHA-256 hashing, `Restore-Efes.ps1` empty-directory pruning, and PS 5.1/AppContainer hardening across scripts and skills.
+- One-phrase global setup: added `skills/efes-install/SKILL.md`, `scripts/Install-EfesGlobal.ps1`, and `tests/Test-EfesGlobalInstall.ps1`, and updated `README.md`, `EFES.md`, and `HOW-TO-USE.md`.
+- Rust fixes: `efesmap` now skips unreadable walk entries, retries Windows atomic renames, resolves enclosing symbol owners, preserves rank order when truncating search results, falls back when `EFESMAP_HOME=""`, and handles `.py`/`.ps1` `//` and cmdlet caller parsing; `evren-worker` adds a credit underflow check and clears connection state on invalid responses.
+- CI and docs: expanded `.github/workflows/ci.yml` to run `Test-EfesGlobalInstall.ps1` under both `pwsh` and `powershell` plus `cargo clippy` and `cargo test` for `efesmap` and `evren-worker`; fixed the broken ADR-0004 relative link in [project-interview.md](../process/project-interview.md).
+
 ## Other pending work
 
 Keep the EVREN provider adapter disabled. The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.

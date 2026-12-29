@@ -6,6 +6,7 @@ Efes is a starter for new and existing projects with coordination by the main ag
 
 - `starter-check` for diagnosing starter installation and readiness.
 - `efes-code-map` for efesmap setup or index recovery.
+- `efes-install` (`skills/efes-install/SKILL.md` + `scripts/Install-EfesGlobal.ps1`) for one-phrase global setup.
 
 ## Project notes
 

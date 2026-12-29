@@ -163,3 +163,90 @@ fn ignores_recovery_and_lock() {
     f.put(".efesmapignore", "new.rs\nkeep.rs");
     assert_eq!(f.run(&["index"])["removed"], 1);
 }
+#[test]
+fn search_enclosing_owner_for_text_and_reference() {
+    let f = Fixture::new("owner");
+    f.put(
+        "mod.rs",
+        "println!(\"needle\");\nfn outer() {\n    println!(\"needle\");\n    include_str!(\"other.rs\");\n}\n",
+    );
+    f.put("other.rs", "fn target() {}\n");
+    f.run(&["index"]);
+
+    let text = f.run(&["text", "needle"]);
+    let rows = text["results"].as_array().unwrap();
+    assert!(
+        rows.iter()
+            .any(|r| r["line"] == 1 && r["owner"].is_null() && r["kind"] == "text"),
+        "{text}"
+    );
+    assert!(
+        rows.iter()
+            .any(|r| r["line"] == 3 && r["owner"] == "outer" && r["kind"] == "text"),
+        "{text}"
+    );
+
+    let refs = f.run(&["query", "other.rs"]);
+    let ref_rows = refs["results"].as_array().unwrap();
+    assert!(
+        ref_rows
+            .iter()
+            .any(|r| r["path"] == "other.rs" && r["kind"] == "path" && r["owner"].is_null()),
+        "{refs}"
+    );
+    assert!(
+        ref_rows
+            .iter()
+            .any(|r| r["path"] == "mod.rs" && r["kind"] == "reference" && r["owner"] == "outer"),
+        "{refs}"
+    );
+}
+#[test]
+fn rank_zero_exact_symbol_survives_many_low_rank_hits() {
+    let f = Fixture::new("rank_buckets");
+    for i in 0..1050 {
+        f.put(&format!("a_{i:04}_needle.rs"), "pub fn wrapper() {}\n");
+    }
+    f.put("z_exact.rs", "pub fn needle() {}\n");
+    assert_eq!(f.run(&["index"])["parsed"], 1051);
+    let q = f.run(&["query", "needle"]);
+    assert_eq!(q["truncated"], true, "{q}");
+    let rows = q["results"].as_array().unwrap();
+    assert_eq!(rows.len(), 40, "{q}");
+    assert_eq!(rows[0]["path"], "z_exact.rs", "{q}");
+    assert_eq!(rows[0]["kind"], "symbol", "{q}");
+}
+#[test]
+fn empty_efesmap_home_falls_back_to_local_appdata() {
+    let f = Fixture::new("empty_home");
+    f.put("lib.rs", "pub fn ok() {}\n");
+    let fallback = f.0.join("fallback_home");
+    fs::create_dir(&fallback).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_efesmap"))
+        .current_dir(f.0.join("src"))
+        .env("EFESMAP_HOME", "")
+        .env("LOCALAPPDATA", &fallback)
+        .env("HOME", &fallback)
+        .arg("index")
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{:?}", o);
+    let cache_root = fallback.join(".efesmap");
+    assert!(cache_root.is_dir(), "missing fallback dir: {cache_root:?}");
+    let entry = fs::read_dir(&cache_root)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert!(entry.join("index.json").is_file(), "{entry:?}");
+    assert!(
+        !fs::read_dir(&entry).unwrap().any(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("next.")
+        }),
+        "leftover temp file in {entry:?}"
+    );
+}

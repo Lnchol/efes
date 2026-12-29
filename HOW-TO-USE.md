@@ -2,16 +2,48 @@
 
 ## Set up a project
 
-Choose the [PowerShell quick start](./README.md#quick-start) or [give your agent the setup prompt](./EFES.md). Both use the same local installer. Keep the starter checkout separate so you can reuse it across projects.
+Choose [one-phrase agent setup](./README.md#one-phrase-agent-setup), the [PowerShell quick start](./README.md#quick-start), or [give your agent the setup prompt](./EFES.md). All three use the same local installer. Keep the starter checkout separate so you can reuse it across projects.
+
+### Global one-phrase skill (`Install-EfesGlobal.ps1`)
+
+Run `scripts/Install-EfesGlobal.ps1` once per machine so Codex, Claude Code and Antigravity recognize `"implement efes"` phrases in any folder:
+
+```powershell
+& (Join-Path $efes 'scripts/Install-EfesGlobal.ps1')
+```
+
+- Installs `skills/efes-install` into `~/.agents/skills/efes-install` and `~/.claude/skills/efes-install` only. It intentionally skips `~/.gemini/config/skills/` to avoid duplicate skill warnings in `Check-SkillBudget.ps1`.
+- Writes `%LOCALAPPDATA%/EFES/config.json` (`{ "schemaVersion": 1, "starterPath": "<full path>" }`) as UTF-8 without BOM so agents automatically find your starter checkout.
+- Supports `-DryRun` (preview without writing), `-Targets Agents|Claude`, `-StarterPath <path>`, and `-Uninstall`.
+- To remove the global skill and config without touching sibling skills:
+
+```powershell
+& (Join-Path $efes 'scripts/Install-EfesGlobal.ps1') -Uninstall
+```
 
 ## Existing projects
 
-A preview can show `planned` alongside conflicts. Check the component ID, state and action. For example, `instructions:AGENTS.md` with `unknown` and `preserve` means EFES found rules it does not own.
+A preview can show `planned` alongside conflicts. Inspect both `$preview.Conflicts` (backward-compatible string list) and `$preview.ConflictDetails` (structured items returned on all modes with `Id`, `Path`, `Kind`, `Reason`, `RecommendedAction`, and `ResolvableWith`).
 
-- **Keep your rules** by running the standard apply command. EFES can install compatible files while leaving conflicts in place. Check `$result.Conflicts` even if the status says `ok`.
-- **Merge instructions** by comparing your rules with the [starter template](./templates/project/AGENTS.md). Keep your own project policies. If you want EFES to add compatible startup guidance, use `-AdoptRules AGENTS.md` on the apply command. Review the diff afterward.
-- **Keep your handoff** if you already have project notes. Check the goal in `docs/memory/context.md` yourself. Existing notes may take precedence over `-Goal`.
-- **Choose a project type** by passing the same `-ProjectIntent` to preview and apply. Options are `unknown` (default), `personal_internal`, `commercial_product` and `external_user_product`. See [Founder eligibility](./docs/features/founder-skill.md).
+`Kind` values: `existing_custom_rules`, `locally_modified_skill`, `unknown_skill`, `obsolete_component`, `tracked_deletion`, `invalid_json`, `incompatible_path`, `excluded_present`, and `missing_dependency`.
+
+`ResolvableWith` lists applicable actions: `Merge`, `Overwrite`, `Preserve`, `ExcludeComponents`, or `Manual`.
+
+### Conflict resolution (`-ResolveConflicts`)
+
+Pass `-ResolveConflicts` to `scripts/Apply-Efes.ps1` when existing files conflict with starter-managed files:
+
+| Mode | Behavior |
+| --- | --- |
+| `Preserve` (default) | Installs compatible files and leaves every conflicting path untouched. Check `$result.Conflicts` even when `Status` is `ok`. |
+| `Merge` | Recommended for existing projects with custom rules. Appends or updates EFES startup rules inside an idempotent `<!-- EFES:START -->` ... `<!-- EFES:END -->` block in custom `AGENTS.md`, adopts `@AGENTS.md` (recognizing `@AGENTS.md` and `@./AGENTS.md`) in custom `CLAUDE.md`, and adopts `Read and follow [AGENTS.md](./AGENTS.md).` (recognizing that line, `@AGENTS.md`, or `@./AGENTS.md`) in an existing `GEMINI.md` without altering existing user text. `GEMINI.md` is only touched when it already exists. Keeps locally modified skills and `docs/memory/*` safe. On repeat runs under `Merge`, only the content inside the marker block is updated. |
+| `Overwrite` | Transactionally replaces conflicting managed rules (`AGENTS.md`, `CLAUDE.md`) and managed skills after saving a recovery backup via `Save-EfesRecovery` so `Restore-Efes.ps1` can revert cleanly, and adopts the pointer in existing `GEMINI.md` without deleting user text. Never overwrites `docs/memory/context.md`, `progress.md`, `decisions.md`, or `project.json`. |
+
+- **Automatic `.gitignore` merge:** When a regular `.gitignore` already exists, `Apply-Efes.ps1` appends only the missing EFES entries (`/docs/memory/checkpoints/`, `/.efesmap/`, `/.efes-update-*/`) under a `# EFES` comment, preserving existing line endings (LF/CRLF). Repeat runs are a no-op. Symlinked, deleted, or unwritable `.gitignore` files are reported as conflicts.
+- **Explicit rule adoption (`-AdoptRules`):** Still supported for targeting specific files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`). Review the diff afterward.
+- **Skill budget checks (`Check-SkillBudget.ps1`):** `Apply-Efes.ps1` installs the core skills and `superpowers/*` bundle by default, while `Check-SkillBudget.ps1` flags project-local `skill:*` manifest entries beyond `efes-code-map` and `smart-routing` as `LOCAL_EFES_BLOAT` unless excluded via `-ExcludeComponents`. Keep `efes-install` global (`~/.agents/skills` and `~/.claude/skills` only — never `~/.gemini/config/skills/`).
+- **Keep your handoff:** If you already have project notes, check the goal in `docs/memory/context.md` yourself. Existing notes take precedence over `-Goal`.
+- **Choose a project type:** Pass the same `-ProjectIntent` to preview and apply. Options are `unknown` (default), `personal_internal`, `commercial_product` and `external_user_product`. See [Founder eligibility](./docs/features/founder-skill.md).
 
 ## Project files
 

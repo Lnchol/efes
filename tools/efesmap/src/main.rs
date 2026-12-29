@@ -89,6 +89,19 @@ fn read(root: &Path, p: &str) -> Option<String> {
 fn digest(s: &str) -> String {
     blake3::hash(s.as_bytes()).to_hex().to_string()
 }
+fn is_retryable_rename_error(err: &std::io::Error) -> bool {
+    if err.kind() == std::io::ErrorKind::PermissionDenied {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        matches!(err.raw_os_error(), Some(5 | 32 | 33))
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
 fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value> {
     let mut map = Map {
         schema: 2,
@@ -109,7 +122,7 @@ fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value>
         })
         .build();
     for e in walk {
-        let e = e?;
+        let Ok(e) = e else { continue };
         if !e.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
@@ -135,15 +148,31 @@ fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value>
     }
     let removed = old.files.len();
     if parsed > 0 || removed > 0 || old.day != map.day {
-        let tmp = dir.join("next");
+        let tmp = dir.join(format!("next.{}", std::process::id()));
         if tmp.try_exists()? {
-            fs::remove_file(&tmp)?
+            fs::remove_file(&tmp)?;
         }
-        let mut f = fs::File::create_new(&tmp)?;
-        f.write_all(&serde_json::to_vec(&map)?)?;
-        f.sync_all()?;
-        drop(f);
-        fs::rename(tmp, dir.join("index.json"))?;
+        let target = dir.join("index.json");
+        let write_result = (|| -> Result<()> {
+            let mut f = fs::File::create_new(&tmp)?;
+            f.write_all(&serde_json::to_vec(&map)?)?;
+            f.sync_all()?;
+            drop(f);
+            for attempt in 0..5 {
+                match fs::rename(&tmp, &target) {
+                    Ok(()) => return Ok(()),
+                    Err(err) if attempt < 4 && is_retryable_rename_error(&err) => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(err) => return Err(err.into()),
+                }
+            }
+            Ok(())
+        })();
+        if write_result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        write_result?;
     }
     Ok(
         json!({"mode":"indexed","files":map.files.len(),"parsed":parsed,"removed":removed,"day":map.day}),
@@ -205,15 +234,16 @@ fn impact(root: &Path, map: &Map, q: &str) -> Value {
     json!({"results":hits,"stale":stale,"truncated":truncated,"indexed":map.day,"evidence":"lexical; verify in source"})
 }
 fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
-    let mut hits = Vec::new();
+    const LIMIT: usize = 40;
+    let mut buckets: [Vec<Value>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    let mut overflowed = false;
     let term = q.to_lowercase();
     let mut stale = false;
-    let mut truncated = false;
     'walk: for (p, e) in &map.files {
         let mut local = Vec::new();
         if mode == "query" {
             if p.to_lowercase().contains(&term) {
-                local.push((2, 1, "path"));
+                local.push((2usize, 1, "path"));
             }
             for (i, n) in &e.symbols {
                 let n = n.to_lowercase();
@@ -240,39 +270,45 @@ fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
                     .enumerate()
                     .filter(|(_, l)| l.to_lowercase().contains(&term))
                     .take(20)
-                    .map(|(i, _)| (1, i + 1, "text")),
+                    .map(|(i, _)| (1usize, i + 1, "text")),
             );
         }
         for (rank, i, kind) in local {
-            let owner = e
-                .symbols
-                .iter()
-                .rev()
-                .find(|(ln, _)| *ln == i)
-                .map(|(_, n)| n.as_str());
-            hits.push((
-                rank,
-                json!({"path":p,"line":i,"kind":kind,"owner":owner,"via":term}),
-            ));
-            if hits.len() >= 1000 {
-                truncated = true;
+            if buckets[rank].len() >= LIMIT {
+                overflowed = true;
+                continue;
+            }
+            let owner = if kind == "symbol" {
+                e.symbols.iter().rev().find(|(ln, _)| *ln == i)
+            } else if kind == "path" && i <= 1 {
+                None
+            } else {
+                e.symbols.iter().rev().find(|(ln, _)| *ln <= i)
+            }
+            .map(|(_, n)| n.as_str());
+            buckets[rank].push(json!({"path":p,"line":i,"kind":kind,"owner":owner,"via":term}));
+            if rank == 0 && buckets[0].len() >= LIMIT {
+                overflowed = true;
                 break 'walk;
             }
         }
     }
-    hits.sort_by_key(|x| x.0);
-    truncated |= hits.len() > 40;
-    json!({"results":hits.into_iter().take(40).map(|(_,v)|v).collect::<Vec<_>>(),"stale":stale,"truncated":truncated,"indexed":map.day,"evidence":"lexical; verify in source"})
+    let total: usize = buckets.iter().map(Vec::len).sum();
+    let truncated = overflowed || total > LIMIT;
+    let results: Vec<Value> = buckets.into_iter().flatten().take(LIMIT).collect();
+    json!({"results":results,"stale":stale,"truncated":truncated,"indexed":map.day,"evidence":"lexical; verify in source"})
 }
 fn run() -> Result<Value> {
     let root = env::current_dir()?.canonicalize()?;
     let name = root.to_str().ok_or("invalid path")?;
     let base = env::var_os("EFESMAP_HOME")
+        .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             PathBuf::from(
                 env::var_os("LOCALAPPDATA")
-                    .or_else(|| env::var_os("HOME"))
+                    .filter(|v| !v.is_empty())
+                    .or_else(|| env::var_os("HOME").filter(|v| !v.is_empty()))
                     .unwrap_or_default(),
             )
             .join(".efesmap")

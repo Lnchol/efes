@@ -75,7 +75,9 @@ pub fn parse(path: &str, hash: String, text: &str) -> Entry {
     }
     item
 }
-static STRINGS: LazyLock<Regex> =
+static STRINGS_ONLY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#).unwrap());
+static STRINGS_AND_SLASH_COMMENTS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//.*"#).unwrap());
 static FUNCTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(?:function|fn|func|fun)\s+").unwrap());
@@ -86,7 +88,7 @@ pub fn callers(path: &str, text: &str) -> Vec<(usize, String, Option<String>)> {
         let mut result = Vec::new();
         let mut scopes: Vec<(usize, String)> = vec![];
         for (i, line) in text.lines().enumerate() {
-            let clean = STRINGS.replace_all(line, " ");
+            let clean = STRINGS_ONLY.replace_all(line, " ");
             let l = clean.split('#').next().unwrap();
             let trimmed = l.trim();
             if trimmed.is_empty() {
@@ -134,7 +136,11 @@ pub fn callers(path: &str, text: &str) -> Vec<(usize, String, Option<String>)> {
     let mut scopes: Vec<Option<String>> = vec![];
     let mut pending = None;
     for (i, line) in text.lines().enumerate() {
-        let clean = STRINGS.replace_all(line, " ");
+        let clean = if ps {
+            STRINGS_ONLY.replace_all(line, " ")
+        } else {
+            STRINGS_AND_SLASH_COMMENTS.replace_all(line, " ")
+        };
         let l = if ps {
             clean.split('#').next().unwrap()
         } else {
@@ -165,9 +171,13 @@ pub fn callers(path: &str, text: &str) -> Vec<(usize, String, Option<String>)> {
             if ps {
                 for word in chunk
                     .split_whitespace()
+                    .map(|w| {
+                        w.trim_start_matches(['(', '{', '&', '!', '@'])
+                            .trim_end_matches([')', ';', '}', '{', ',', '|'])
+                    })
                     .filter(|w| w.contains('-') && w.starts_with(char::is_alphabetic))
                 {
-                    add(word.trim_end_matches([';', '}']))
+                    add(word)
                 }
             }
             if chunk.ends_with('{') {
@@ -218,5 +228,45 @@ mod tests {
                 "{ext}"
             );
         }
+    }
+    #[test]
+    fn python_floor_division_preserves_same_line_caller() {
+        let found = callers("app.py", "def outer():\n    a = b // c; helper()\n");
+        assert!(
+            found.iter().any(|(line, name, owner)| *line == 2
+                && name == "helper"
+                && owner.as_deref() == Some("outer")),
+            "{found:?}"
+        );
+    }
+    #[test]
+    fn powershell_slash_and_punctuated_cmdlet_callers() {
+        let src = concat!(
+            "function Outer {\n",
+            "    $x = foo//bar; Invoke-AfterSlash\n",
+            "    (Invoke-Parens)\n",
+            "    Invoke-Pipe| ForEach-Object { $_ }\n",
+            "    &(Invoke-Amp)\n",
+            "    # Invoke-Commented\n",
+            "}\n",
+        );
+        let found = callers("script.ps1", src);
+        for expected in [
+            (2, "invoke-afterslash"),
+            (3, "invoke-parens"),
+            (4, "invoke-pipe"),
+            (5, "invoke-amp"),
+        ] {
+            assert!(
+                found.iter().any(|(line, name, owner)| *line == expected.0
+                    && name == expected.1
+                    && owner.as_deref() == Some("Outer")),
+                "missing {expected:?} in {found:?}"
+            );
+        }
+        assert!(
+            !found.iter().any(|(_, name, _)| name == "invoke-commented"),
+            "{found:?}"
+        );
     }
 }

@@ -49,6 +49,9 @@ function Invoke-EfesCodexRpc($Process, $Timer, [int] $Id, [string] $Method, $Par
         if (-not $line -or $line.Length -gt 2097152) { throw 'Invalid Codex metadata response.' }
         $message = ConvertFrom-Json -InputObject $line
         if ($message.id -eq $Id -and ($message.PSObject.Properties['result'] -or $message.PSObject.Properties['error'])) {
+            if ($message.PSObject.Properties['error'] -and $null -ne $message.error) {
+                throw 'Codex metadata RPC returned an error.'
+            }
             return $message.result
         }
     }
@@ -59,7 +62,7 @@ function Test-EfesCodexRulesPreview([string] $Executable, [string] $Root, [strin
     # Preview is ephemeral. Disable hook execution and connector startup in this child only.
     $preview = Invoke-EfesProbeProcess $Executable @('debug', 'prompt-input', '--disable', 'hooks', '--disable',
         'remote_models', '-c', 'mcp_servers={}', '-c', 'analytics.enabled=false') $Root
-    if ($preview.ExitCode -ne 0 -or $preview.Text.Length -gt 4194304) { return $false }
+    if ($preview.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($preview.Text) -or $preview.Text.Length -gt 4194304) { return $false }
     $expected = ($Rules -replace '\r\n', "`n").Trim()
     foreach ($item in (ConvertFrom-Json -InputObject $preview.Text)) {
         if ($item.type -ne 'message' -or $item.role -ne 'user') { continue }

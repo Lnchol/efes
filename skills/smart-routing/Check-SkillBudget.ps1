@@ -1,16 +1,21 @@
 [CmdletBinding()]
 param(
     [string] $Path = '.',
-    [int] $EveryCommits = 5,
-    [int] $BudgetTokens = 20000,
-    [int] $MaxPercent = 85,
+    [ValidateRange(1, [int]::MaxValue)][int] $EveryCommits = 5,
+    [ValidateRange(1, [int]::MaxValue)][int] $BudgetTokens = 20000,
+    [ValidateRange(1, 100)][int] $MaxPercent = 85,
     [switch] $Force
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $Path).ProviderPath
 
 function Get-SkillBudgetStatePath([string] $Root) {
-    $fallback = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'EFES/state/skill-budget.json'
+    $localData = [Environment]::GetFolderPath('LocalApplicationData')
+    # Windows app containers redirect LocalApplicationData to a session-specific directory.
+    if ($env:OS -eq 'Windows_NT' -and $localData -match '[\\/]Packages[\\/]sandbox\.\{[^}]+\}[\\/]AC$') {
+        $localData = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'AppData/Local'
+    }
+    $fallback = Join-Path $localData 'EFES/state/skill-budget.json'
     $stateDir = Join-Path $Root 'docs/memory/checkpoints/.state'
     $stateFile = Join-Path $stateDir 'skill-budget.json'
     $inGit = $false
@@ -60,7 +65,7 @@ if ([IO.File]::Exists($statePath)) {
     } catch { $lastCommitCount = $null }
 }
 
-if (-not $Force -and $null -ne $lastCommitCount -and ($commitCount - $lastCommitCount) -lt $EveryCommits) {
+if (-not $Force -and $null -ne $lastCommitCount -and $commitCount -ge $lastCommitCount -and ($commitCount - $lastCommitCount) -lt $EveryCommits) {
     return
 }
 
@@ -101,7 +106,7 @@ function Add-SkillDir([string] $Dir, [string] $SourceLabel, [switch] $SkipJuncti
 
 $homeDir = [Environment]::GetFolderPath('UserProfile')
 Add-SkillDir (Join-Path $root '.agents/skills') 'project:.agents'
-Add-SkillDir (Join-Path $homeDir '.agents/skills') 'global:.agents'
+Add-SkillDir (Join-Path $homeDir '.agents/skills') 'global:.agents' -SkipJunctions
 Add-SkillDir (Join-Path $homeDir '.gemini/config/skills') 'global:config' -SkipJunctions
 Add-SkillDir (Join-Path $homeDir '.gemini/antigravity/builtin/skills') 'builtin'
 

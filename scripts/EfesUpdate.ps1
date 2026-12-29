@@ -1,3 +1,12 @@
+function Get-EfesLocalAppData {
+    $localData = [Environment]::GetFolderPath('LocalApplicationData')
+    # Windows app containers redirect LocalApplicationData to a session-specific directory.
+    if ($env:OS -eq 'Windows_NT' -and $localData -match '[\\/]Packages[\\/]sandbox\.\{[^}]+\}[\\/]AC$') {
+        $localData = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'AppData/Local'
+    }
+    $localData
+}
+
 function Get-EfesLfHash([string] $Text) {
     $utf8 = [Text.UTF8Encoding]::new($false)
     $algorithm = [Security.Cryptography.SHA256]::Create()
@@ -236,7 +245,12 @@ function Resolve-EfesUpstream(
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
             if ($ExpectedCommit -or -not (Test-Path -LiteralPath $cachedTree)) {
-                [IO.Directory]::Move($extractDir, $cachedTree)
+                try {
+                    [IO.Directory]::Move($extractDir, $cachedTree)
+                } catch [IO.IOException] {
+                    if ($ExpectedCommit -or -not (Test-Path -LiteralPath (Join-Path $cachedTree 'efes-release.json') -PathType Leaf)) { throw }
+                    $fromCache = $true
+                }
             }
         } finally {
             if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -323,7 +337,7 @@ function Write-EfesJsonFile([string] $Destination, $Data) {
             [IO.File]::Move($temp, $Destination)
         }
     } finally {
-        [IO.File]::Delete($temp)
+        if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
     }
 }
 
@@ -513,11 +527,23 @@ function Get-EfesUpdatePlan(
                 $allSafe = $true
                 foreach ($p in $localFiles.Keys) {
                     $leaf = Split-Path -Leaf $p
+                    $prefix = ".agents/skills/$skillName/"
+                    $altPrefix = ".claude/skills/$skillName/"
+                    $suffix = if ($p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $p.Substring($prefix.Length) }
+                              elseif ($p.StartsWith($altPrefix, [StringComparison]::OrdinalIgnoreCase)) { $p.Substring($altPrefix.Length) }
+                              else { $leaf }
                     if ($localFiles[$p] -ceq $upFiles[$p]) { continue }
                     if ($leaf -ceq 'SKILL.md' -and ($KnownLegacyHashes[$skillName] -contains $localFiles[$p])) {
                         $anyKnown = $true
-                    } elseif ($KnownLegacyCompanionHashes.ContainsKey($skillName) -and $KnownLegacyCompanionHashes[$skillName].ContainsKey($leaf) -and ($KnownLegacyCompanionHashes[$skillName][$leaf] -contains $localFiles[$p])) {
-                        $anyKnown = $true
+                    } elseif ($KnownLegacyCompanionHashes.ContainsKey($skillName)) {
+                        $skillLegacy = $KnownLegacyCompanionHashes[$skillName]
+                        $companionHashes = if ($skillLegacy.ContainsKey($suffix)) { $skillLegacy[$suffix] } elseif ($skillLegacy.ContainsKey($leaf)) { $skillLegacy[$leaf] } else { $null }
+                        if ($companionHashes -and ($companionHashes -contains $localFiles[$p])) {
+                            $anyKnown = $true
+                        } else {
+                            $allSafe = $false
+                            break
+                        }
                     } else {
                         $allSafe = $false
                         break
@@ -724,13 +750,20 @@ function Test-EfesPostApplySmoke([string] $ProjectRoot, [string[]] $WrittenPaths
 }
 
 function Get-EfesRecoveryHash([string] $File) {
-    if ([IO.File]::Exists($File)) { return (Get-FileHash -LiteralPath $File -Algorithm SHA256 -ErrorAction Stop).Hash }
-    return ''
+    if (-not [IO.File]::Exists($File)) { return '' }
+    $stream = [IO.File]::OpenRead($File)
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try {
+        [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $stream.Dispose()
+        $algorithm.Dispose()
+    }
 }
 
 function Save-EfesRecovery($Tx,[string]$ProjectRoot) {
     if (-not $Tx.Backups.Count) { return }
-    $dir=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('EFES/recovery/'+[guid]::NewGuid().ToString('N'))
+    $dir=Join-Path (Get-EfesLocalAppData) ('EFES/recovery/'+[guid]::NewGuid().ToString('N'))
     $null=[IO.Directory]::CreateDirectory($dir)
     $items=foreach ($rel in @($Tx.Backups.Keys)+@($Tx.Added.ToArray())) {
         $file=$Tx.Backups[$rel]
@@ -744,6 +777,9 @@ function Save-EfesRecovery($Tx,[string]$ProjectRoot) {
         }
         [ordered]@{path=$rel;file=$file;before=$before;after=(Get-EfesRecoveryHash (Get-EfesProjectFilePath $ProjectRoot $rel))}
     }
-    Write-EfesJsonFile (Join-Path $dir 'recovery.json') ([ordered]@{schema=1;root=$ProjectRoot;items=@($items)})
+    [string[]]$createdDirs = @()
+    if ($null -ne $Tx.CreatedDirectories) { [string[]]$createdDirs = $Tx.CreatedDirectories.ToArray() }
+    [object[]]$itemArray = @($items)
+    Write-EfesJsonFile (Join-Path $dir 'recovery.json') ([ordered]@{schema=1;root=$ProjectRoot;createdDirectories=$createdDirs;items=$itemArray})
     $dir
 }

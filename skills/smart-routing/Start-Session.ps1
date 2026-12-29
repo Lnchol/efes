@@ -14,8 +14,10 @@ try {
         & $map -Path $root -Daily
     }
 } catch { Write-Warning 'Daily index unavailable. Search source directly.' }
-$cp = & (Join-Path $PSScriptRoot 'Checkpoint.ps1') -Path $root
-if ($null -ne $cp) { $cp | ConvertTo-Json -Depth 4 -Compress }
+try {
+    $cp = & (Join-Path $PSScriptRoot 'Checkpoint.ps1') -Path $root
+    if ($null -ne $cp) { $cp | ConvertTo-Json -Depth 4 -Compress }
+} catch { Write-Warning 'Checkpoint unavailable.' }
 $budgetScript = Join-Path $PSScriptRoot 'Check-SkillBudget.ps1'
 if ([IO.File]::Exists($budgetScript)) {
     try {

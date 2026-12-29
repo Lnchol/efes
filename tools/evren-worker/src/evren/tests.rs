@@ -509,6 +509,62 @@ fn unexpected_model_tools_or_billing_are_rejected() {
             lead.dispatch(&mut adapter, BOUNDARY, approval, NOW).err(),
             Some(expected)
         );
+        assert!(adapter.connection.is_none());
         assert_eq!(calls.get(), 1);
     }
+}
+
+#[test]
+fn invalid_response_variants_clear_connection() {
+    for response in [
+        Response {
+            finished: false,
+            ..reply()
+        },
+        Response {
+            text: "   ".into(),
+            ..reply()
+        },
+        Response {
+            text: "x".repeat(MAX_REPORT_BYTES + 1),
+            ..reply()
+        },
+    ] {
+        let calls = Cell::new(0);
+        let mut transport = Mock {
+            calls: &calls,
+            reply: Some(response),
+        };
+        let mut adapter = adapter(&mut transport);
+        assert_eq!(
+            adapter.summarize(job().brief).err(),
+            Some(Blocked::InvalidResponse)
+        );
+        assert!(adapter.connection.is_none());
+        assert_eq!(calls.get(), 1);
+    }
+}
+
+#[test]
+fn credit_underflow_is_blocked_and_clears_connection() {
+    let calls = Cell::new(0);
+    let mut response = reply();
+    response.usage.as_mut().unwrap().included_charge_units = 2;
+    let mut transport = Mock {
+        calls: &calls,
+        reply: Some(response),
+    };
+    let mut adapter = adapter(&mut transport);
+    adapter
+        .connection
+        .as_mut()
+        .unwrap()
+        .evidence
+        .included_credits_remaining = 1;
+    assert_eq!(
+        adapter.summarize(job().brief).err(),
+        Some(Blocked::Exhausted)
+    );
+    assert!(adapter.connection.is_none());
+    assert_eq!(calls.get(), 1);
 }
