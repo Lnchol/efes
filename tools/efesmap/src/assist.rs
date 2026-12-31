@@ -372,7 +372,13 @@ pub(super) fn run(
     let mut input = arg.unwrap_or_default();
     if input == "-" {
         input.clear();
-        std::io::stdin().take(65537).read_to_string(&mut input)?;
+        std::io::stdin().take(65542).read_to_string(&mut input)?;
+        if input.starts_with('\u{feff}') {
+            input.remove(0);
+        }
+        if input.len() > 65538 {
+            return Err("request too large".into());
+        }
         input.truncate(input.trim_end_matches(['\r', '\n']).len());
     }
     if input.len() > 65536 {

@@ -35,8 +35,11 @@ try {
     Push-Location -LiteralPath $root
     try { $null = & $exe daily } finally { Pop-Location }
     if (!((& $query -Path $root -Query 'another') -match 'Partial results')) { throw 'Missing truncation notice.' }
-    $saved = & $query -Path $root -Operation remember -Query '{"id":"local","kind":"decision","note":"Use integer sums","files":["src.rs"]}'
+    $note = 'Use integer sums ' + [char]0x03B1 + [char]0x011F
+    $record = @{id='local';kind='decision';note=$note;files=@('src.rs')} | ConvertTo-Json -Compress
+    $saved = & $query -Path $root -Operation remember -Query $record
     if ($saved.records -ne 1) { throw 'Save failed.' }
+    if ((& $query -Path $root -Operation recall -Query 'sum').active[0].note -cne $note) { throw 'UTF-8 transport failed.' }
     $report = & $query -Path $root -Operation advise -Query '{"diff":true,"reads":["src.rs"]}'
     if ($report.tests -notcontains 'test_sum.rs' -or $report.evidence_ids -notcontains 'local' -or $report.duplicates -ne 1) { throw 'Diff or evidence failure.' }
     & git -C $root checkout -qb alternate

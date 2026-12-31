@@ -28,6 +28,33 @@ impl Drop for Fixture {
     }
 }
 #[test]
+fn windows_stdin_accepts_utf8_preamble() {
+    use std::{io::Write, process::Stdio};
+    let f = Fixture::new("preamble");
+    f.put("entry.rs", "fn start() {}");
+    f.run(&["index"]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_efesmap"))
+        .current_dir(f.0.join("src"))
+        .env("EFESMAP_HOME", f.0.join("cache"))
+        .args(["advise", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"\xef\xbb\xbf{\"files\":[\"entry.rs\"]}\r\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["selected"][0],
+        "entry.rs"
+    );
+}
+#[test]
 fn cache_is_never_an_input() {
     let f = Fixture::new("cache-boundary");
     f.put("api.rs", "fn run() {}");

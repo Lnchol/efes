@@ -54,6 +54,8 @@ Index schema 3 checks same-day drift, suppresses stale ignore results, excludes 
 
 Both Windows shells passed the full local starter suite with efesmap and the global install checks. Rust release tests passed (16 efesmap tests plus the separately run 10k benchmark). Both crates passed Clippy. EVREN passed 13 local tests and remains disabled. The benchmark reporting harness passed. No live agent performance claim.
 
+Hosted run 52990904541 rejected advice JSON on Windows PowerShell. The wrapper now sends explicit UTF-8 bytes and decodes redirected output with UTF-8. Added legacy code-page roundtrip coverage and a Rust UTF-8 preamble test. Local release tests, Clippy and both shell wrappers passed.
+
 ## Other pending work
 
 Keep the EVREN provider adapter disabled. The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.

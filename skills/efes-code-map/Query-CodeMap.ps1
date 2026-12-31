@@ -53,12 +53,35 @@ Push-Location -LiteralPath $root -ErrorAction Stop
 try {
     if ($Operation) {
         if (![IO.File]::Exists($exe)) { throw 'Install the current trusted efesmap binary first.' }
-        $OutputEncoding = [Text.UTF8Encoding]::new($false)
-        $payload = $Query | & $exe $Operation -
-        $code = $LASTEXITCODE
-        $global:LASTEXITCODE = 0
-        if ($code -ne 0) { throw 'Evidence operation failed. Check the binary version, index and input.' }
-        return ($payload -join "`n") | ConvertFrom-Json
+        # Windows PowerShell native pipes inherit the console code page on some runners.
+        $utf8 = [Text.UTF8Encoding]::new($false, $true)
+        $bytes = $utf8.GetBytes($Query)
+        if ($bytes.Length -gt 65536) { throw 'Evidence input exceeds 64 KiB.' }
+        $info = [Diagnostics.ProcessStartInfo]::new()
+        $info.FileName = $exe
+        $info.WorkingDirectory = $root
+        $info.Arguments = "$Operation -"
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardInput = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $info.StandardOutputEncoding = $utf8
+        $info.StandardErrorEncoding = $utf8
+        $child = [Diagnostics.Process]::Start($info)
+        try {
+            $stdout = $child.StandardOutput.ReadToEndAsync()
+            $stderr = $child.StandardError.ReadToEndAsync()
+            try { $child.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length) }
+            finally { $child.StandardInput.Close() }
+            $child.WaitForExit()
+            if ($child.ExitCode -ne 0) {
+                $message = 'Check the binary version, index and input.'
+                try { $message = ($stderr.Result | ConvertFrom-Json -ErrorAction Stop).error } catch {}
+                throw "Evidence operation failed. $message"
+            }
+            return $stdout.Result | ConvertFrom-Json
+        } finally { $child.Dispose() }
     }
     if ([IO.File]::Exists($exe)) {
         $raw = $null
