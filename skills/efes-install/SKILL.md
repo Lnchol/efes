@@ -39,6 +39,7 @@ Run the installer in preview mode using literal values for `$project` and `$goal
 ```powershell
 $setup = Join-Path $efes 'scripts/Apply-Efes.ps1'
 $preview = & $setup -Path $project -Goal $goal -DryRun
+$preview.FilePlan | Format-Table Path, Action, Before, After
 $preview | Format-List Status, Error, Conflicts
 $preview.UpdatePlan.Items | Format-Table Id, State, Action
 $preview.ConflictDetails | Format-Table Path, Kind, Reason, RecommendedAction
@@ -62,13 +63,18 @@ Wait for the user's choice before running apply when conflicts exist.
 1. Run `Apply-Efes.ps1` with the chosen options:
 
    ```powershell
-   $result = & $setup -Path $project -Goal $goal -ResolveConflicts $mode
-   $result | Format-List Status, Error, Conflicts
+   if (!$mode) { $mode = 'Preserve' }
+   $choices = @{ Path = $project; Goal = $goal; ResolveConflicts = $mode }
+   $final = & $setup @choices -DryRun
+   if ($final.Status -ne 'planned' -or !$final.PlanHash) { throw 'Review the failed preview.' }
+   $final.FilePlan | Format-Table Path, Action, Before, After
+   $result = & $setup @choices -ExpectedPlan $final.PlanHash
+   $result | Format-List Status, Readiness, Error, Conflicts
    Test-Path -LiteralPath (Join-Path $project 'docs/efes/manifest.json')
    ```
 
-   Include `-ExcludeComponents` if the user chose to skip components.
-2. Verify `$result.Status -eq 'ok'` and `docs/efes/manifest.json` exists.
+   Include chosen exclusions and per-component resolutions in `$choices` before the final preview. Review replacements and deletions before applying. Standard installs two skills per layout. Preserve previously selected profiles.
+2. Verify `$result.Status -eq 'ok'` and `docs/efes/manifest.json` exists. Report degraded installs and unverified client discovery separately.
 3. If `$result.Transaction.Backup` is non-empty, report the backup path and the exact undo command:
 
    ```powershell

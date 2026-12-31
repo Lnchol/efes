@@ -4,10 +4,16 @@ param(
     [string] $Goal,
     [ValidateSet('AGENTS.md', 'CLAUDE.md', 'GEMINI.md')][string[]] $AdoptRules = @(),
     [ValidateSet('Preserve', 'Merge', 'Overwrite')][string] $ResolveConflicts = 'Preserve',
+    [ValidateSet('Standard','Minimal','Advanced','Product','Research','Legacy','Full')][string] $Profile,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string] $ExpectedPlan,
+    [hashtable] $Resolution = @{},
+    [string[]] $IncludeComponents = @(),
     [ValidateSet('commercial_product', 'external_user_product', 'personal_internal', 'unknown')][string] $ProjectIntent = 'unknown',
     [switch] $DisableFounder,
     [ValidateSet('Apply', 'Check', 'Plan')][string] $Mode = 'Apply',
     [switch] $DryRun,
+    [switch] $PruneExcluded,
+    [switch] $Uninstall,
     [switch] $CheckUpstream,
     [ValidateSet('stable', 'main')][string] $Channel,
     [string] $Ref,
@@ -214,6 +220,8 @@ if ($upstream.PinVerified) {
 }
 
 $knownLegacyAgentsHashes = @(
+    'FFBC95CCEA03B90C7EB16063A6E6FF1BC82D0BF7D961973CB97FE57A3CEC1F1C',
+    '869DBBFD92E86996D73475FB42A4BC2F194F757EBF81855E8458D41FB3D2EE4C',
         '5B15EAC5F4C120A8669837723556892827B284EA511E7A611AA7143612C05728',
     '3FF595824A338C5599D23BCD65B63CF468A2FB29B12B4FB181A742FAF6C67FE3',
     'E403FCDE944D4A6F047364F0003779D91378CBBB397FD536A0592BEFD92BC15D',
@@ -311,7 +319,19 @@ $agentsWithoutQuery = if ($queryRule) { $agentsTemplate.Replace($queryRule, '').
 $existingManifest = Read-EfesHostManifest $root
 $codexProfile = $Bootstrap -or $existingManifest.profile.wiring -eq 'codex-v1'
 $requestedExclusions = @((@($existingManifest.profile.excludedComponents) + @($ExcludeComponents)) |
-    Where-Object { $_ } | Sort-Object -Unique)
+    Where-Object { $_ -and $_ -notin $IncludeComponents } | Sort-Object -Unique)
+if ($IncludeComponents | Where-Object { $_ -in $ExcludeComponents }) { throw 'A component cannot be included and excluded.' }
+$validIds = @($skills | ForEach-Object { "skill:$($_.Name)" }) + @('instructions:AGENTS.md','instructions:CLAUDE.md','instructions:GEMINI.md')
+foreach ($id in @($Resolution.Keys) + $IncludeComponents) {
+    if ($id -notin $validIds) { throw "Unknown component: $id" }
+    if ($Resolution.ContainsKey($id) -and $Resolution[$id] -notin @('Merge','Overwrite','Preserve')) { throw "Invalid resolution for $id" }
+}
+if ($codexProfile -and ($Profile -or $IncludeComponents)) { throw 'Pinned bootstrap uses its own profile.' }
+if (!$Profile) {
+    $Profile = if ($existingManifest.profile.installProfile) { $existingManifest.profile.installProfile }
+        elseif ($existingManifest -or $codexProfile) { 'Full' } else { 'Standard' }
+}
+$explicitSkills = @((@($existingManifest.profile.includedComponents) + $IncludeComponents) | Where-Object { $_ -and $_ -notin $requestedExclusions } | Sort-Object -Unique)
 $policyExclusions = @()
 $installedAgents = $agentsTemplate
 $profilePath = 'docs/memory/project.json'
@@ -366,7 +386,38 @@ if ($codexProfile) {
 } elseif ($PSBoundParameters.ContainsKey('EnableEfesMap')) {
     throw 'Select -EnableEfesMap through the approved v1 bootstrap or an existing v1 installation.'
 }
+
+if (!$codexProfile -and $Profile -ne 'Full') {
+    $enabled = @('smart-routing','efes-code-map')
+    switch ($Profile) {
+        Minimal { $enabled = @() }
+        Legacy { $enabled = @('smart-routing','starter-check') }
+        Research { $enabled += @('wrap-session','verification-before-completion') }
+        Advanced { $enabled += @('systematic-debugging','test-driven-development','verification-before-completion','starter-check') }
+        Product { $enabled += @('design-chief','frontend-design','founder','webapp-testing') }
+        Standard {}
+        default { throw 'Invalid stored installation profile.' }
+    }
+    $policyExclusions = @(foreach ($s in $skills) {
+        if ($s.Name -notin $enabled -and "skill:$($s.Name)" -notin $explicitSkills) { "skill:$($s.Name)" }
+    })
+}
 $effectiveExclusions = @($requestedExclusions + $policyExclusions | Sort-Object -Unique)
+if (!$codexProfile) {
+    $lines = @('# Project instructions', 'Read docs/memory/context.md and docs/memory/progress.md on resume. Verify assumptions against current source. Record decisions and next steps in docs/memory/.')
+    if ('skill:smart-routing' -notin $effectiveExclusions) {
+        $lines += 'At the start of a fresh session run & ''.agents/skills/smart-routing/Start-Session.ps1'' when available. Verify stale checkpoints. Use smart-routing when relevant.'
+    }
+    $lines += 'Follow existing project language, tooling and test conventions. Preserve custom rules and local edits. Never store secrets. Commit or publish only when asked.'
+    $lines += 'Use available skills only. Check docs/efes/manifest.json for excludedComponents and policyExcludedComponents. Skip excluded skills. The main agent decides whether permitted delegation helps.'
+    $agentsWithoutQuery = ($lines -join "`n`n") + "`n"
+    if ('skill:efes-code-map' -notin $effectiveExclusions -and $queryRule) { $lines += $queryRule }
+    if ($Profile -ne 'Full' -or 'skill:smart-routing' -in $effectiveExclusions) {
+        $installedAgents = ($lines -join "`n`n") + "`n"
+    } else {
+        $agentsWithoutQuery = $agentsTemplate.Replace($queryRule, '').TrimEnd() + "`n"
+    }
+}
 $catalog = Get-EfesUpstreamCatalog -SourceRoot $contentSource -Skills $skills -AgentsTemplate $installedAgents
 $plan = Get-EfesUpdatePlan -ProjectRoot $root -Upstream $upstream -Catalog $catalog `
     -ExcludeComponents $effectiveExclusions -AllowBreaking:$AllowBreaking `
@@ -386,10 +437,18 @@ $planById = @{}
 foreach ($item in $plan.Items) { $planById[$item.Id] = $item }
 $excludedSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($e in $plan.ExcludedComponents) { $null = $excludedSet.Add($e) }
-if ($codexProfile) {
+if (($PruneExcluded -or $Uninstall) -and (!$existingManifest -or $codexProfile)) {
+    throw 'Removal requires a portable installation receipt.'
+}
+if (($PruneExcluded -or $Uninstall) -and $effectiveMode -eq 'Apply' -and !$ExpectedPlan) {
+    throw 'Preview removal with -DryRun first and supply -ExpectedPlan.'
+}
+if ($plan.Compatible -and !$Uninstall) {
     foreach ($item in $plan.Items) {
         if ($item.State -eq 'excluded') {
             foreach ($path in $item.PresentPaths) {
+                if ($PruneExcluded -and $item.Id -like 'skill:*' -and $path -in $existingManifest.createdFiles -and
+                    $existingManifest.components.($item.Id).files.$path -ceq (Get-EfesFileLfHash (Get-EfesProjectFilePath $root $path))) { continue }
                 Add-EfesConflict $path $item.Id 'excluded_present' `
                     'Excluded component still has files on disk.' `
                     'Remove excluded files manually or remove the exclusion via manifest/flags.' `
@@ -399,114 +458,6 @@ if ($codexProfile) {
     }
 }
 
-function Add-EfesNonCatalogConflictChecks([switch] $PreviewOnly) {
-    $checkedPaths = @(
-        @{ Path = 'docs/memory/context.md'; Id = 'file:docs/memory/context.md'; Directory = $false }
-        @{ Path = 'docs/memory/progress.md'; Id = 'file:docs/memory/progress.md'; Directory = $false }
-        @{ Path = 'docs/memory/decisions.md'; Id = 'file:docs/memory/decisions.md'; Directory = $false }
-        @{ Path = 'docs/efes/ponytail-LICENSE.txt'; Id = 'file:docs/efes/ponytail-LICENSE.txt'; Directory = $false }
-        @{ Path = 'docs/efes/superpowers-LICENSE.txt'; Id = 'file:docs/efes/superpowers-LICENSE.txt'; Directory = $false }
-        @{ Path = 'docs/efes/manifest.json'; Id = 'file:docs/efes/manifest.json'; Directory = $false }
-    )
-    foreach ($entry in $checkedPaths) {
-        $rel = $entry.Path
-        $parts = $rel.Split('/')
-        $parentDeleted = $false
-        for ($i = 0; $i -lt $parts.Length; $i++) {
-            $prefix = ($parts[0..$i] -join '/')
-            if ($deleted -contains $prefix) { $parentDeleted = $true; break }
-        }
-        if ($parentDeleted) {
-            Add-EfesConflict $rel $entry.Id 'tracked_deletion' "Tracked path '$rel' is deleted in Git." `
-                'Restore or commit the tracked deletion before retrying.' @('Manual') -SkipSummary:(-not $PreviewOnly)
-            continue
-        }
-        try {
-            $null = Get-EfesProjectFilePath $root $rel
-        } catch {
-            Add-EfesConflict $rel $entry.Id 'incompatible_path' $_.Exception.Message `
-                'Replace the symlink or incompatible path with a regular file.' @('Manual') -SkipSummary:(-not $PreviewOnly)
-        }
-    }
-
-    if (-not $codexProfile) {
-        if ($deleted -contains 'docs' -or $deleted -contains 'docs/memory' -or $deleted -contains $profilePath) {
-            Add-EfesConflict $profilePath "file:$profilePath" 'tracked_deletion' "Tracked path '$profilePath' is deleted in Git." `
-                'Restore or commit the tracked deletion before retrying.' @('Manual') -SkipSummary:(-not $PreviewOnly)
-        } else {
-            try {
-                $pf = Get-EfesProjectFilePath $root $profilePath
-                if ([IO.File]::Exists($pf)) {
-                    $null = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($pf))
-                }
-            } catch {
-                $pKind = if ($_.Exception.Message -match 'Incompatible path|Invalid project path') { 'incompatible_path' } else { 'invalid_json' }
-                $pAction = if ($pKind -eq 'invalid_json') { 'Repair or remove invalid JSON in docs/memory/project.json and re-run.' }
-                           else { 'Replace the symlink or incompatible path with a regular file.' }
-                Add-EfesConflict $profilePath "file:$profilePath" $pKind $_.Exception.Message $pAction @('Manual') -SkipSummary:(-not $PreviewOnly)
-            }
-        }
-    }
-
-    if ($deleted -contains '.gitignore') {
-        Add-EfesConflict '.gitignore' 'file:.gitignore' 'tracked_deletion' "Tracked path '.gitignore' is deleted in Git." `
-            'Restore or commit the tracked deletion before retrying.' @('Manual') -SkipSummary:(-not $PreviewOnly)
-    } else {
-        try {
-            $giPath = Get-EfesProjectFilePath $root '.gitignore'
-            if ([IO.File]::Exists($giPath)) {
-                $giText = $utf8.GetString([IO.File]::ReadAllBytes($giPath))
-                if ($PreviewOnly) {
-                    $giMissing = @(Get-EfesMissingGitIgnoreEntries $giText)
-                    $giAttrs = [IO.File]::GetAttributes($giPath)
-                    if ($giMissing.Count -gt 0 -and ($giAttrs -band [IO.FileAttributes]::ReadOnly)) {
-                        Add-EfesConflict '.gitignore' 'file:.gitignore' 'incompatible_path' '.gitignore is read-only and cannot be updated.' `
-                            'Make .gitignore writable or add /docs/memory/checkpoints/, /.efesmap/, and /.efes-update-*/ manually.' @('Manual') -SkipSummary:(-not $PreviewOnly)
-                    }
-                }
-            }
-        } catch {
-            Add-EfesConflict '.gitignore' 'file:.gitignore' 'incompatible_path' $_.Exception.Message `
-                'Ensure .gitignore is a regular readable/writable UTF-8 file (not a symlink or directory).' @('Manual') -SkipSummary:(-not $PreviewOnly)
-        }
-    }
-
-    if ($PreviewOnly) {
-        $geminiItem = Get-Item -LiteralPath (Join-Path $root 'GEMINI.md') -Force -ErrorAction SilentlyContinue
-        if ($deleted -contains 'GEMINI.md') {
-            Add-EfesConflict 'GEMINI.md' 'instructions:GEMINI.md' 'tracked_deletion' "Tracked path 'GEMINI.md' is deleted in Git." `
-                'Restore or commit the tracked deletion before retrying.' @('Manual') -SkipSummary
-        } elseif ($geminiItem) {
-            if ($geminiItem.PSIsContainer -or ($geminiItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                Add-EfesConflict 'GEMINI.md' 'instructions:GEMINI.md' 'incompatible_path' "Incompatible path: $($geminiItem.FullName)" `
-                    'Replace the symlink or directory with a regular file.' @('Manual') -SkipSummary
-            } else {
-                $sharedAgents = Get-Item -LiteralPath (Join-Path $root 'AGENTS.md') -Force -ErrorAction SilentlyContinue
-                $agentsBlocked = ($deleted -contains 'AGENTS.md') -or $excludedSet.Contains('instructions:AGENTS.md') -or
-                    ($sharedAgents -and ($sharedAgents.PSIsContainer -or ($sharedAgents.Attributes -band [IO.FileAttributes]::ReparsePoint)))
-                if ($agentsBlocked) {
-                    Add-EfesConflict 'GEMINI.md' 'instructions:GEMINI.md' 'missing_dependency' 'AGENTS.md is unavailable for GEMINI.md pointer adoption.' `
-                        'Restore or enable AGENTS.md first.' @('Manual') -SkipSummary
-                } else {
-                    try {
-                        $gText = $utf8.GetString([IO.File]::ReadAllBytes($geminiItem.FullName))
-                        $gTrimmed = $gText.Trim().TrimStart([char] 0xFEFF)
-                        $gAdopted = $gTrimmed -cmatch '(?m)^(?:@(?:\./)?AGENTS\.md|Read and follow \[AGENTS\.md\]\(\./AGENTS\.md\)\.)[ \t]*\r?$'
-                        if (-not $gAdopted -and $ResolveConflicts -eq 'Preserve' -and ($AdoptRules -notcontains 'GEMINI.md' -or $gText -match '(?i)\bAGENTS\.md\b|\befesmap\b')) {
-                            Add-EfesConflict 'GEMINI.md' 'instructions:GEMINI.md' 'existing_custom_rules' `
-                                'Pre-existing GEMINI.md does not reference AGENTS.md.' `
-                                'Run with -ResolveConflicts Merge to append the AGENTS.md pointer while preserving existing text.' `
-                                @('Merge', 'Preserve') -SkipSummary
-                        }
-                    } catch {
-                        Add-EfesConflict 'GEMINI.md' 'instructions:GEMINI.md' 'incompatible_path' $_.Exception.Message `
-                            'Ensure GEMINI.md is a readable UTF-8 file.' @('Manual') -SkipSummary
-                    }
-                }
-            }
-        }
-    }
-}
 
 function Add-EfesPlanConflictDetails {
     foreach ($item in $plan.Items) {
@@ -618,30 +569,7 @@ function Add-EfesPlanConflictDetails {
     }
 }
 
-if ($effectiveMode -in @('Check', 'Plan')) {
-    Add-EfesNonCatalogConflictChecks -PreviewOnly
-    Add-EfesPlanConflictDetails
-    $previewConflicts = if ($ResolveConflicts -eq 'Preserve') {
-        $planConflictIds = @($plan.Items | Where-Object { $_.State -in @('locally_modified', 'unknown', 'obsolete', 'incompatible') } | ForEach-Object Id)
-        @(@($conflicts.ToArray() + $planConflictIds) | Select-Object -Unique)
-    } else {
-        @(@($conflicts.ToArray() + @($conflictDetails | ForEach-Object { $_.Path })) | Select-Object -Unique)
-    }
-    return [pscustomobject]@{
-        Status = if ($plan.Compatible) { 'planned' } else { 'incompatible' }
-        Error = $plan.BlockedReason
-        Mode = $effectiveMode
-        Source = $sourceResult
-        UpdatePlan = $plan
-        Transaction = [pscustomobject]@{ Recovered = $recovery.Recovered; RolledBack = $false }
-        Added = @()
-        Updated = @()
-        Preserved = @($plan.Items | Where-Object { $_.State -in @('current', 'locally_modified', 'unknown', 'obsolete', 'excluded') } | ForEach-Object Id)
-        Conflicts = $previewConflicts
-        ConflictDetails = $conflictDetails.ToArray()
-        Map = $null
-    }
-}
+
 
 if (-not $plan.Compatible) {
     Add-EfesPlanConflictDetails
@@ -662,7 +590,58 @@ if (-not $plan.Compatible) {
 }
 
 $tx = $null
+$operations = [ordered]@{}
+$prune = [System.Collections.Generic.List[string]]::new()
 $writtenPaths = [System.Collections.Generic.List[string]]::new()
+
+function Get-BytesHash([byte[]] $Bytes) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Add-Operation([string] $Relative, [byte[]] $Bytes, [switch] $Delete) {
+    $full = Get-EfesProjectFilePath $root $Relative
+    $before = Get-EfesRecoveryHash $full
+    $after = if ($Delete) { '' } else { Get-BytesHash $Bytes }
+    if ($operations.Contains($Relative)) { throw "Repeated operation: $Relative" }
+    $action = if ($Delete) { 'delete' } elseif ($before) { 'replace' } else { 'create' }
+    $operations[$Relative] = [pscustomobject]@{
+        Data = $Bytes
+        Change = [pscustomobject]@{ Path = $Relative; Action = $action; Before = $before; After = $after }
+    }
+}
+
+function Assert-Original($Change) {
+    $full = Get-EfesProjectFilePath $root $Change.Path
+    $actual = Get-EfesRecoveryHash $full
+    if ($actual -cne $Change.Before) { throw "File changed during setup: $($Change.Path)" }
+}
+
+function Invoke-Operations {
+    foreach ($change in $filePlan) { Assert-Original $change }
+    Backup-EfesTxFile $tx $root @($filePlan | ForEach-Object Path)
+    foreach ($change in $filePlan) {
+        Assert-Original $change
+        $full = Get-EfesProjectFilePath $root $change.Path
+        if ($change.Action -eq 'delete') { [IO.File]::Delete($full); continue }
+        $dir = [IO.Path]::GetDirectoryName($full)
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $temp = Join-Path $dir ('.efes-' + [guid]::NewGuid().ToString('N'))
+        try {
+            [IO.File]::WriteAllBytes($temp, $operations[$change.Path].Data)
+            if ($change.Before) { [IO.File]::Replace($temp, $full, [NullString]::Value) }
+            else { [IO.File]::Move($temp, $full) }
+        } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+        $writtenPaths.Add($change.Path)
+    }
+    foreach ($relative in ($prune | Sort-Object Length -Descending)) {
+        $directory = Get-EfesProjectFilePath $root $relative -Directory
+        if ([IO.Directory]::Exists($directory) -and ![IO.Directory]::GetFileSystemEntries($directory).Length) {
+            [IO.Directory]::Delete($directory)
+        }
+    }
+}
 
 function Get-ProjectItem([string] $Relative) {
     Get-Item -LiteralPath (Join-Path $root $Relative) -Force -ErrorAction SilentlyContinue
@@ -707,15 +686,8 @@ function Add-ProjectFile([string] $Relative, [string] $Text) {
             'Replace the symlink or incompatible path with a regular file.' @('Manual')
         return
     }
-    Backup-EfesTxFile $tx $root $Relative
-    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
-    $stream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew)
-    try {
-        $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
-        $stream.Write($bytes, 0, $bytes.Length)
-    } finally { $stream.Dispose() }
+    Add-Operation $Relative ($utf8.GetBytes($Text))
     $added.Add($Relative)
-    $writtenPaths.Add($Relative)
 }
 
 function Merge-ProjectGitIgnore {
@@ -779,23 +751,13 @@ function Merge-ProjectGitIgnore {
 }
 
 function Update-ProjectText([string] $Destination, [string] $Before, [string] $After, [string] $Relative = $null) {
-    if ($Relative) { Backup-EfesTxFile $tx $root $Relative }
-    $temp = Join-Path (Split-Path -Parent $Destination) ('.efes-' + [Guid]::NewGuid().ToString('N'))
-    try {
-        [IO.File]::WriteAllText($temp, $After, $utf8)
-        Assert-RegularItem (Get-Item -LiteralPath $Destination -Force) $false
-        if ($utf8.GetString([IO.File]::ReadAllBytes($Destination)) -cne $Before) {
-            throw 'The file changed during setup.'
-        }
-        [IO.File]::Replace($temp, $Destination, [NullString]::Value)
-        if ($Relative) { $writtenPaths.Add($Relative) }
-    } finally {
-        if (Test-Path -LiteralPath $temp -PathType Leaf) { [IO.File]::Delete($temp) }
-    }
+    if ($utf8.GetString([IO.File]::ReadAllBytes($Destination)) -cne $Before) { throw 'The file changed during setup.' }
+    Add-Operation $Relative ($utf8.GetBytes($After))
 }
 
 function Set-ProjectInstructions([string] $Name) {
     $compId = "instructions:$Name"
+    if ($Resolution.ContainsKey($compId)) { $ResolveConflicts = $Resolution[$compId] }
     if ($excludedSet.Contains($compId)) { return }
     $item = Get-ProjectItem $Name
     if ($Name -eq 'AGENTS.md') {
@@ -806,7 +768,7 @@ function Set-ProjectInstructions([string] $Name) {
         if (-not $item -and ($deleted -notcontains $Name)) { return }
         $template = "# Efes repository instructions`n`nRead and follow [AGENTS.md](./AGENTS.md).`n"
         $shared = Get-ProjectItem 'AGENTS.md'
-        if (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        if (!$operations.Contains("AGENTS.md") -and (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
             Add-EfesConflict $Name $compId 'missing_dependency' 'AGENTS.md is missing or incompatible.' `
                 'Install or repair AGENTS.md first.' @('Manual')
             return
@@ -814,7 +776,7 @@ function Set-ProjectInstructions([string] $Name) {
     } else {
         $template = [IO.File]::ReadAllText((Join-Path $contentSource "templates/project/$Name"))
         $shared = Get-ProjectItem 'AGENTS.md'
-        if (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        if (!$operations.Contains("AGENTS.md") -and (-not $shared -or $shared.PSIsContainer -or ($shared.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
             Add-EfesConflict $Name $compId 'missing_dependency' 'AGENTS.md is missing or incompatible.' `
                 'Install or repair AGENTS.md first.' @('Manual')
             return
@@ -869,7 +831,12 @@ function Set-ProjectInstructions([string] $Name) {
             }
 
             $markerState = Get-EfesMarkerBlockState $before
-            if ($ResolveConflicts -eq 'Merge') {
+            $ownedBlock = $markerState.State -eq 'valid' -and $existingManifest.blockHash -and (Get-EfesLfHash $markerState.Inner) -ceq $existingManifest.blockHash
+            if ($existingManifest.blockHash -and !$ownedBlock -and $ResolveConflicts -eq 'Preserve') {
+                Add-EfesConflict $Name $compId 'modified_block' 'The managed block was edited or removed.' 'Review local edits before merging.' @('Manual','Merge','Preserve')
+                return
+            }
+            if ($ResolveConflicts -eq 'Merge' -or ($ownedBlock -and !$codexProfile)) {
                 $merged = Merge-EfesMarkerContent $before $next
                 if ($merged.Status -eq 'malformed') {
                     Add-EfesConflict $Name $compId 'existing_custom_rules' `
@@ -1046,34 +1013,8 @@ function Update-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] $Wr
     }
     if (-not $retired -and $fileAdds.Count -eq 0 -and $fileUpdates.Count -eq 0) { return $false }
     $Writing.Value = $true
-    Backup-EfesTxFile $tx $root @(($fileAdds + $fileUpdates) | ForEach-Object Relative)
-    if ($retired) {
-        Backup-EfesTxFile $tx $root $retired
-        foreach ($old in $retired) { [IO.File]::Delete((Get-EfesProjectFilePath $root $old)) }
-    }
-    foreach ($u in $fileAdds) {
-        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($u.Destination))
-        [IO.File]::Copy($u.Source, $u.Destination, $false)
-        $writtenPaths.Add($u.Relative)
-    }
-    foreach ($u in $fileUpdates) {
-        if ($u.IsBinary) {
-            $temp = Join-Path (Split-Path -Parent $u.Destination) ('.efes-' + [Guid]::NewGuid().ToString('N'))
-            try {
-                [IO.File]::Copy($u.Source, $temp, $true)
-                Assert-RegularItem (Get-Item -LiteralPath $u.Destination -Force) $false
-                $currentHash = Get-EfesFileLfHash $u.Destination -Exact
-                $expectedBeforeHash = Get-EfesRecoveryHash (Join-Path $tx.Dir $tx.Backups[$u.Relative])
-                if ($expectedBeforeHash -and $currentHash -cne $expectedBeforeHash) { throw 'The file changed during setup.' }
-                [IO.File]::Replace($temp, $u.Destination, [NullString]::Value)
-                $writtenPaths.Add($u.Relative)
-            } finally {
-                if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
-            }
-        } else {
-            Update-ProjectText $u.Destination $u.Before ([IO.File]::ReadAllText($u.Source)) $u.Relative
-        }
-    }
+    foreach ($old in $retired) { Add-Operation $old $null -Delete }
+    foreach ($u in ($fileAdds + $fileUpdates)) { Add-Operation $u.Relative ([IO.File]::ReadAllBytes($u.Source)) }
     if ($entry) { $updated.Add($Relative) } else { $added.Add($Relative) }
     return $true
 }
@@ -1119,50 +1060,20 @@ function Overwrite-EfesSkill($Skill, $Folder, [string] $Relative, $Files, [ref] 
         $preserved.Add($Relative)
         return
     }
-    $backupPaths = @($toDelete.ToArray()) + @($toReplace | ForEach-Object Relative) + @($toAdd | ForEach-Object Relative)
     $Writing.Value = $true
-    Backup-EfesTxFile $tx $root $backupPaths
-    foreach ($oldRel in $toDelete) {
-        $oldFull = Get-EfesProjectFilePath $root $oldRel
-        if ([IO.File]::Exists($oldFull)) { [IO.File]::Delete($oldFull) }
-    }
-    if ($toDelete.Count -gt 0) {
-        $candidateDirs = @($allEntries | Where-Object { $_.PSIsContainer } | Sort-Object { $_.FullName.Length } -Descending)
-        foreach ($dir in $candidateDirs) {
-            if ($dir.FullName -ceq $Folder.FullName) { continue }
-            if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            if (-not [IO.Directory]::Exists($dir.FullName)) { continue }
-            $hasEntries = $false
-            foreach ($subEntry in [IO.Directory]::EnumerateFileSystemEntries($dir.FullName)) {
-                $hasEntries = $true
-                break
-            }
-            if (-not $hasEntries) {
-                [IO.Directory]::Delete($dir.FullName)
-            }
+    foreach ($old in $toDelete) { Add-Operation $old $null -Delete }
+    if ($toDelete.Count) {
+        foreach ($dir in $allEntries) {
+            if ($dir.PSIsContainer) { $prune.Add($dir.FullName.Substring($root.TrimEnd('\','/').Length + 1).Replace('\','/')) }
         }
     }
-    foreach ($addItem in $toAdd) {
-        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($addItem.Destination))
-        [IO.File]::Copy($addItem.Source, $addItem.Destination, $false)
-        $writtenPaths.Add($addItem.Relative)
-    }
-    foreach ($repItem in $toReplace) {
-        $temp = Join-Path (Split-Path -Parent $repItem.Destination) ('.efes-' + [Guid]::NewGuid().ToString('N'))
-        try {
-            [IO.File]::Copy($repItem.Source, $temp, $true)
-            Assert-RegularItem (Get-Item -LiteralPath $repItem.Destination -Force) $false
-            [IO.File]::Replace($temp, $repItem.Destination, [NullString]::Value)
-            $writtenPaths.Add($repItem.Relative)
-        } finally {
-            if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
-        }
-    }
+    foreach ($u in (@($toAdd.ToArray()) + @($toReplace.ToArray()))) { Add-Operation $u.Relative ([IO.File]::ReadAllBytes($u.Source)) }
     $updated.Add($Relative)
 }
 
 function Add-ProjectSkill($Skill, [string] $Relative) {
     $compId = "skill:$($Skill.Name)"
+    if ($Resolution.ContainsKey($compId)) { $ResolveConflicts = $Resolution[$compId] }
     if ($excludedSet.Contains($compId)) { return }
     # A retired companion may still appear in Git until the upgrade is committed.
     $missingTracked = @($deleted -like "$Relative/*" | Where-Object { $catalog[$compId].Files.Contains($_) })
@@ -1202,22 +1113,10 @@ function Add-ProjectSkill($Skill, [string] $Relative) {
             return
         }
         $writing = $true
-        $paths = @(foreach ($file in $files) { "$Relative/" + $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/') })
-        Backup-EfesTxFile $tx $root $paths
-        $stage = Join-Path $tx.Dir ('skill-' + [Guid]::NewGuid().ToString('N'))
-        $null = [IO.Directory]::CreateDirectory($stage)
-        try {
-            foreach ($file in $files) {
-                $suffix = $file.FullName.Substring($Skill.FullName.Length + 1)
-                $target = Join-Path $stage $suffix
-                $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $target))
-                [IO.File]::Copy($file.FullName, $target, $false)
-            }
-            $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
-            [IO.Directory]::Move($stage, $destination)
-            $writtenPaths.AddRange([string[]]$paths)
-        } finally {
-            Remove-StagingFolder $stage
+        $writing = $true
+        foreach ($file in $files) {
+            $suffix = $file.FullName.Substring($Skill.FullName.Length + 1).Replace('\', '/')
+            Add-Operation "$Relative/$suffix" ([IO.File]::ReadAllBytes($file.FullName))
         }
         $added.Add($Relative)
     } catch {
@@ -1228,17 +1127,32 @@ function Add-ProjectSkill($Skill, [string] $Relative) {
     }
 }
 
-function Remove-StagingFolder([string] $Stage) {
-    $staged = Get-Item -LiteralPath $Stage -Force -ErrorAction SilentlyContinue
-    Assert-RegularItem $staged $true
-    if ($staged -and (Resolve-Path -LiteralPath $Stage).ProviderPath -eq $Stage) {
-        Remove-Item -LiteralPath $Stage -Recurse -Force
-    }
-}
 
-$tx = Start-EfesTransaction $root -CheckWriteAccess:$Bootstrap
 $txRolledBack = $false
 try {
+    if ($Uninstall -or $PruneExcluded) {
+        foreach ($id in $catalog.Keys) {
+            if (!$Uninstall -and (!$excludedSet.Contains($id) -or $id -notlike 'skill:*')) { continue }
+            foreach ($rel in $catalog[$id].Files.Keys) {
+                $full = Get-EfesProjectFilePath $root $rel
+                if (![IO.File]::Exists($full)) { continue }
+                $hash = $existingManifest.components.$id.files.$rel
+                if ($rel -in $existingManifest.createdFiles -and $hash -and (Get-EfesFileLfHash $full) -ceq $hash) {
+                    Add-Operation $rel $null -Delete
+                } elseif ($rel -eq 'AGENTS.md' -and $existingManifest.blockHash) {
+                    $body = $utf8.GetString([IO.File]::ReadAllBytes($full))
+                    $block = Get-EfesMarkerBlockState $body
+                    if ($block.State -eq 'valid' -and (Get-EfesLfHash $block.Inner) -ceq $existingManifest.blockHash) {
+                        $rest = $body -creplace '(?ms)^<!-- EFES:START -->[ \t]*\r?\n.*?\r?\n<!-- EFES:END -->[ \t]*\r?(\n|\z)', ''
+                        Update-ProjectText $full $body $rest $rel
+                    } else { $preserved.Add($rel) }
+                } else { $preserved.Add($rel) }
+            }
+        }
+    }
+    if ($Uninstall) {
+        Add-Operation 'docs/efes/manifest.json' $null -Delete
+    } else {
     if ([string]::IsNullOrWhiteSpace($Goal)) { $Goal = 'Confirm the project goal with the user.' }
     Add-ProjectFile 'docs/memory/context.md' "# Context`n`n$Goal`n"
     Add-ProjectFile 'docs/memory/progress.md' "# Progress`n`nSetup started.`n`nNext action: Choose the first useful step toward the goal.`n"
@@ -1276,8 +1190,14 @@ try {
         }
     }
 
-    $queryReady = @('.agents/skills/efes-code-map', '.claude/skills/efes-code-map') |
+    $queryReady = @('.agents/skills/efes-code-map') |
         Where-Object { $added.Contains($_) -or $updated.Contains($_) -or $preserved.Contains($_) }
+    if (!$codexProfile -and $Profile -ne 'Full' -and 'skill:smart-routing' -notin $effectiveExclusions -and
+        !($added.Contains('.agents/skills/smart-routing') -or $updated.Contains('.agents/skills/smart-routing') -or $preserved.Contains('.agents/skills/smart-routing'))) {
+        $installedAgents = $installedAgents -replace '(?m)^At the start of a fresh session.*\r?\n',''
+        $agentsWithoutQuery = $agentsWithoutQuery -replace '(?m)^At the start of a fresh session.*\r?\n',''
+        $catalog['instructions:AGENTS.md'].Files['AGENTS.md'] = Get-EfesLfHash $installedAgents
+    }
     foreach ($name in @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md')) {
         Set-ProjectInstructions $name
     }
@@ -1299,7 +1219,9 @@ try {
             }
         }
         $effectiveIntent = if ($projParsed -and $projParsed.intent) { [string]$projParsed.intent } else { $ProjectIntent }
-        $effectiveFounder = if ($projParsed -and $projParsed.founder) { $projParsed.founder.enabled } elseif ($DisableFounder) { $false }
+        $effectiveFounder = $null
+        if ($projParsed -and $projParsed.founder) { $effectiveFounder = $projParsed.founder.enabled }
+        elseif ($DisableFounder) { $effectiveFounder = $false }
     }
 
     $prevExclusions = if ($existingManifest -and $existingManifest.profile -and $existingManifest.profile.excludedComponents) {
@@ -1312,6 +1234,14 @@ try {
         excludedComponents = $requestedExclusions
     }
     $wiringChanged = $false
+    if (!$codexProfile) {
+        $receiptProfile.installProfile = $Profile
+        $receiptProfile.includedComponents = $explicitSkills
+        $receiptProfile.policyExcludedComponents = $policyExclusions
+        $wiringChanged = $existingManifest.profile.installProfile -ne $Profile -or
+            ($existingManifest.profile.includedComponents -join ',') -ne ($explicitSkills -join ',') -or
+            ($existingManifest.profile.policyExcludedComponents -join ',') -ne ($policyExclusions -join ',')
+    }
     if ($codexProfile) {
         $receiptProfile.wiring = 'codex-v1'
         $receiptProfile.efesmapEnabled = $efesmapEnabled
@@ -1320,7 +1250,7 @@ try {
             $existingManifest.profile.efesmapEnabled -cne $efesmapEnabled -or
             ($existingManifest.profile.policyExcludedComponents -join ',') -cne ($policyExclusions -join ',')
     }
-    $manifestNeedsWrite = ($null -eq $existingManifest) -or ($added.Count -gt 0) -or ($updated.Count -gt 0) -or
+    $manifestNeedsWrite = ($operations.Count -gt 0) -or ($null -eq $existingManifest) -or ($added.Count -gt 0) -or ($updated.Count -gt 0) -or
         ($prevExclusions -cne $currExclusions) -or $wiringChanged -or
         ($existingManifest.profile.projectIntent -cne $effectiveIntent) -or
         ($existingManifest.profile.founderEnabled -cne $effectiveFounder) -or
@@ -1355,6 +1285,13 @@ try {
             $allMatch = $true
             foreach ($p in $upFiles.Keys) {
                 try { $full = Get-EfesProjectFilePath $root $p $checkedDirectories } catch { $allMatch = $false; break }
+                if ($operations.Contains($p)) {
+                    $op = $operations[$p]
+                    if ($op.Change.After -ceq $upFiles[$p]) { continue }
+                    try { if ((Get-EfesLfHash ($utf8.GetString($op.Data))) -ceq $upFiles[$p]) { continue } } catch {}
+                    $allMatch = $false
+                    break
+                }
                 if (-not [IO.File]::Exists($full) -or ((Get-EfesFileLfHash $full) -cne $upFiles[$p])) {
                     $allMatch = $false
                     break
@@ -1383,19 +1320,65 @@ try {
             profile = $receiptProfile
             components = $newComps
         }
-        Backup-EfesTxFile $tx $root 'docs/efes/manifest.json'
-        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($manifestTarget))
-        Write-EfesJsonFile $manifestTarget $manifestObj
-        $writtenPaths.Add('docs/efes/manifest.json')
+        if (!$codexProfile) {
+            $created = @($existingManifest.createdFiles | Where-Object { $_ -and (!$operations.Contains($_) -or $operations[$_].Change.Action -ne 'delete') })
+            $created += @($operations.Values | Where-Object { $_.Change.Action -eq 'create' } | ForEach-Object { $_.Change.Path })
+            $manifestObj.createdFiles = @($created | Sort-Object -Unique)
+            $manifestObj.blockHash = $existingManifest.blockHash
+            if ($operations.Contains('AGENTS.md')) {
+                $block = Get-EfesMarkerBlockState ($utf8.GetString($operations['AGENTS.md'].Data))
+                $manifestObj.blockHash = if ($block.State -eq 'valid') { Get-EfesLfHash $block.Inner }
+            }
+        }
+        Add-Operation 'docs/efes/manifest.json' ($utf8.GetBytes(($manifestObj | ConvertTo-Json -Depth 8) + "`n"))
         }
     }
 
-    Test-EfesPostApplySmoke $root $writtenPaths.ToArray()
+    }
+    $filePlan = @($operations.Values | ForEach-Object Change | Sort-Object Path)
+    foreach ($item in $plan.Items) {
+        if ($Uninstall -or $item.State -eq 'excluded') {
+            if ($item.Paths | Where-Object { $operations.Contains($_) }) { $item.Action = 'remove' }
+            elseif ($Uninstall) { $item.Action = 'preserve' }
+            continue
+        }
+        $choice = if ($Resolution.ContainsKey($item.Id)) { $Resolution[$item.Id] } else { $ResolveConflicts }
+        $changed = @($item.Paths | Where-Object { $operations.Contains($_) })
+        if ($changed.Count -and $item.State -in @('unknown','locally_modified')) {
+            $item.Action = if ($choice -eq 'Overwrite') { 'overwrite' } elseif ($choice -eq 'Merge') { 'merge' } else { 'update' }
+            $item.Reason += ' See FilePlan for exact changes.'
+        } elseif (!$changed.Count -and $item.Id -like 'instructions:*' -and $preserved.Contains($item.Id.Substring(13))) {
+            $item.Action = 'noop'
+            $item.Reason = 'Existing rules already satisfy this instruction.'
+        }
+        if ($item.State -eq 'obsolete') { Add-EfesConflict $item.Id $item.Id 'obsolete' $item.Reason 'Review obsolete component.' @('Manual') }
+    }
+    $identity = [ordered]@{ root=$root; uninstall=[bool]$Uninstall; source=$sourceResult.Commit; files=$filePlan; prune=@($prune | Sort-Object); conflicts=$conflicts.ToArray() }
+    $planHash = Get-EfesLfHash ($identity | ConvertTo-Json -Depth 6 -Compress)
+    if ($ExpectedPlan -and $ExpectedPlan -ne $planHash) { throw 'Plan changed since preview. Review the new plan.' }
+    if ($effectiveMode -ne 'Apply') {
+        return [pscustomobject]@{
+            Status='planned'; Mode=$effectiveMode; Source=$sourceResult; UpdatePlan=$plan
+            Profile=$Profile; PlanHash=$planHash; FilePlan=$filePlan; PruneIfEmpty=$prune.ToArray(); Readiness='UNVERIFIED'
+            Transaction=[pscustomobject]@{ Recovered=$recovery.Recovered; RolledBack=$false }
+            Added=@(); Updated=@(); Preserved=$preserved.ToArray()
+            Conflicts=$conflicts.ToArray(); ConflictDetails=$conflictDetails.ToArray(); Map=$null
+        }
+    }
+    $tx = Start-EfesTransaction $root -CheckWriteAccess:$Bootstrap
+    $tx.ExpectedAfter = [ordered]@{}
+    foreach ($change in $filePlan) { $tx.ExpectedAfter[$change.Path] = $change.After }
+    if ($filePlan.Count) { Invoke-Operations }
+    foreach ($change in $filePlan) {
+        $full = Get-EfesProjectFilePath $root $change.Path
+        if ((Get-EfesRecoveryHash $full) -cne [string]$change.After) { throw "Verification failed for $($change.Path)" }
+    }
+    if (!$Uninstall) { Test-EfesPostApplySmoke $root $writtenPaths.ToArray() }
     $recoveryDir = Save-EfesRecovery $tx $root
     Complete-EfesTransaction $tx
 } catch {
     $txRolledBack = $true
-    Restore-EfesTransaction $tx $root
+    if ($tx) { Restore-EfesTransaction $tx $root }
     throw
 }
 
@@ -1403,6 +1386,11 @@ $state = if ($excludedSet.Contains('skill:efes-code-map')) { 'excluded' } else {
 $map = [pscustomobject]@{ Status = $state; NextAction = 'Use the local efesmap daily refresh when enabled.' }
 [pscustomobject]@{
     Status = 'ok'
+    Profile = $Profile
+    PlanHash = $planHash
+    FilePlan = $filePlan
+    PruneIfEmpty = $prune.ToArray()
+    Readiness = if ($conflicts.Count) { 'DEGRADED' } else { 'UNVERIFIED' }
     Mode = $effectiveMode
     Source = $sourceResult
     UpdatePlan = $plan

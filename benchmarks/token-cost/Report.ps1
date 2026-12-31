@@ -34,6 +34,7 @@ function Write-BenchmarkReport([string] $Root, $Schedule, $Rows, $Metadata) {
     $n = $stats.scheduledPerArm
     $lines.Add("- Correct patches were $($stats.baselinePassed)/$n baseline and $($stats.optimizedPassed)/$n optimized across the scheduled sessions, with $($stats.qualityRegressions) matched correctness regressions.")
     $lines.Add("- Total tokens (input including cached, plus output) were $(Format-BenchmarkMetric $stats.baselineTokens) baseline and $(Format-BenchmarkMetric $stats.optimizedTokens) optimized over $($stats.tokenPairs)/$n measurable pairs.")
+    $lines.Add("- Median savings on correct pairs with positive measurements were $(Format-BenchmarkMetric $stats.medianTokenSavings)% for tokens and $(Format-BenchmarkMetric $stats.medianTimeSavings)% for time. Complete sample meets both 20% and 15% targets and existing guardrails = $($stats.targetsMet).")
     if ($stats.tokenPairs -and $stats.baselineTokens -gt 0) {
         $delta = [math]::Round(100 * ($stats.optimizedTokens - $stats.baselineTokens) / $stats.baselineTokens, 2)
         $lines.Add("- Relative token change was $delta% (optimized minus baseline, divided by baseline).")

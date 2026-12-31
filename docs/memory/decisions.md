@@ -2,6 +2,7 @@
 
 > One short line per locked decision, newest on top, linking its ADR.
 
+- [ADR-0028](../architecture/adr/0028-local-evidence.md) keeps the shared transaction plan in PowerShell, defaults portable installs to two skills, and makes Rust evidence and routing advisory.
 - [ADR-0027](../architecture/adr/0027-efesmap.md) records efesmap and hybrid memory. Build the mapper before the broader audit. The main agent decides delegation.
 - [ADR-0026](../architecture/adr/0026-evren-worker.md) records the opt-in EVREN worker, scoped approval, and the provider evidence required before live use.
 - [ADR-0025](../architecture/adr/0025-project-skill-selection.md) keeps the optional shortlist in existing project context and gives Head Ants task-level selection through Smart Routing.

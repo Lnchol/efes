@@ -4,6 +4,8 @@
 
 Give Codex, Claude Code and Antigravity a shared set of project instructions, reusable skills and a handoff for the next session. EFES works in an empty folder or alongside an existing codebase.
 
+Fresh portable installations use **Standard** with `smart-routing` and `efes-code-map` in each native layout. Existing installations retain their profile. See [profiles, diagnostics and removal](./HOW-TO-USE.md#portable-profiles) and [local evidence and test selection](./docs/features/reliable-efes.md#working-with-evidence).
+
 [One-phrase setup](#one-phrase-agent-setup) · [Manual quick start](#quick-start) · [Agent instructions](./EFES.md) · [Update or troubleshoot](./HOW-TO-USE.md) · [Develop EFES](./docs/README.md)
 
 ## One-phrase agent setup
@@ -68,6 +70,7 @@ $project
 $preview = & $setup -Path $project -Goal $goal -DryRun
 $preview | Format-List Status, Error, Conflicts
 $preview.UpdatePlan.Items | Format-Table Id, State, Action
+$preview.FilePlan | Format-Table Path, Action, Before, After
 $preview.ConflictDetails | Format-Table Path, Kind, Reason, RecommendedAction
 ```
 
@@ -76,12 +79,13 @@ Continue when the status is `planned` and you understand the proposed changes. I
 ### 4. Apply and verify
 
 ```powershell
-$result = & $setup -Path $project -Goal $goal
-$result | Format-List Status, Error, Conflicts
+if ($preview.Status -ne 'planned' -or !$preview.PlanHash) { throw 'Review preview before applying.' }
+$result = & $setup -Path $project -Goal $goal -ExpectedPlan $preview.PlanHash
+$result | Format-List Status, Readiness, Error, Conflicts
 Test-Path -LiteralPath (Join-Path $project 'docs/efes/manifest.json')
 ```
 
-For existing projects with custom rules, pass `-ResolveConflicts Merge` to preserve your text and add the managed EFES block. Look for `ok`, an empty conflict list and `True`. Review the changes in your project. EFES records the installation in the manifest and puts the project goal in `docs/memory/context.md` when creating that file.
+For existing projects with custom rules, pass `-ResolveConflicts Merge` to **both** preview and apply. Review the final preview after changing options. Look for `ok`, an empty conflict list and `True`. EFES records the installation in the manifest and puts the project goal in `docs/memory/context.md` when creating that file. Client discovery stays unverified until tested in the client.
 
 ### 5. Start your first session
 

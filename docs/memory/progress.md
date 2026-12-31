@@ -38,6 +38,22 @@ Verified:
 - Rust fixes: `efesmap` now skips unreadable walk entries, retries Windows atomic renames, resolves enclosing symbol owners, preserves rank order when truncating search results, falls back when `EFESMAP_HOME=""`, and handles `.py`/`.ps1` `//` and cmdlet caller parsing; `evren-worker` adds a credit underflow check and clears connection state on invalid responses.
 - CI and docs: expanded `.github/workflows/ci.yml` to run `Test-EfesGlobalInstall.ps1` under both `pwsh` and `powershell` plus `cargo clippy` and `cargo test` for `efesmap` and `evren-worker`; fixed the broken ADR-0004 relative link in [project-interview.md](../process/project-interview.md).
 
+## 2026-12-31 - Starter logic review
+
+Local PowerShell fixtures at `b4ab77a` reproduced a misleading Overwrite preview (preserve followed by replacement), a conflict without details after Merge, 27 default skills per .agents layout despite the two-skill guidance, and a fresh smart-routing exclusion that left a mandatory startup command pointing to a missing file. No runtime changes. First proposed regression test compares preview actions with actual file changes for each resolution mode.
+
+## 2026-12-31 - Portable setup and local evidence
+
+Implemented [ADR-0028](../architecture/adr/0028-local-evidence.md). Preview and apply share an ordered set of byte changes. Optional approval hashes reject stale plans. Exclusion cleanup and uninstall require a reviewed hash. New interrupted transactions guard newer edits. Added seven profiles, component resolution, local doctor checks, typed checkpoint details, partial host budget estimates, Rust evidence and impact advice, bounded routing and paired benchmark medians.
+
+Local checks passed on PowerShell 7 and Windows PowerShell 5.1, including full starter and global installation suites. Reran Update and Safety after the interrupted recovery guard. Portable, recovery and advice fixtures passed on both shells. Standard wrote 28 files versus 248 for Full. Rust release tests, formatting and Clippy passed. The separate synthetic 10k run measured cold 1.44 s, query p95 19.2 ms, daily p95 18.0 ms and incremental 1.37 s. The token benchmark harness passed. No live savings claim, client rollout or publication. The existing live benchmark requires Python, which is outside this project's permitted workflow. Fresh client verification and real paired measurements remain open.
+
+## 2026-12-31 - efesmap freshness and search
+
+Index schema 3 checks same-day drift, suppresses stale ignore results, excludes its own cache, and invalidates notes whose dependencies left the index. Fixed exact file ranking, accurate result limits, Rust assignment parsing and Rust module references. The PowerShell wrapper reports truncated output. Rebuilt and verified the installed binary and local native copies against source, then exercised local query and Git advice. See [measurements and limitations](../features/efesmap.md#local-measurements).
+
+Both Windows shells passed the full local starter suite with efesmap and the global install checks. Rust release tests passed (16 efesmap tests plus the separately run 10k benchmark). Both crates passed Clippy. EVREN passed 13 local tests and remains disabled. The benchmark reporting harness passed. No live agent performance claim.
+
 ## Other pending work
 
 Keep the EVREN provider adapter disabled. The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.

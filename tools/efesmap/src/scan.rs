@@ -6,10 +6,22 @@ pub struct Entry {
     pub hash: String,
     pub symbols: Vec<(usize, String)>,
     pub links: Vec<(usize, String)>,
+    #[serde(default)]
+    pub calls: Option<Vec<String>>,
 }
 static DECL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(?:(?:pub(?:\(crate\))?|open|private|internal|public|protected|sealed|abstract|async|export|default|static|unsafe|suspend|final|inline|override|mutating|partial|virtual|consteval)\s+)*(?:fn|function|func|fun|class|type|trait|enum|struct|interface|record|namespace|object|protocol|mod|const|let|var|def)\s+(?:[\w,\[\] ]+\s*=\s*)?([\w$-]+)").unwrap()
+    Regex::new(r"(?i)^\s*(?:(?:pub(?:\(crate\))?|open|private|internal|public|protected|sealed|abstract|async|export|default|static|unsafe|suspend|final|inline|override|mutating|partial|virtual|consteval)\s+)*(?:fn|function|func|fun|class|type|trait|enum|struct|interface|record|namespace|object|protocol|mod|const|let|var|def)\s+(?:mut\s+|\([^)]*\)\s*)?([\w$-]+)").unwrap()
 });
+static MATLAB: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*function\s+(?:\[[^\]]+\]|\w+)\s*=\s*(\w+)").unwrap());
+fn declaration(ext: &str, line: &str) -> Option<String> {
+    if ext == "m"
+        && let Some(name) = capture(&MATLAB, line)
+    {
+        return Some(name);
+    }
+    capture(&DECL, line)
+}
 static TYPED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:[\w:<>,\[\]*&?]+\s+)+([\w:]+)\s*\(").unwrap());
 static KEY: LazyLock<Regex> = LazyLock::new(|| {
@@ -27,9 +39,16 @@ fn capture(r: &Regex, s: &str) -> Option<String> {
         .next()
         .map(|m| m.as_str().trim().chars().take(160).collect())
 }
+pub fn call_names(path: &str, text: &str) -> Vec<String> {
+    let mut names: Vec<_> = callers(path, text).into_iter().map(|(_, n, _)| n).collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
 pub fn parse(path: &str, hash: String, text: &str) -> Entry {
     let mut item = Entry {
         hash,
+        calls: Some(call_names(path, text)),
         ..Default::default()
     };
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -52,7 +71,7 @@ pub fn parse(path: &str, hash: String, text: &str) -> Entry {
         let name = if doc {
             capture(&KEY, l)
         } else {
-            capture(&DECL, l).or_else(|| {
+            declaration(&ext, l).or_else(|| {
                 if typed && !l.starts_with("return ") {
                     capture(&TYPED, l)
                 } else {
@@ -62,6 +81,19 @@ pub fn parse(path: &str, hash: String, text: &str) -> Entry {
         };
         if let Some(n) = name {
             item.symbols.push((i + 1, n));
+        }
+        if ext == "rs"
+            && let Some(import) = l.strip_prefix("pub ").unwrap_or(l).strip_prefix("use ")
+        {
+            for segment in import.split("::").take(16).skip(1) {
+                let part = segment.split([';', '{', ' ', ',']).next().unwrap_or("");
+                if !part.is_empty()
+                    && part.len() <= 128
+                    && part.chars().all(|c| c == '_' || c.is_alphanumeric())
+                {
+                    item.links.push((i + 1, part.to_string()));
+                }
+            }
         }
         for c in LINK.captures_iter(l).take(16) {
             let v = &c[1];
@@ -147,7 +179,7 @@ pub fn callers(path: &str, text: &str) -> Vec<(usize, String, Option<String>)> {
             &clean
         };
         let declaration = if FUNCTION.is_match(l) {
-            capture(&DECL, l)
+            declaration(&ext, l)
         } else if typed && !l.trim_start().starts_with("return ") {
             capture(&TYPED, l)
         } else {

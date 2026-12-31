@@ -12,8 +12,8 @@ The main agent (Head Ant) owns the response and decides whether delegation helps
 
 On the first prompt each local day, the session helper checks efesmap. Use `& '.agents/skills/efes-code-map/Query-CodeMap.ps1' -Query '<file or symbol>'` for unfamiliar code. Read known paths directly. Verify hits in source and fall back to targeted search on failure or stale results.
 
-Use Rust wherever feasible. Only use Python if essential for an approved Vercel-GitHub connection. Publish manually unless explicitly directed otherwise.
+Follow the project's language, tooling and test conventions. Publish manually unless explicitly directed otherwise.
 
-Limit skills, subagents and MCP metadata to 85% of host capacity (17,000/20,000 tokens). Keep only required skills locally (`efes-code-map`, `smart-routing`). Exclude global or unused skills in `docs/efes/manifest.json`. Remove duplicates and obsolete plugins. `Start-Session.ps1` runs `Check-SkillBudget.ps1` every 5 commits. Use `-Force` anytime.
+Prefer the Standard profile unless more skills are needed. Skip excluded components listed in `docs/efes/manifest.json`. Budget estimates cover only observed metadata. `Start-Session.ps1` checks every 5 commits.
 
 Preserve existing files and local changes. Keep secrets and generated outputs out of commits. Commit or push only when asked.

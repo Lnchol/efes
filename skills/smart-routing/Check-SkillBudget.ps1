@@ -1,10 +1,12 @@
 [CmdletBinding()]
 param(
     [string] $Path = '.',
+    [ValidateSet('Codex','Claude','Antigravity')][string] $Client = 'Codex',
     [ValidateRange(1, [int]::MaxValue)][int] $EveryCommits = 5,
     [ValidateRange(1, [int]::MaxValue)][int] $BudgetTokens = 20000,
     [ValidateRange(1, 100)][int] $MaxPercent = 85,
-    [switch] $Force
+    [switch] $Force,
+    [switch] $NoSave
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $Path).ProviderPath
@@ -15,9 +17,18 @@ function Get-SkillBudgetStatePath([string] $Root) {
     if ($env:OS -eq 'Windows_NT' -and $localData -match '[\\/]Packages[\\/]sandbox\.\{[^}]+\}[\\/]AC$') {
         $localData = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'AppData/Local'
     }
-    $fallback = Join-Path $localData 'EFES/state/skill-budget.json'
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $key = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Root))).Replace('-','') }
+    finally { $sha.Dispose() }
+    $fallback = Join-Path $localData "EFES/state/$key/skill-budget-$Client.json"
     $stateDir = Join-Path $Root 'docs/memory/checkpoints/.state'
-    $stateFile = Join-Path $stateDir 'skill-budget.json'
+    $stateFile = Join-Path $stateDir "skill-budget-$Client.json"
+    $current = $Root
+    foreach ($part in 'docs','memory','checkpoints','.state',"skill-budget-$Client.json") {
+        $current = Join-Path $current $part
+        $entry = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $fallback }
+    }
     $inGit = $false
     $node = [IO.DirectoryInfo]$Root
     while ($null -ne $node) {
@@ -31,7 +42,7 @@ function Get-SkillBudgetStatePath([string] $Root) {
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'SilentlyContinue'
     try {
-        & $git.Source -C $Root check-ignore -q -- 'docs/memory/checkpoints/.state/skill-budget.json' 2>$null
+        & $git.Source -C $Root check-ignore -q -- "docs/memory/checkpoints/.state/skill-budget-$Client.json" 2>$null
         if ($LASTEXITCODE -eq 0) { return $stateFile }
     } finally {
         $ErrorActionPreference = $prev
@@ -105,24 +116,27 @@ function Add-SkillDir([string] $Dir, [string] $SourceLabel, [switch] $SkipJuncti
 }
 
 $homeDir = [Environment]::GetFolderPath('UserProfile')
-Add-SkillDir (Join-Path $root '.agents/skills') 'project:.agents'
-Add-SkillDir (Join-Path $homeDir '.agents/skills') 'global:.agents' -SkipJunctions
-Add-SkillDir (Join-Path $homeDir '.gemini/config/skills') 'global:config' -SkipJunctions
-Add-SkillDir (Join-Path $homeDir '.gemini/antigravity/builtin/skills') 'builtin'
+$layout = if ($Client -eq 'Claude') { '.claude' } else { '.agents' }
+Add-SkillDir (Join-Path $root "$layout/skills") "project:$layout" -SkipJunctions
+Add-SkillDir (Join-Path $homeDir "$layout/skills") "global:$layout" -SkipJunctions
+if ($Client -eq 'Codex') { Add-SkillDir (Join-Path $homeDir '.codex/skills') 'global:.codex' -SkipJunctions }
 
 $obsoleteNames = @('netlify', 'graphify', 'efes-smart-routing')
 $obsoleteEnabled = [System.Collections.Generic.List[string]]::new()
 $pluginsLoaded = $false
 
-# 1. Try live Antigravity GetAllPlugins (fast, 2s timeout)
+if ($Client -eq 'Antigravity') {
+Add-SkillDir (Join-Path $homeDir '.gemini/config/skills') 'global:config' -SkipJunctions
+Add-SkillDir (Join-Path $homeDir '.gemini/antigravity/builtin/skills') 'builtin'
 $addr = if ($env:ANTIGRAVITY_LS_ADDRESS) { $env:ANTIGRAVITY_LS_ADDRESS } else { 'localhost:5387' }
 try {
+    if ($addr -notmatch '^(localhost|127\.0\.0\.1|\[::1\]):\d{1,5}$') { throw 'Use a local endpoint.' }
     $headers = @{}
     if ($env:ANTIGRAVITY_CSRF_TOKEN) { $headers['x-codeium-csrf-token'] = $env:ANTIGRAVITY_CSRF_TOKEN }
     $body = @{ workspaceUris = @() } | ConvertTo-Json -Compress
     $resp = Invoke-RestMethod -Method Post `
         -Uri "http://$addr/exa.language_server_pb.LanguageServerService/GetAllPlugins" `
-        -ContentType 'application/json' -Headers $headers -Body $body -TimeoutSec 2 -ErrorAction Stop
+        -ContentType 'application/json' -Headers $headers -Body $body -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop
     $pluginsLoaded = $true
     foreach ($pl in @($resp.plugins)) {
         if (-not $pl -or $pl.disabled) { continue }
@@ -165,14 +179,15 @@ if (-not $pluginsLoaded) {
     }
 }
 
+}
 $localBloat = [System.Collections.Generic.List[string]]::new()
 $manifestPath = Join-Path $root 'docs/efes/manifest.json'
 if ([IO.File]::Exists($manifestPath)) {
     try {
         $mf = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
-        if ($mf.components) {
+        if ($mf.components -and (!$mf.profile.installProfile -or $mf.profile.installProfile -eq 'Standard')) {
             foreach ($prop in $mf.components.PSObject.Properties) {
-                if ($prop.Name -like 'skill:*' -and $prop.Name -notin @('skill:efes-code-map', 'skill:smart-routing')) {
+                if ($prop.Name -like 'skill:*' -and $prop.Name -notin @('skill:efes-code-map', 'skill:smart-routing') -and $prop.Name -notin $mf.profile.includedComponents) {
                     $localBloat.Add($prop.Name)
                 }
             }
@@ -190,9 +205,10 @@ if ($obsoleteEnabled.Count -gt 0) { $issues.Add("OBSOLETE_PLUGINS:" + ($obsolete
 if ($duplicates.Count -gt 0) { $issues.Add("DUPLICATE_SKILLS:" + ($duplicates -join ',')) }
 if ($localBloat.Count -gt 0) { $issues.Add("LOCAL_EFES_BLOAT:" + ($localBloat -join ',')) }
 
-$status = if ($issues.Count -eq 0) { 'OK' } else { 'ACTION_REQUIRED' }
+$status = if ($issues.Count -eq 0) { 'UNKNOWN' } else { 'ACTION_REQUIRED' }
 $nextCheckAt = $commitCount + $EveryCommits
 
+if (!$NoSave) {
 try {
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($statePath))
     $stateObj = [ordered]@{
@@ -205,8 +221,13 @@ try {
     }
     [IO.File]::WriteAllText($statePath, ($stateObj | ConvertTo-Json -Compress) + "`n", [Text.UTF8Encoding]::new($false))
 } catch { }
+}
 
 [pscustomobject]@{
+    coverage = 'partial'
+    client = $Client
+    pluginInventory = $pluginsLoaded
+    missing = @('host tokenization','MCP','subagents','unobserved plugins')
     status = $status
     commitCount = $commitCount
     nextCheckAt = $nextCheckAt

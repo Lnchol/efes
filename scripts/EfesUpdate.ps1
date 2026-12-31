@@ -604,6 +604,7 @@ function Start-EfesTransaction([string] $ProjectRoot, [switch] $CheckWriteAccess
         JournalPath = Join-Path $dir 'journal.json'
         Added = [System.Collections.Generic.List[string]]::new()
         Backups = [ordered]@{}
+        ExpectedAfter = $null
         CreatedDirectories = [System.Collections.Generic.List[string]]::new()
         CheckWriteAccess = $CheckWriteAccess
     }
@@ -615,6 +616,7 @@ function Save-EfesTxJournal($Tx, [string] $Status) {
         status = $Status
         added = @($Tx.Added.ToArray())
         backups = $Tx.Backups
+        expectedAfter = $Tx.ExpectedAfter
         createdDirectories = @($Tx.CreatedDirectories.ToArray())
     }
     Write-EfesJsonFile $Tx.JournalPath $payload
@@ -661,6 +663,16 @@ function Restore-EfesTransaction($Tx, [string] $ProjectRoot) {
     foreach ($name in $backupMap.Values) {
         if ($name -cnotmatch '^b-[a-f0-9]{32}\.bak$' -or -not [IO.File]::Exists((Get-EfesProjectFilePath $Tx.Dir $name))) {
             throw "Update recovery backup is missing or invalid in '$($Tx.Dir)'."
+        }
+    }
+    if ($null -ne $Tx.ExpectedAfter) {
+        $expected = Get-EfesObjectMap $Tx.ExpectedAfter
+        foreach ($rel in $destinations.Keys) {
+            $current = Get-EfesRecoveryHash $destinations[$rel]
+            $original = if ($backupMap.ContainsKey($rel)) { Get-EfesRecoveryHash (Join-Path $Tx.Dir $backupMap[$rel]) } else { '' }
+            if (!$expected.ContainsKey($rel) -or ($current -cne $original -and $current -cne $expected[$rel])) {
+                throw "Recovery paused for a newer edit at $rel. Backups retained in $($Tx.Dir)."
+            }
         }
     }
     foreach ($rel in $backupMap.Keys) {
@@ -721,6 +733,7 @@ function Repair-EfesInterruptedUpdate([string] $ProjectRoot, [switch] $InspectOn
             JournalPath = $journalPath
             Added = [System.Collections.Generic.List[string]]::new([string[]]$j.added)
             Backups = $j.backups
+            ExpectedAfter = $j.expectedAfter
             CreatedDirectories = $createdDirectories
         }
         Restore-EfesTransaction $tx $ProjectRoot

@@ -140,7 +140,17 @@ function Get-BenchmarkSchedule($Tasks) {
     }
 }
 
+function Get-PairedMedian($Values) {
+    if (!$Values.Count) { return $null }
+    $sorted = @($Values | Sort-Object)
+    $mid = [int][math]::Floor($sorted.Count / 2)
+    if ($sorted.Count % 2) { return $sorted[$mid] }
+    ($sorted[$mid - 1] + $sorted[$mid]) / 2
+}
+
 function Get-BenchmarkSummary($Schedule, $Rows) {
+    $tokensSaved = @()
+    $timeSaved = @()
     $count = @($Schedule | Where-Object arm -eq 'baseline').Count
     $stats = [ordered]@{
         scheduledPerArm = $count; baselinePassed = 0; optimizedPassed = 0
@@ -188,6 +198,12 @@ function Get-BenchmarkSummary($Schedule, $Rows) {
             $stats.optimizedUncachedOutput += $rightTokens - $right.cached
         }
         if ($left.correct -eq $true -and $right.correct -eq $true) {
+            if ($leftTokens -gt 0 -and $rightTokens -gt 0) {
+                $tokensSaved += 100 * ($leftTokens - $rightTokens) / $leftTokens
+            }
+            if ($left.seconds -gt 0 -and $right.seconds -gt 0) {
+                $timeSaved += 100 * ($left.seconds - $right.seconds) / $left.seconds
+            }
             $stats.passingTokenPairs++
             $stats.passingBaselineTokens += $leftTokens
             $stats.passingOptimizedTokens += $rightTokens
@@ -197,6 +213,10 @@ function Get-BenchmarkSummary($Schedule, $Rows) {
         $stats.tokenPairs -eq $count -and $stats.qualityRegressions -eq 0 -and
         $stats.passingTokenPairs -gt 0 -and $stats.optimizedTokens -lt $stats.baselineTokens -and
         $stats.passingOptimizedTokens -lt $stats.passingBaselineTokens
+    $stats.medianTokenSavings = Get-PairedMedian $tokensSaved
+    $stats.medianTimeSavings = Get-PairedMedian $timeSaved
+    $stats.targetsMet = $stats.recommend -and $tokensSaved.Count -eq $count -and $timeSaved.Count -eq $count -and
+        $stats.medianTokenSavings -ge 20 -and $stats.medianTimeSavings -ge 15
     [pscustomobject] $stats
 }
 

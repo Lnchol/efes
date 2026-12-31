@@ -28,6 +28,117 @@ impl Drop for Fixture {
     }
 }
 #[test]
+fn cache_is_never_an_input() {
+    let f = Fixture::new("cache-boundary");
+    f.put("api.rs", "fn run() {}");
+    let home = f.0.join("src/cache");
+    let run = |cmd: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_efesmap"))
+            .current_dir(f.0.join("src"))
+            .env("EFESMAP_HOME", &home)
+            .arg(cmd)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    assert_eq!(run("index")["files"], 1);
+    assert_eq!(run("index")["files"], 1);
+    assert_eq!(run("daily")["mode"], "current");
+}
+#[test]
+fn stale_inputs_and_unread_files_do_not_count_as_verified_context() {
+    let f = Fixture::new("changed");
+    f.put("feature.rs", "fn before() {}");
+    f.run(&["index"]);
+    f.put("feature.rs", "fn after_change() {}");
+    let advice = f.run(&["advise", r#"{"files":["feature.rs"]}"#]);
+    assert_eq!(advice["broaden"], true);
+    assert_eq!(advice["stale"], true);
+    assert_eq!(advice["selected"], serde_json::json!([]));
+}
+#[test]
+fn same_day_refresh_tracks_changes_and_ignore_rules() {
+    let f = Fixture::new("freshness");
+    f.put("keep.rs", "fn original() {}");
+    f.run(&["index"]);
+    f.put("keep.rs", "fn edited() {}");
+    assert_eq!(f.run(&["status"])["current"], false);
+    assert_eq!(f.run(&["query", "edited"])["stale"], true);
+    assert_eq!(f.run(&["daily"])["parsed"], 1);
+    assert_eq!(f.run(&["query", "edited"])["results"][0]["owner"], "edited");
+    f.put("more.rs", "fn other() {}");
+    assert_eq!(f.run(&["daily"])["files"], 2);
+    f.run(&[
+        "remember",
+        r#"{"id":"local","kind":"decision","note":"Use other","files":["more.rs"]}"#,
+    ]);
+    f.put(".efesmapignore", "more.rs\n");
+    assert_eq!(f.run(&["query", "other"])["results"], serde_json::json!([]));
+    assert_eq!(f.run(&["daily"])["removed"], 1);
+    assert_eq!(f.run(&["recall"])["stale"][0], "local");
+    fs::remove_file(f.0.join("src/keep.rs")).unwrap();
+    assert_eq!(f.run(&["daily"])["files"], 0);
+}
+#[test]
+fn exact_boundaries_and_path_ranking() {
+    let f = Fixture::new("limits");
+    f.put("a.rs", &"fn target() {}\n".repeat(40));
+    for i in 0..50 {
+        f.put(&format!("a{i}target.rs"), "");
+    }
+    f.put("target.rs", "fn sample() {}");
+    f.run(&["index"]);
+    assert_eq!(
+        f.run(&["query", "target.rs"])["results"][0]["path"],
+        "target.rs"
+    );
+    assert_eq!(
+        f.run(&["text", "target"])["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        40
+    );
+    assert_eq!(f.run(&["text", "target"])["truncated"], false);
+    f.put("a.rs", &"fn unique() {}\n".repeat(40));
+    f.run(&["index"]);
+    assert_eq!(f.run(&["query", "unique"])["truncated"], false);
+    f.put("a.rs", &"fn unique() {}\n".repeat(41));
+    f.run(&["index"]);
+    assert_eq!(f.run(&["text", "unique"])["truncated"], true);
+}
+#[test]
+fn rust_bindings_and_file_impacts() {
+    let f = Fixture::new("rust-edges");
+    f.put(
+        "engine.rs",
+        "pub fn compute() {}\nfn execute() {\n let result = compute();\n}\n",
+    );
+    f.put(
+        "client.rs",
+        "use crate::engine::compute;\nfn caller() { compute(); }",
+    );
+    f.run(&["index"]);
+    assert_eq!(f.run(&["query", "result"])["results"][0]["line"], 3);
+    assert_eq!(
+        f.run(&["query", "compute"])["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["kind"] == "symbol")
+            .count(),
+        1
+    );
+    assert!(
+        f.run(&["impact", "engine.rs"])["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["path"] == "client.rs")
+    );
+}
+#[test]
 fn lifecycle() {
     let f = Fixture::new("index");
     for path in [".env", "ignored.rs", "secret.key", "credentials.json"] {
@@ -249,4 +360,70 @@ fn empty_efesmap_home_falls_back_to_local_appdata() {
         }),
         "leftover temp file in {entry:?}"
     );
+}
+
+#[test]
+fn evidence_and_advice() {
+    let f = Fixture::new("evidence");
+    f.put("calc.rs", "pub fn total() {}");
+    f.put("test_calc.rs", "fn check() { total(); }");
+    f.put("test_notes.md", "# total\n total()");
+    f.put("test_other.py", "def unrelated(): total()");
+    f.run(&["index"]);
+    let save = r#"{"id":"sum","kind":"failure","note":"Use integer arithmetic","files":["calc.rs"],"retry":"When input types change"}"#;
+    f.run(&["remember", save]);
+    assert_eq!(
+        f.run(&["recall", "integer"])["active"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let req = r#"{"files":["calc.rs","calc.rs"],"budget":100,"task":"review","delegation":true,"models":[{"name":"sol","effort":"low","cost":1},{"name":"astra","effort":"high","cost":0}]}"#;
+    let a = f.run(&["advise", req]);
+    assert_eq!(a["tests"][0], "test_calc.rs");
+    assert_eq!(a["tests"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        a["selected"],
+        serde_json::json!(["calc.rs", "test_calc.rs"])
+    );
+    assert_eq!(a["duplicates"], 1);
+    assert_eq!(a["route"]["name"], "sol");
+    f.put("calc.rs", "fn replaced() {}");
+    assert_eq!(f.run(&["recall"])["stale"][0], "sum");
+    let b = f.run(&["advise", r#"{"files":["calc.rs"],"budget":1}"#]);
+    assert_eq!(b["broaden"], true);
+    assert_eq!(b["route"], "main");
+    assert!(b["selected"].as_array().unwrap().is_empty());
+    f.run(&["forget", "sum"]);
+    assert!(f.run(&["recall"])["stale"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn advice_uses_history_and_bounded_cost() {
+    let f = Fixture::new("history");
+    f.put("api.rs", "fn serve() {}");
+    f.run(&["index"]);
+    let req = r#"{"task":"implementation","files":["api.rs"],"delegation":true,"models":[{"tier":"sol","name":"one","effort":"low","cost":1},{"tier":"sol","name":"two","effort":"low","cost":2}],"max_cost":3,"overhead":1}"#;
+    assert_eq!(f.run(&["advise", req])["route"]["name"], "one");
+    for id in ["a", "b", "c"] {
+        let row = serde_json::json!({"kind":"outcome","id":id,"note":"Regression","files":["api.rs"],"task":"implementation","model":"one","success":false,"tokens":100,"seconds":10});
+        f.run(&["remember", &row.to_string()]);
+    }
+    let report = f.run(&["advise", req]);
+    assert_eq!(report["route"]["name"], "two");
+    assert_eq!(report["history"]["one"]["tokens"], 300);
+    assert_eq!(report["broaden"], true);
+    let expensive = req.replace("max_cost\":3", "max_cost\":1");
+    assert_eq!(f.run(&["advise", &expensive])["route"], "main");
+    let bad = Command::new(env!("CARGO_BIN_EXE_efesmap"))
+        .current_dir(f.0.join("src"))
+        .env("EFESMAP_HOME", f.0.join("cache"))
+        .args([
+            "remember",
+            r#"{"id":"bad","kind":"fact","note":"password: example","files":["api.rs"]}"#,
+        ])
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
 }

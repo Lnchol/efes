@@ -1,5 +1,14 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string] $Query, [string] $Path = '.', [ValidateRange(80,400)][int] $Budget=200, [switch] $ReadOnly, [switch] $Impact, [switch] $Text)
+param(
+    [Parameter(Mandatory)][string] $Query,
+    [string] $Path = '.',
+    [ValidateRange(80,400)][int] $Budget=200,
+    [switch] $ReadOnly, [switch] $Impact, [switch] $Text,
+    [ValidateSet('advise','recall','remember','forget')][string] $Operation
+)
+if ($Operation -and ($Impact -or $Text -or ($ReadOnly -and $Operation -in @('remember','forget')))) {
+    throw 'Incompatible operation and flags.'
+}
 $root = (Resolve-Path -LiteralPath $Path).ProviderPath
 $localData = [Environment]::GetFolderPath('LocalApplicationData')
 # Windows app containers redirect LocalApplicationData to a session-specific directory.
@@ -42,6 +51,15 @@ $oldHome = $env:EFESMAP_HOME
 $env:EFESMAP_HOME = Get-EfesMapHome $root $localData
 Push-Location -LiteralPath $root -ErrorAction Stop
 try {
+    if ($Operation) {
+        if (![IO.File]::Exists($exe)) { throw 'Install the current trusted efesmap binary first.' }
+        $OutputEncoding = [Text.UTF8Encoding]::new($false)
+        $payload = $Query | & $exe $Operation -
+        $code = $LASTEXITCODE
+        $global:LASTEXITCODE = 0
+        if ($code -ne 0) { throw 'Evidence operation failed. Check the binary version, index and input.' }
+        return ($payload -join "`n") | ConvertFrom-Json
+    }
     if ([IO.File]::Exists($exe)) {
         $raw = $null
         $code = 1
@@ -60,13 +78,15 @@ try {
             $data = $null
             try { $data = ($raw -join "`n") | ConvertFrom-Json } catch { $data = $null }
             if ($data) {
-                if ($data.stale) { 'Stale map. Verify in source.' }
+                if ($data.stale) { 'Stale map. Run Update-CodeMap.ps1 and verify in source.' }
+                $limited = $data.truncated
                 foreach ($hit in $data.results) {
                     $line = '{0}:{1} [{2}] {3} via {4}' -f $hit.path,$hit.line,$hit.kind,$hit.owner,$hit.via
-                    if ($line.Length -gt $remaining) { break }
+                    if ($line.Length -gt $remaining) { $limited = $true; continue }
                     $line
                     $remaining -= $line.Length
                 }
+                if ($limited) { 'Partial results. Narrow the query or check source.' }
                 if ($remaining -lt 4 * $Budget) { return }
             }
         }

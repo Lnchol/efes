@@ -31,7 +31,15 @@ jobs:
         run: cargo clippy --all-targets --manifest-path tools/efesmap/Cargo.toml -- -D warnings
       - name: Test efesmap (release)
         shell: pwsh
-        run: cargo test --release --manifest-path tools/efesmap/Cargo.toml
+        run: cargo test --locked --release --manifest-path tools/efesmap/Cargo.toml
+      - name: Check Git advice and benchmark reporting
+        shell: pwsh
+        run: |
+          ./tests/Test-Advice.ps1
+          ./tests/Test-TokenBenchmark.ps1
+      - name: Check Git advice in Windows PowerShell
+        shell: powershell
+        run: ./tests/Test-Advice.ps1
       - name: Clippy evren-worker
         shell: pwsh
         run: cargo clippy --all-targets --manifest-path tools/evren-worker/Cargo.toml -- -D warnings

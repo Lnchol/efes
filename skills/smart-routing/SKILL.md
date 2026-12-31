@@ -11,7 +11,9 @@ Choose direct work for straightforward tasks. Consider complexity, cost, privacy
 
 Use efesmap for unfamiliar paths and definitions. For debugging, refactors or removals, use impact when caller or dependency evidence would help. Confirm suggested links in source. Missing links never prove that removal is safe.
 
-Resume with `& '.agents/skills/smart-routing/Checkpoint.ps1'` when present. At meaningful milestones save a short private next step with `-Action Save -Task <slug> -Next <step> -Files <paths>`. Verify stale state before use. On completion record durable facts in project notes and use `-Action Finish -Task <slug>`. Never save secrets or chats.
+Resume with `& '.agents/skills/smart-routing/Checkpoint.ps1'` when present. At meaningful milestones save a short private next step with `-Action Save -Task <slug> -Next <step> -Files <paths>`. Include Objective, Completed, Verified and Blockers when useful. Verify stale state before use. On completion record durable facts in project notes and use `-Action Finish -Task <slug>`. Never save secrets or chats.
+
+For cross-file changes, use the optional efes-code-map advice operation when available. Supply only authorized candidates from current discovery and applicable effort limits. Advice is advisory. Never infer permission, availability or pricing from historical records. If a specialist is absent or excluded, use the project conventions and direct verification.
 
 ## Project skill selection
 

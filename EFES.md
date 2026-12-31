@@ -35,7 +35,7 @@ Follow this exact flow (matching [`skills/efes-install/SKILL.md`](./skills/efes-
      - **Exclude components** via `-ExcludeComponents <id,...>`.
    - Wait for the user's choice before applying when conflicts exist.
 5. **Apply, verify, and kickoff:**
-   - Run `Apply-Efes.ps1` with the chosen options. Verify `Status -eq 'ok'` and `docs/efes/manifest.json` exists.
+   - Preview again using the chosen options. Review `FilePlan` including deletes, then run `Apply-Efes.ps1` with identical options and `-ExpectedPlan $preview.PlanHash`. Verify `Status -eq 'ok'` and that `docs/efes/manifest.json` exists. Report conflicts, readiness and actual client evidence separately.
    - If `$result.Transaction.Backup` is present, report it with the exact `Restore-Efes.ps1 -Path $project -Backup <backup>` preview command (add `-Apply` to revert).
    - If `cargo` is on `PATH` and `efesmap` is unavailable, offer `scripts/Install-EfesMap.ps1`.
    - Run `.agents/skills/smart-routing/Start-Session.ps1` as a smoke check if present.

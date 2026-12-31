@@ -2,6 +2,8 @@
 
 ## Question
 
+Reports include paired medians and a separate `targetsMet` field. This requires complete positive measurements on both-correct pairs, the original guardrails, at least 20% median token savings and at least 15% median elapsed-time savings. A passing harness test alone provides no evidence of live savings.
+
 Measure whether EFES's context workflow saves model tokens on implementation tasks while preserving correctness. The benchmark compares the whole workflow on one client. Each scheduled session has a task, arm, order, and repetition fixed before scoring.
 
 See [efesmap](./efesmap.md) for the local Rust indexer contract and measurements.

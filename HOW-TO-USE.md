@@ -21,6 +21,37 @@ Run `scripts/Install-EfesGlobal.ps1` once per machine so Codex, Claude Code and 
 & (Join-Path $efes 'scripts/Install-EfesGlobal.ps1') -Uninstall
 ```
 
+## Portable profiles
+
+| Profile | Native skills |
+|---|---|
+| Standard | Smart Routing and efesmap |
+| Minimal | No local skills |
+| Advanced | Standard plus debugging, test-driven development, verification and starter diagnostics |
+| Product | Standard plus design, frontend, Founder and web testing. Founder eligibility still applies. |
+| Research | Standard plus handoff and verification |
+| Legacy | Smart Routing and starter diagnostics |
+| Full | All bundled starter skills, including Superpowers |
+
+New projects default to Standard. Pre-profile receipts retain Full for compatibility. The pinned Windows Codex bootstrap has separate wiring. Choose a profile with `-Profile`. Use `-IncludeComponents` to add or re-enable a component. An exclusion skips management and may leave an older copy discoverable. Review `excluded_present` warnings. Use `-PruneExcluded` in a preview and approved apply to remove only unchanged files recorded as created by this installer. Existing edits and older files without creation records stay on disk.
+
+Run these examples from a trusted EFES checkout with `$project` set to the target root.
+
+```powershell
+& ./scripts/Efes.ps1 doctor -Path $project -Client Codex
+$options = @{ Path=$project; Profile='Standard'; Resolution=@{'instructions:AGENTS.md'='Merge'} }
+$plan = & ./scripts/Efes.ps1 plan @options
+$plan.FilePlan | Format-Table Path,Action,Before,After
+# After reviewing the exact changes
+$result = & ./scripts/Efes.ps1 apply @options -ExpectedPlan $plan.PlanHash
+```
+
+`check` and `plan` are read-only. `update` applies the trusted checkout. Use `Apply-Efes.ps1` directly for upstream selection and release pinning. Keep the same shell and options between preview and apply. Each file change carries exact SHA-256 digests. A missing digest means the file is absent. `PruneIfEmpty` lists directory cleanup candidates. Decline an unexpected change and generate a new preview.
+
+For removal, inspect `$u = & ./scripts/Efes.ps1 uninstall -Path $project`, then use `$r = & ./scripts/Efes.ps1 uninstall -Path $project -ExpectedPlan $u.PlanHash`. Removal preserves notes, ignore entries, license notices, user-created files, modified files and empty folders. Review retained pointer lines and customized rules. Preview recovery with `& ./scripts/Efes.ps1 rollback -Path $project -Backup $r.Transaction.Backup`. Add `-Apply` to restore. Rollback refuses files changed since the transaction.
+
+Doctor checks the chosen layout, proposed repairs, instructions and known metadata. `DEGRADED` means issues were found. `UNVERIFIED` leaves live session behavior open. Choose Codex, Claude or Antigravity explicitly for host estimates. The startup helper defaults to Codex. Estimates exclude unobserved plugins, subagent metadata, MCP and host tokenization.
+
 ## Existing projects
 
 A preview can show `planned` alongside conflicts. Inspect both `$preview.Conflicts` (backward-compatible string list) and `$preview.ConflictDetails` (structured items returned on all modes with `Id`, `Path`, `Kind`, `Reason`, `RecommendedAction`, and `ResolvableWith`).

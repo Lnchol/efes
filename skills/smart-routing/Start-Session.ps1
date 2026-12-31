@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string] $Path = '.')
+param([string] $Path = '.', [ValidateSet('Codex','Claude','Antigravity')][string] $Client = 'Codex')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $Path).ProviderPath
 $map = Join-Path (Split-Path $PSScriptRoot) 'efes-code-map/Update-CodeMap.ps1'
@@ -21,7 +21,7 @@ try {
 $budgetScript = Join-Path $PSScriptRoot 'Check-SkillBudget.ps1'
 if ([IO.File]::Exists($budgetScript)) {
     try {
-        $budget = & $budgetScript -Path $root
+        $budget = & $budgetScript -Path $root -Client $Client
         if ($budget) { $budget }
-    } catch { }
+    } catch { Write-Warning 'Skill budget unknown.' }
 }

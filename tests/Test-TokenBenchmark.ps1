@@ -66,6 +66,13 @@ Assert ((Get-BenchmarkSummary $schedule @($rows[0])).qualityRegressions -eq 0) '
 Assert ($stats.scheduledPerArm -eq 4 -and $stats.optimizedPassed -eq 1 -and $stats.tokenPairs -eq 1 -and $stats.passingTokenPairs -eq 1) 'Summaries must keep the scheduled denominator and the metric denominator distinct.'
 Assert ($stats.baselineTokens -eq 110 -and $stats.optimizedTokens -eq 55 -and $stats.baselineUncachedOutput -eq 30 -and $stats.optimizedUncachedOutput -eq 45) 'Totals and uncached input plus output must be separate.'
 Assert (-not $stats.recommend) 'Incomplete pairs must never produce a rollout recommendation.'
+Assert ($stats.medianTokenSavings -eq 50 -and !$stats.targetsMet) 'Partial sample must have a median without clearing targets.'
+$rows[0] | Add-Member NoteProperty seconds 10
+$rows[1] | Add-Member NoteProperty seconds 8
+$paired = Get-BenchmarkSummary $schedule[0..1] $rows[0..1]
+Assert ($paired.targetsMet -and $paired.medianTimeSavings -eq 20) 'Check paired token and elapsed time targets.'
+$rows[1].seconds = 11
+Assert (!(Get-BenchmarkSummary $schedule[0..1] $rows[0..1]).targetsMet) 'Slower runs cannot meet the time target.'
 
 try {
     Assert-BenchmarkPair 'one' 'two'

@@ -1,3 +1,5 @@
+mod assist;
+mod freshness;
 mod scan;
 use scan::Entry;
 use serde::{Deserialize, Serialize};
@@ -15,6 +17,8 @@ struct Map {
     root: String,
     day: String,
     files: BTreeMap<String, Entry>,
+    directories: Vec<String>,
+    stamp: freshness::Stamp,
 }
 fn allowed(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
@@ -70,20 +74,30 @@ fn link(m: &fs::Metadata) -> bool {
 }
 fn read(root: &Path, p: &str) -> Option<String> {
     let mut file = root.to_owned();
-    for part in p.split('/') {
+    let mut parts = p.split('/').peekable();
+    while let Some(part) = parts.next() {
         if !allowed(part) || part.contains(['\\', ':']) || part.is_empty() {
             return None;
         }
         file.push(part);
-        if link(&fs::symlink_metadata(&file).ok()?) {
+        let meta = fs::symlink_metadata(&file).ok()?;
+        if link(&meta) || (parts.peek().is_none() && (!meta.is_file() || meta.len() > 2_000_000)) {
             return None;
         }
     }
-    let meta = fs::metadata(&file).ok()?;
-    if !meta.is_file() || meta.len() > 2_000_000 {
+    read_text(&file)
+}
+fn read_text(file: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut t = String::new();
+    fs::File::open(file)
+        .ok()?
+        .take(2_000_001)
+        .read_to_string(&mut t)
+        .ok()?;
+    if t.len() > 2_000_000 {
         return None;
     }
-    let t = fs::read_to_string(file).ok()?;
     (!t.contains('\0')).then_some(t)
 }
 fn digest(s: &str) -> String {
@@ -104,25 +118,35 @@ fn is_retryable_rename_error(err: &std::io::Error) -> bool {
 }
 fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value> {
     let mut map = Map {
-        schema: 2,
+        schema: 3,
         root: root.to_string_lossy().into(),
         day,
         ..Default::default()
     };
     let mut parsed = 0;
+    let cache = dir.canonicalize()?;
     let walk = ignore::WalkBuilder::new(root)
         .add_custom_ignore_filename(".efesmapignore")
         .require_git(false)
         .parents(false)
         .follow_links(false)
-        .filter_entry(|e| {
+        .filter_entry(move |e| {
             e.depth() == 0
-                || (e.file_name().to_str().is_some_and(allowed)
-                    && fs::symlink_metadata(e.path()).is_ok_and(|m| !link(&m)))
+                || (e.path() != cache
+                    && e.file_name().to_str().is_some_and(allowed)
+                    && e.metadata().is_ok_and(|m| {
+                        !link(&m) && (m.is_dir() || (m.is_file() && m.len() <= 2_000_000))
+                    }))
         })
         .build();
     for e in walk {
         let Ok(e) = e else { continue };
+        if e.file_type().is_some_and(|t| t.is_dir()) {
+            if let Some(rel) = e.path().strip_prefix(root)?.to_str() {
+                map.directories.push(rel.replace('\\', "/"));
+            }
+            continue;
+        }
         if !e.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
@@ -134,12 +158,14 @@ fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value>
         else {
             continue;
         };
-        let Some(t) = read(root, &p) else { continue };
+        let Some(t) = read_text(e.path()) else {
+            continue;
+        };
         let h = digest(&t);
         let item = old
             .files
             .remove(&p)
-            .filter(|x| x.hash == h)
+            .filter(|x| x.hash == h && x.calls.is_some())
             .unwrap_or_else(|| {
                 parsed += 1;
                 scan::parse(&p, h, &t)
@@ -147,7 +173,9 @@ fn refresh(root: &Path, old: &mut Map, day: String, dir: &Path) -> Result<Value>
         map.files.insert(p, item);
     }
     let removed = old.files.len();
-    if parsed > 0 || removed > 0 || old.day != map.day {
+    map.directories.sort_unstable();
+    map.stamp = freshness::snapshot(root, &map.directories)?;
+    if parsed > 0 || removed > 0 || old.day != map.day || old.stamp != map.stamp {
         let tmp = dir.join(format!("next.{}", std::process::id()));
         if tmp.try_exists()? {
             fs::remove_file(&tmp)?;
@@ -235,25 +263,33 @@ fn impact(root: &Path, map: &Map, q: &str) -> Value {
 }
 fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
     const LIMIT: usize = 40;
-    let mut buckets: [Vec<Value>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    let mut buckets: [Vec<Value>; 6] = std::array::from_fn(|_| Vec::new());
     let mut overflowed = false;
     let term = q.to_lowercase();
     let mut stale = false;
-    'walk: for (p, e) in &map.files {
+    for (p, e) in &map.files {
         let mut local = Vec::new();
         if mode == "query" {
-            if p.to_lowercase().contains(&term) {
-                local.push((2usize, 1, "path"));
+            let path = p.to_lowercase();
+            if path.contains(&term) {
+                let rank = if path == term {
+                    0
+                } else if path.rsplit('/').next() == Some(term.as_str()) {
+                    2
+                } else {
+                    4
+                };
+                local.push((rank, 1, "path"));
             }
             for (i, n) in &e.symbols {
                 let n = n.to_lowercase();
                 if n.contains(&term) {
-                    local.push((if n == term { 0 } else { 1 }, *i, "symbol"));
+                    local.push((if n == term { 1 } else { 3 }, *i, "symbol"));
                 }
             }
             for (i, n) in &e.links {
                 if n.to_lowercase().contains(&term) {
-                    local.push((3, *i, "reference"));
+                    local.push((5, *i, "reference"));
                 }
             }
             if local.is_empty() {
@@ -269,7 +305,7 @@ fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
                 t.lines()
                     .enumerate()
                     .filter(|(_, l)| l.to_lowercase().contains(&term))
-                    .take(20)
+                    .take(LIMIT + 1)
                     .map(|(i, _)| (1usize, i + 1, "text")),
             );
         }
@@ -287,10 +323,6 @@ fn search(root: &Path, map: &Map, q: &str, mode: &str) -> Value {
             }
             .map(|(_, n)| n.as_str());
             buckets[rank].push(json!({"path":p,"line":i,"kind":kind,"owner":owner,"via":term}));
-            if rank == 0 && buckets[0].len() >= LIMIT {
-                overflowed = true;
-                break 'walk;
-            }
         }
     }
     let total: usize = buckets.iter().map(Vec::len).sum();
@@ -317,13 +349,18 @@ fn run() -> Result<Value> {
         return Err("missing private cache directory".into());
     }
     let dir = base.join(digest(name));
+    for path in [&base, &dir, &dir.join("index.json"), &dir.join("lock")] {
+        if fs::symlink_metadata(path).is_ok_and(|m| link(&m)) {
+            return Err("linked cache path; use a private directory".into());
+        }
+    }
     let mut args = env::args().skip(1);
     let cmd = args
         .next()
         .ok_or("expected index, daily, status, query, impact or text")?;
     let day = chrono::Local::now().format("%F").to_string();
     let write = matches!(cmd.as_str(), "index" | "daily" | "rebuild");
-    let _guard = if write {
+    let _guard = if write || matches!(cmd.as_str(), "remember" | "forget") {
         fs::create_dir_all(&dir)?;
         let f = fs::File::options()
             .create(true)
@@ -338,7 +375,7 @@ fn run() -> Result<Value> {
     let old = fs::read(dir.join("index.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Map>(&b).ok())
-        .filter(|m| m.schema == 2 && m.root == name);
+        .filter(|m| m.schema == 3 && m.root == name);
     if !write && old.is_none() {
         return Err("map unavailable; search source".into());
     }
@@ -347,10 +384,26 @@ fn run() -> Result<Value> {
     } else {
         old.unwrap_or_default()
     };
+    let stamp = if matches!(cmd.as_str(), "index" | "rebuild" | "forget") {
+        None
+    } else {
+        freshness::snapshot(&root, &map.directories).ok()
+    };
+    let current = map.day == day && stamp.as_ref() == Some(&map.stamp);
+    let policy_changed = stamp.as_ref().is_none_or(|s| s.rules != map.stamp.rules);
     let mut v = match cmd.as_str() {
-        "daily" if map.day == day => json!({"mode":"current"}),
+        "query" | "text" | "impact" if policy_changed => {
+            json!({"results":[],"stale":true,"truncated":false,"indexed":map.day,"reason":"ignore rules or directory access changed; refresh index"})
+        }
+        "advise" | "remember" | "recall" if policy_changed => {
+            return Err("refresh index after ignore or directory changes".into());
+        }
+        "advise" | "remember" | "forget" | "recall" => {
+            assist::run(&root, &dir, &map, &cmd, args.next())?
+        }
+        "daily" if current => json!({"mode":"current"}),
         "index" | "daily" | "rebuild" => refresh(&root, &mut map, day, &dir)?,
-        "status" => json!({"day":map.day,"files":map.files.len(),"current":map.day==day}),
+        "status" => json!({"day":map.day,"files":map.files.len(),"current":current}),
         "impact" => impact(
             &root,
             &map,
@@ -370,6 +423,12 @@ fn run() -> Result<Value> {
         ),
         _ => return Err("unknown command".into()),
     };
+    if !current && matches!(cmd.as_str(), "query" | "text" | "impact" | "advise") {
+        v["stale"] = json!(true);
+        if cmd == "advise" {
+            v["broaden"] = json!(true);
+        }
+    }
     v["schema"] = json!(1);
     Ok(v)
 }

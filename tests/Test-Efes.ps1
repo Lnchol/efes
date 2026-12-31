@@ -26,7 +26,7 @@ try {
     $env:PATH = ''
     if ($Scope -in @('All', 'Core', 'Design', 'Founder', 'Upgrades', 'Rules')) {
     $fresh = (New-Item -ItemType Directory -Path (Join-Path $root 'new project')).FullName
-    $first = & $apply -Path $fresh -Goal 'Plot a CSV with spaces.'
+    $first = & $apply -Profile Full -Path $fresh -Goal 'Plot a CSV with spaces.'
     Assert-True ($first.Map.Status -eq 'pending') 'Missing efesmap should leave the map pending.'
     Assert-True ($first.Map.NextAction) 'A pending map needs a next action.'
     Assert-True ($first.Conflicts.Count -eq 0) 'A fresh folder should have no conflicts.'
@@ -78,7 +78,7 @@ try {
     Assert-True (Test-Path -LiteralPath $reference) 'A Superpowers bundle lost a reference.'
     $contextWithShortlist = $context + "`n## Optional skills`n`n- webapp-testing if a browser interface is added.`n"
     [IO.File]::WriteAllText((Join-Path $fresh 'docs/memory/context.md'), $contextWithShortlist)
-    $again = & $apply -Path $fresh -Goal 'A new goal must not replace the handoff.'
+    $again = & $apply -Profile Full -Path $fresh -Goal 'A new goal must not replace the handoff.'
     Assert-True ($again.Added.Count -eq 0 -and $again.Updated.Count -eq 0 -and $again.Conflicts.Count -eq 0) 'Repeating setup should be a no-op.'
     Assert-True (([IO.File]::ReadAllText((Join-Path $fresh 'docs/memory/context.md'))) -ceq $contextWithShortlist) 'Setup must preserve the handoff and its shortlist on a repeat run.'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $fresh 'docs/process/efes-dev-policy.md'))) 'Downstream projects must not receive EFES-only dev policy.'
@@ -251,16 +251,16 @@ try {
 
     # Bootstrap -ProjectIntent, -DisableFounder, and preservation on repeat run
     $commercialRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'cmm-commercial')).FullName
-    $null = & $apply -Path $commercialRepo -Goal 'CMM metrology assistant.' -ProjectIntent commercial_product
+    $null = & $apply -Profile Full -Path $commercialRepo -Goal 'CMM metrology assistant.' -ProjectIntent commercial_product
     $cmmJsonPath = Join-Path $commercialRepo 'docs/memory/project.json'
     $cmmJsonBefore = [IO.File]::ReadAllText($cmmJsonPath)
     $cmmParsed = $cmmJsonBefore | ConvertFrom-Json
     Assert-True ($cmmParsed.intent -eq 'commercial_product' -and $null -eq $cmmParsed.founder.enabled) 'Apply-Efes -ProjectIntent commercial_product must record commercial_product.'
-    $cmmRepeat = & $apply -Path $commercialRepo -Goal 'New goal' -ProjectIntent personal_internal
+    $cmmRepeat = & $apply -Profile Full -Path $commercialRepo -Goal 'New goal' -ProjectIntent personal_internal
     Assert-True ($cmmRepeat.Preserved -contains 'docs/memory/project.json' -and ([IO.File]::ReadAllText($cmmJsonPath) -ceq $cmmJsonBefore)) 'Repeat setup must preserve existing docs/memory/project.json.'
 
     $optOutRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'ekiptv-optout')).FullName
-    $null = & $apply -Path $optOutRepo -Goal 'EKIptv player.' -ProjectIntent external_user_product -DisableFounder
+    $null = & $apply -Profile Full -Path $optOutRepo -Goal 'EKIptv player.' -ProjectIntent external_user_product -DisableFounder
     $optOutParsed = [IO.File]::ReadAllText((Join-Path $optOutRepo 'docs/memory/project.json')) | ConvertFrom-Json
     Assert-True ($optOutParsed.intent -eq 'external_user_product' -and $optOutParsed.founder.enabled -eq $false) 'Apply-Efes -DisableFounder must set founder.enabled to false.'
 
@@ -270,7 +270,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-founder.md') -Destination (Join-Path $founderUpgrade 'AGENTS.md')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/SKILL.md')
     Copy-Item -LiteralPath (Join-Path $source 'skills/smart-routing/design-routes.json') -Destination (Join-Path $founderUpgrade '.agents/skills/smart-routing/design-routes.json')
-    $founderUpgradeRes = & $apply -Path $founderUpgrade
+    $founderUpgradeRes = & $apply -Profile Full -Path $founderUpgrade
     Assert-True (($founderUpgradeRes.Updated -contains 'AGENTS.md') -and ($founderUpgradeRes.Updated -contains '.agents/skills/smart-routing') -and ($founderUpgradeRes.Added -contains '.agents/skills/founder') -and (Test-Path -LiteralPath (Join-Path $founderUpgrade '.agents/skills/smart-routing/founder-routes.json') -PathType Leaf)) 'Pre-Founder starter must upgrade cleanly and install founder-routes.json and founder skill.'
     Write-Output 'PASS Founder eligibility, routing matrix, opt-in/opt-out, mixed boundaries, and upgrades'
     }
@@ -337,7 +337,7 @@ try {
         Copy-Item -LiteralPath @($apply, (Join-Path $source 'scripts/EfesUpdate.ps1')) -Destination $localScripts
         $localApply = Join-Path $localScripts 'Apply-Efes.ps1'
         $pinnedHost = (New-Item -ItemType Directory -Path (Join-Path $root 'pinned-host')).FullName
-        $pin = @{ Path = $pinnedHost; Offline = $true; Ref = 'v1.0.0'; ExpectedCommit = $pinnedCommit }
+        $pin = @{ Profile = 'Full'; Path = $pinnedHost; Offline = $true; Ref = 'v1.0.0'; ExpectedCommit = $pinnedCommit }
         $missingPin = & $localApply @pin -Mode Check
         $missingSkill = $missingPin.UpdatePlan.ComponentIdentities | Where-Object Id -eq 'skill:grilling'
         Assert-True ($missingPin.Source.Provenance -eq 'verified' -and $missingPin.Source.ResolvedRef -eq 'refs/tags/v1.0.0' -and $missingPin.Source.Commit -ceq $pinnedCommit -and $missingPin.Source.Version -eq '1.0.0') 'Offline source must resolve the approved ref and exact commit independently of the working tree.'
@@ -400,7 +400,7 @@ try {
 
         # 1. Clean project install pinned to v1.0.0 with commercial_product profile + exclusion
         $hostClean = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-clean')).FullName
-        $cleanInit = & $apply -Path $hostClean -Goal 'CMM product.' -ProjectIntent commercial_product -UpstreamUrl $upRepo -Ref v1.0.0 -ExcludeComponents @('skill:remotion-best-practices')
+        $cleanInit = & $apply -Profile Full -Path $hostClean -Goal 'CMM product.' -ProjectIntent commercial_product -UpstreamUrl $upRepo -Ref v1.0.0 -ExcludeComponents @('skill:remotion-best-practices')
         Assert-True ($cleanInit.Status -eq 'ok' -and $cleanInit.Source.Version -eq '1.0.0') "Clean install must pin v1.0.0. $($cleanInit.Error)"
         Assert-True ($cleanInit.Source.Provenance -eq 'unverified' -and $cleanInit.UpdatePlan.ComponentIdentities.Count -eq 0) 'A legacy release label without an approved commit must remain unverified.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $hostClean '.agents/skills/remotion-best-practices'))) 'Excluded component must not be installed.'
@@ -409,20 +409,20 @@ try {
 
         # 2. Current no-op on repeat run
         $manBytesBefore = [IO.File]::ReadAllText((Join-Path $hostClean 'docs/efes/manifest.json'))
-        $noopUpd = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.0.0
+        $noopUpd = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Ref v1.0.0
         Assert-True ($noopUpd.Added.Count -eq 0 -and $noopUpd.Updated.Count -eq 0 -and $noopUpd.Conflicts.Count -eq 0 -and ([IO.File]::ReadAllText((Join-Path $hostClean 'docs/efes/manifest.json')) -ceq $manBytesBefore)) 'Repeat run on current release must be a strict no-op.'
 
         # 3. Customize starter-check/SKILL.md, then DryRun & Apply -Channel stable (must resolve v1.1.0, skip v2.0.0-alpha.1, update grilling, preserve starter-check, keep exclusion & commercial_product)
         $customStarter = Join-Path $hostClean '.agents/skills/starter-check/SKILL.md'
         [IO.File]::WriteAllText($customStarter, '# Custom local starter-check', $utf8NoBom)
-        $dryRes = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel stable -DryRun
+        $dryRes = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Channel stable -DryRun
         Assert-True ($dryRes.Mode -eq 'Plan' -and $dryRes.Source.Version -eq '1.1.0' -and $dryRes.Added.Count -eq 0 -and $dryRes.Updated.Count -eq 0) 'DryRun must resolve v1.1.0 and make zero writes.'
         $dryGrill = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:grilling'
         $dryCustom = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:starter-check'
         $dryExcl = $dryRes.UpdatePlan.Items | Where-Object Id -eq 'skill:remotion-best-practices'
         Assert-True ($dryGrill.State -eq 'outdated' -and $dryCustom.State -eq 'locally_modified' -and $dryExcl.State -eq 'excluded') 'DryRun plan must classify outdated, locally_modified, and excluded accurately.'
 
-        $applyUpd = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel stable
+        $applyUpd = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Channel stable
         Assert-True ($applyUpd.Status -eq 'ok' -and $applyUpd.Source.Version -eq '1.1.0') 'Stable channel update must apply v1.1.0.'
         Assert-True (($applyUpd.Updated -contains '.agents/skills/grilling') -and ([IO.File]::ReadAllText((Join-Path $hostClean '.agents/skills/grilling/SKILL.md')) -match 'v1\.1\.0 update')) 'Unmodified outdated skill must auto-update.'
         Assert-True (($applyUpd.Conflicts -contains '.agents/skills/starter-check') -and ([IO.File]::ReadAllText($customStarter) -ceq '# Custom local starter-check')) 'Locally modified managed skill must be preserved byte-for-byte.'
@@ -431,11 +431,11 @@ try {
         Assert-True ($projAfter.intent -eq 'commercial_product') 'Founder/project profile must survive updates.'
 
         # 4. Incompatible release on -Channel main (v3.0.0 requires schema 99) -> blocked cleanly
-        $incompat = & $apply -Path $hostClean -UpstreamUrl $upRepo -Channel main
+        $incompat = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Channel main
         Assert-True ($incompat.Status -eq 'incompatible' -and $incompat.Added.Count -eq 0 -and $incompat.Updated.Count -eq 0) 'Incompatible release must block without writing.'
 
         # 5. Offline / unreachable upstream -> error without touching working install
-        $offline = & $apply -Path $hostClean -UpstreamUrl 'file:///Z:/nonexistent-efes-upstream-repo' -Channel stable
+        $offline = & $apply -Profile Full -Path $hostClean -UpstreamUrl 'file:///Z:/nonexistent-efes-upstream-repo' -Channel stable
         Assert-True ($offline.Status -eq 'error' -and $offline.Error -match 'Could not reach' -and ([IO.File]::ReadAllText($customStarter) -ceq '# Custom local starter-check')) 'Offline upstream must fail cleanly and retain working install.'
 
         # 6. Pre-existing project without EFES + partial legacy install without manifest
@@ -449,10 +449,10 @@ try {
         & git -C $preExist add -A
         & git -C $preExist commit -q -m 'host initial'
         $hostHeadBefore = (& git -C $preExist rev-parse HEAD).Trim()
-        $prePlan = & $apply -Path $preExist -Mode Check
+        $prePlan = & $apply -Profile Full -Path $preExist -Mode Check
         $preAgents = $prePlan.UpdatePlan.Items | Where-Object Id -eq 'instructions:AGENTS.md'
         Assert-True ($preAgents.State -eq 'unknown') 'Unrecognized host AGENTS.md without manifest must be classified unknown.'
-        $preApplied = & $apply -Path $preExist -Goal 'Adopt EFES.'
+        $preApplied = & $apply -Profile Full -Path $preExist -Goal 'Adopt EFES.'
         Assert-True (((& git -C $preExist rev-parse HEAD).Trim() -ceq $hostHeadBefore) -and ([IO.File]::ReadAllText((Join-Path $preExist 'app.py')) -ceq "print('host')`n") -and ([IO.File]::ReadAllText((Join-Path $preExist 'AGENTS.md')) -ceq "# Host custom rules`nKeep host app.`n")) 'Host code, Git history, and custom AGENTS.md must remain untouched.'
 
         # 7. Interrupted update journal recovery & rollback
@@ -468,21 +468,21 @@ try {
         [IO.File]::WriteAllText((Join-Path $hostClean "$partialDir/user.txt"), 'user file added after interruption', $utf8NoBom)
         foreach ($mode in 'Check', 'Plan') {
             $recoveryBlocked = $false
-            try { $null = & $apply -Path $hostClean -Mode $mode } catch { $recoveryBlocked = $_.Exception.Message -match 'interrupted.*-Mode Apply' }
+            try { $null = & $apply -Profile Full -Path $hostClean -Mode $mode } catch { $recoveryBlocked = $_.Exception.Message -match 'interrupted.*-Mode Apply' }
             Assert-True ($recoveryBlocked -and [IO.File]::Exists($txTest.JournalPath) -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq 'CORRUPTED MID-UPDATE')) "$mode must leave interrupted update files untouched."
         }
-        $afterCrash = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
+        $afterCrash = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
         Assert-True ($afterCrash.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext) -and
             -not [IO.File]::Exists((Join-Path $hostClean "$partialDir/half-written.txt")) -and
             [IO.File]::ReadAllText((Join-Path $hostClean "$partialDir/user.txt")) -ceq 'user file added after interruption') 'Recovery must restore journaled files and preserve unrelated files added after interruption.'
 
         $blockedHost = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-blocked')).FullName
-        $null = & $apply -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.0.0
+        $null = & $apply -Profile Full -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.0.0
         $blockedLayout = Join-Path $blockedHost '.agents/skills/grilling'
         $entryBefore = Get-FileHash -LiteralPath (Join-Path $blockedLayout 'SKILL.md')
         $blockedPath = Join-Path $blockedLayout 'references/new.md'
         $null = [IO.Directory]::CreateDirectory($blockedPath)
-        $blockedCompanion = & $apply -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.1.0
+        $blockedCompanion = & $apply -Profile Full -Path $blockedHost -UpstreamUrl $upRepo -Ref v1.1.0
         Assert-True (($blockedCompanion.Conflicts -contains '.agents/skills/grilling') -and
             ((Get-FileHash -LiteralPath $entryBefore.Path).Hash -eq $entryBefore.Hash) -and
             [IO.Directory]::Exists($blockedPath) -and
@@ -498,10 +498,10 @@ try {
         [IO.File]::Delete((Join-Path $hostClean $targetFile))
         $null = [IO.Directory]::CreateDirectory((Join-Path $hostClean $targetFile))
         $failedRecovery = $false
-        try { $null = & $apply -Path $hostClean } catch { $failedRecovery = $_.Exception.Message -match 'recovery|Incompatible path' }
+        try { $null = & $apply -Profile Full -Path $hostClean } catch { $failedRecovery = $_.Exception.Message -match 'recovery|Incompatible path' }
         Assert-True ($failedRecovery -and [IO.File]::Exists($backup) -and [IO.File]::Exists($failedTx.JournalPath)) 'A blocked recovery must retain the journal and original bytes.'
         [IO.Directory]::Delete((Join-Path $hostClean $targetFile))
-        $retriedRecovery = & $apply -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
+        $retriedRecovery = & $apply -Profile Full -Path $hostClean -UpstreamUrl $upRepo -Ref v1.1.0
         Assert-True ($retriedRecovery.Transaction.Recovered -and ([IO.File]::ReadAllText((Join-Path $hostClean $targetFile)) -ceq $origContext)) 'After the path is fixed, recovery must restore the original bytes.'
 
         $freshCrash = (New-Item -ItemType Directory -Path (Join-Path $root 'upd-fresh-crash')).FullName
@@ -514,14 +514,14 @@ try {
             $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
             [IO.File]::WriteAllText($file, 'Interrupted install')
         }
-        $freshRetry = & $apply -Path $freshCrash
+        $freshRetry = & $apply -Profile Full -Path $freshCrash
         Assert-True ($freshRetry.Transaction.Recovered -and ($freshRetry.Added -contains $newSkill) -and $freshRetry.Conflicts.Count -eq 0) 'Recovery must allow an interrupted fresh skill to be reinstalled.'
 
         $manifestPath = Join-Path $hostClean 'docs/efes/manifest.json'
         $storedManifest = [IO.File]::ReadAllText($manifestPath)
         [IO.File]::WriteAllText($manifestPath, '{')
         $brokenManifest = $false
-        try { $null = & $apply -Path $hostClean } catch { $brokenManifest = $_.Exception.Message -match 'Invalid Efes manifest' }
+        try { $null = & $apply -Profile Full -Path $hostClean } catch { $brokenManifest = $_.Exception.Message -match 'Invalid Efes manifest' }
         Assert-True ($brokenManifest -and ([IO.File]::ReadAllText($manifestPath) -ceq '{')) 'A damaged manifest must be preserved.'
         [IO.File]::WriteAllText($manifestPath, $storedManifest)
 
@@ -529,7 +529,7 @@ try {
         Backup-EfesTxFile $badJournal $hostClean $targetFile
         [IO.File]::WriteAllText($badJournal.JournalPath, '{')
         $malformedRecovery = $false
-        try { $null = & $apply -Path $hostClean } catch { $malformedRecovery = $_.Exception.Message -match 'journal' }
+        try { $null = & $apply -Profile Full -Path $hostClean } catch { $malformedRecovery = $_.Exception.Message -match 'journal' }
         Assert-True ($malformedRecovery -and [IO.File]::Exists($badJournal.JournalPath)) 'A malformed journal must be preserved for recovery.'
         Write-Output 'PASS Smart Version Control: SemVer stable resolution, 3-way diff, exclusions, incompatibility, offline, legacy, and rollback'
     } finally {
@@ -549,7 +549,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-advisors.md') -Destination $priorChief
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-design-advisors.md') -Destination (Join-Path $advisorUpgrade 'AGENTS.md')
     [IO.File]::WriteAllText($customAdvisor, 'Existing frontend guidance.')
-    $advisorUpgradeResult = & $apply -Path $advisorUpgrade
+    $advisorUpgradeResult = & $apply -Profile Full -Path $advisorUpgrade
     foreach ($path in @('AGENTS.md', '.agents/skills/smart-routing', '.agents/skills/design-chief')) {
         Assert-True ($advisorUpgradeResult.Updated -contains $path) "The prior known design bundle must update: $path."
     }
@@ -559,14 +559,14 @@ try {
 
     $expectedAntsRouter = (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/smart-routing/SKILL.md')).Hash
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/design-chief-before-quality-first.md') -Destination $priorChief -Force
-    $qualityUpgrade = & $apply -Path $advisorUpgrade
+    $qualityUpgrade = & $apply -Profile Full -Path $advisorUpgrade
     Assert-True ($qualityUpgrade.Updated -contains '.agents/skills/design-chief') 'Upgrade design-chief to the current design guidance.'
     Assert-True ((Get-FileHash -LiteralPath (Join-Path $advisorUpgrade '.agents/skills/design-chief/SKILL.md')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $fresh '.agents/skills/design-chief/SKILL.md')).Hash) 'Upgraded design-chief must match a fresh install.'
     Assert-True (([IO.File]::ReadAllText($customAdvisor)) -ceq 'Existing frontend guidance.') 'Design guidance upgrades must preserve custom advisor content.'
     Write-Output 'PASS quality-first guidance upgrades existing design bundles'
 
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/smart-routing-before-skill-selection.md') -Destination $priorRouter -Force
-    $selectionUpgrade = & $apply -Path $advisorUpgrade
+    $selectionUpgrade = & $apply -Profile Full -Path $advisorUpgrade
     Assert-True ($selectionUpgrade.Updated -contains '.agents/skills/smart-routing' -and
         (Get-FileHash $priorRouter).Hash -eq $expectedAntsRouter -and
         [IO.File]::ReadAllText($customAdvisor) -ceq 'Existing frontend guidance.') 'Upgrade the previous stock router while preserving custom guidance.'
@@ -583,19 +583,19 @@ try {
     $previousRules = $previousRules.Replace($oldQuery, '').TrimEnd() + [Environment]::NewLine
     $noMapRules = Join-Path $blockedMapUpgrade 'AGENTS.md'
     [IO.File]::WriteAllText($noMapRules, $previousRules)
-    $withoutMap = & $apply -Path $blockedMapUpgrade
+    $withoutMap = & $apply -Profile Full -Path $blockedMapUpgrade
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($withoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'material UI' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade the exact old routing rule without enabling an unavailable map helper.'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/project-rules-before-worker-minimum.md') -Destination $noMapRules -Force
-    $olderWithoutMap = & $apply -Path $blockedMapUpgrade
+    $olderWithoutMap = & $apply -Profile Full -Path $blockedMapUpgrade
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($olderWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'standalone design review' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade any recognized stock rules when map helpers are unavailable.'
     $preAntsNoMap = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fixtures/project-rules-before-ants.md'))
     $preAntsQuery = $preAntsNoMap -split '\r?\n' | Where-Object { $_ -like 'At the start of every coding task,*' }
     [IO.File]::WriteAllText($noMapRules, $preAntsNoMap.Replace($preAntsQuery, '').TrimEnd() + [Environment]::NewLine)
-    $antsWithoutMap = & $apply -Path $blockedMapUpgrade
+    $antsWithoutMap = & $apply -Profile Full -Path $blockedMapUpgrade
     $guidance = [IO.File]::ReadAllText($noMapRules)
     Assert-True (($antsWithoutMap.Updated -contains 'AGENTS.md') -and $guidance -match 'Head Ant' -and
         $guidance -notmatch 'Query-CodeMap\.ps1') 'Upgrade pre-Ants stock rules without enabling an unavailable map helper.'
@@ -618,7 +618,7 @@ try {
     [IO.File]::WriteAllText($ownChief, 'Project-defined design workflow.')
     [IO.File]::WriteAllText($ownWrap, 'Project-defined handoff workflow.')
     [IO.File]::WriteAllText($ownNav, 'Project-defined navigation workflow.')
-    $upgraded = & $apply -Path $upgrade
+    $upgraded = & $apply -Profile Full -Path $upgrade
     Assert-True ($upgraded.Updated -contains 'AGENTS.md') 'Restore efesmap startup rules for a recognized starter that previously lacked the query helper.'
     Assert-True ($upgraded.Updated -contains '.agents/skills/smart-routing') 'Update the known previous Smart Routing skill to route design work.'
     Assert-True ($upgraded.Updated -contains '.claude/skills/smart-routing') 'Update the first Design Chief routing skill to Smart Office.'
@@ -651,16 +651,16 @@ try {
     $originalRules = "# Project rules"+[Environment]::NewLine+"Use the project tests."
     [IO.File]::WriteAllText($customAgent, $originalRules)
     [IO.File]::WriteAllText($customClaude, 'Use the release checklist.')
-    $adoptedRules = & $apply -Path $compatible -AdoptRules AGENTS.md,CLAUDE.md
+    $adoptedRules = & $apply -Profile Full -Path $compatible -AdoptRules AGENTS.md,CLAUDE.md
     Assert-True ($adoptedRules.Updated.Count -eq 2) 'Compatible rules should be updated.'
     $agentText = [IO.File]::ReadAllText($customAgent)
     $claudeText = [IO.File]::ReadAllText($customClaude)
     Assert-True ($agentText.StartsWith($originalRules) -and $agentText -match 'first prompt each local day') 'Adoption did not preserve and extend AGENTS.md.'
     Assert-True ($claudeText.StartsWith('Use the release checklist.') -and $claudeText -match '@AGENTS\.md') 'Adoption did not preserve and extend CLAUDE.md.'
-    $repeatRules = & $apply -Path $compatible -AdoptRules AGENTS.md,CLAUDE.md
+    $repeatRules = & $apply -Profile Full -Path $compatible -AdoptRules AGENTS.md,CLAUDE.md
     Assert-True ($repeatRules.Updated.Count -eq 0 -and [IO.File]::ReadAllText($customAgent) -ceq $agentText) 'Rule adoption should be idempotent.'
     [IO.File]::WriteAllText($customAgent, 'Never use efesmap for discovery.')
-    $clash = & $apply -Path $compatible -AdoptRules AGENTS.md
+    $clash = & $apply -Profile Full -Path $compatible -AdoptRules AGENTS.md
     Assert-True ($clash.Conflicts -contains 'AGENTS.md' -and [IO.File]::ReadAllText($customAgent) -ceq 'Never use efesmap for discovery.') 'A conflicting efesmap rule must be preserved.'
     Write-Output 'PASS compatible rule adoption, repeat apply, and conflicting rule'
 
@@ -674,7 +674,7 @@ try {
     $license=Join-Path $fresh '.agents/skills/frontend-design/LICENSE.txt'
     $lf=[IO.File]::ReadAllText($license).Replace([string][char]13,'')
     [IO.File]::WriteAllText($license,$lf.Replace([string][char]10,[Environment]::NewLine))
-    $equivalent = & $apply -Path $fresh
+    $equivalent = & $apply -Profile Full -Path $fresh
     Assert-True ($equivalent.Preserved -contains '.agents/skills/frontend-design') 'License line endings must agree with the catalog.'
     Assert-True ($equivalent.Preserved -contains '.agents/skills/grilling') 'Line endings must not make an identical Markdown skill conflict.'
     Assert-True ($equivalent.Preserved -contains 'CLAUDE.md' -and [IO.File]::ReadAllText($equivalentImport) -ceq '@./AGENTS.md') 'Keep an equivalent native import.'
@@ -684,11 +684,11 @@ try {
     $blockedRules = Join-Path $blockedSkills 'AGENTS.md'
     [IO.File]::WriteAllText($blockedRules, 'Keep the project tests green.')
     foreach ($native in '.agents', '.claude') { [IO.File]::WriteAllText((Join-Path $blockedSkills $native), 'Project-owned path') }
-    $noQuery = & $apply -Path $blockedSkills -AdoptRules AGENTS.md
+    $noQuery = & $apply -Profile Full -Path $blockedSkills -AdoptRules AGENTS.md
     Assert-True ($noQuery.Conflicts -like '*/efes-code-map') 'Report the unavailable query bundles.'
     Assert-True ([IO.File]::ReadAllText($blockedRules) -ceq 'Keep the project tests green.') 'Avoid adding a rule whose helper cannot run.'
     foreach ($native in '.agents', '.claude') { [IO.File]::Delete((Join-Path $blockedSkills $native)) }
-    $recovered = & $apply -Path $blockedSkills -AdoptRules AGENTS.md
+    $recovered = & $apply -Profile Full -Path $blockedSkills -AdoptRules AGENTS.md
     Assert-True ($recovered.Updated -contains 'AGENTS.md') 'Activate the graph rule when the bundle becomes available.'
     Write-Output 'PASS query rule waits for a native helper and reapply recovers'
     }
@@ -711,7 +711,7 @@ try {
     $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $ownRouting))
     [IO.File]::WriteAllText($ownRouting, 'Project-defined routing.')
     $before = Get-FileHash -LiteralPath @($ownRule, $ownSkill, $ownMemory, $ownRouting)
-    $adopt = & $apply -Path $existing -Goal 'Work on this project.'
+    $adopt = & $apply -Profile Full -Path $existing -Goal 'Work on this project.'
     foreach ($item in $before) {
         Assert-True ((Get-FileHash -LiteralPath $item.Path).Hash -eq $item.Hash) "Project content changed at $($item.Path)."
     }
@@ -727,10 +727,10 @@ try {
     $type = if ([IO.Path]::DirectorySeparatorChar -eq '\') { 'Junction' } else { 'SymbolicLink' }
     $null = New-Item -ItemType $type -Path $link -Target $outside
     try {
-        $blockedPlan = & $apply -Path $linked -DryRun
+        $blockedPlan = & $apply -Profile Full -Path $linked -DryRun
         $blockedSkill = $blockedPlan.UpdatePlan.Items | Where-Object Id -eq 'skill:grilling'
         Assert-True ($blockedSkill.State -eq 'unknown' -and $blockedSkill.Reason -match 'Incompatible path') 'A linked skill parent must be reported as a planning conflict.'
-        $linkResult = & $apply -Path $linked -Goal 'Do not follow links.'
+        $linkResult = & $apply -Profile Full -Path $linked -Goal 'Do not follow links.'
         Assert-True (-not (Get-ChildItem -LiteralPath $outside -Force)) 'Setup wrote through an existing directory link.'
         Assert-True ($linkResult.Conflicts -match '^\.agents/') 'Setup did not report the blocked paths.'
         Assert-True (Test-Path -LiteralPath (Join-Path $linked 'AGENTS.md')) 'A linked directory stopped safe additions.'
@@ -747,7 +747,7 @@ try {
     $referenceLink = Join-Path $partial 'references'
     $null = New-Item -ItemType $type -Path $referenceLink -Target (Join-Path $original 'references')
     try {
-        $nested = & $apply -Path $nestedRoot
+        $nested = & $apply -Profile Full -Path $nestedRoot
         Assert-True ($nested.Conflicts -contains '.claude/skills/using-superpowers') 'Setup followed a link inside an existing skill.'
     } finally {
         [IO.Directory]::Delete($referenceLink)
@@ -756,7 +756,7 @@ try {
 
     $env:PATH = $originalPath
     $withPath = (New-Item -ItemType Directory -Path (Join-Path $root 'normal PATH')).FullName
-    $normal = & $apply -Path $withPath
+    $normal = & $apply -Profile Full -Path $withPath
     Assert-True ($normal.Added -contains 'AGENTS.md') 'A normal PATH must not break setup outside a Git repo.'
     Write-Output 'PASS fresh non-Git project with normal PATH'
 
@@ -771,7 +771,7 @@ try {
         Assert-True ($LASTEXITCODE -eq 0) 'Could not seed the rename fixture.'
         & git -C $renamed mv -- AGENTS.md PROJECT-RULES.md
         Assert-True ($LASTEXITCODE -eq 0) 'Could not stage the rename fixture.'
-        $renamedResult = & $apply -Path $renamed
+        $renamedResult = & $apply -Profile Full -Path $renamed
         Assert-True (-not (Test-Path -LiteralPath $oldRule)) 'Setup recreated the original file after a staged rename.'
         Assert-True ($renamedResult.Conflicts -contains 'AGENTS.md') 'The renamed path should be reported as preserved.'
         Assert-True ((Get-Content -LiteralPath (Join-Path $renamed 'PROJECT-RULES.md') -Raw) -eq 'Project rules.') 'Setup changed the renamed file.'
@@ -780,7 +780,7 @@ try {
         $cpRepo = (New-Item -ItemType Directory -Path (Join-Path $root 'checkpoints')).FullName
         & git -C $cpRepo init -q
         & git -C $cpRepo config --local core.autocrlf false
-        $null = & $apply -Path $cpRepo -Goal 'Verify local checkpoint ignore and revision staleness.'
+        $null = & $apply -Profile Full -Path $cpRepo -Goal 'Verify local checkpoint ignore and revision staleness.'
         & git -C $cpRepo check-ignore --quiet -- docs/memory/checkpoints/sample.md
         Assert-True ($LASTEXITCODE -eq 0) 'Fresh project .gitignore must exclude local checkpoints from Git.'
         & git -C $cpRepo check-ignore --quiet -- .efesmap/probe
@@ -816,21 +816,21 @@ try {
         Assert-True ($LASTEXITCODE -eq 0) 'Could not seed deleted-path fixtures.'
         [IO.File]::Delete($singleSkill)
         [IO.File]::Delete($oldDocs)
-        $regular = & $apply -Path $guarded
+        $regular = & $apply -Profile Full -Path $guarded
         Assert-True (-not (Test-Path -LiteralPath $singleSkill) -and -not (Test-Path -LiteralPath $oldDocs)) 'Preserve deleted tracked paths even when setup wants to create directories there.'
         Assert-True ($regular.Conflicts -contains '.agents/skills/efes-code-map') 'Report the deleted skill path.'
         Write-Output 'PASS deleted tracked parent and exact skill paths stay absent'
         $retiredProject=(New-Item -ItemType Directory -Path (Join-Path $root 'retired companion')).FullName
         & git -C $retiredProject init -q
         & git -C $retiredProject config --local core.autocrlf false
-        $null=& $apply -Path $retiredProject
+        $null=& $apply -Profile Full -Path $retiredProject
         $legacyPath='.agents/skills/smart-routing/office-routes.json'
         $legacyJson = "{`n  `"schemaVersion`": 1,`n  `"workerChecks`": [`"dispatchable`", `"sameProvider`", `"accessVerified`", `"contextFits`", `"modelConfirmed`", `"effortConfirmed`", `"slotAvailable`"],`n  `"stages`": [`n    { `"name`": `"Intake`", `"tier`": `"cheapest-fast`", `"when`": [], `"requires`": [`"readOnly`", `"inputSupported`", `"samplePassed`"] },`n    { `"name`": `"Assembly`", `"tier`": `"Sol`", `"when`": [`"outputsToCombine`"], `"requires`": [`"contractFrozen`", `"exclusivePaths`", `"baselineCaptured`"] },`n    { `"name`": `"QA`", `"tier`": `"Astra`", `"when`": [`"runChanges`"], `"requires`": [`"readOnly`", `"baselineCaptured`", `"isolatedDiff`"] },`n    { `"name`": `"Desk Ops`", `"tier`": `"cheapest-fast`", `"when`": [`"housekeepingRequested`"], `"requires`": [`"scopedPermissions`"] }`n  ],`n  `"intakeChecks`": {`n    `"astraOrSolDocument`": [`"terraConfirmed`", `"highOrHigher`"],`n    `"complexDocument`": [`"highOrHigher`", `"deepReadVerified`"],`n    `"video`": [`"requestedTracksVerified`", `"timestampsVerified`"]`n  },`n  `"reviewScope`": [`"createdThisRun`", `"changedThisRun`"],`n  `"pushChecks`": [`"pushRequested`", `"exactActionAuthorized`", `"leadVerifiedTests`", `"leadVerifiedDiff`", `"leadVerifiedRemote`", `"leadVerifiedBranch`", `"unchangedSinceApproval`", `"normalPush`", `"delegatedPermission`"]`n}`n"
         [IO.File]::WriteAllText((Join-Path $retiredProject $legacyPath), $legacyJson)
         & git -C $retiredProject add -- $legacyPath
-        $retirement=& $apply -Path $retiredProject
+        $retirement=& $apply -Profile Full -Path $retiredProject
         Assert-True (-not (Test-Path (Join-Path $retiredProject $legacyPath)) -and $retirement.Transaction.Backup) 'Retire only recognized obsolete companions and back them up.'
-        $repeat=& $apply -Path $retiredProject
+        $repeat=& $apply -Profile Full -Path $retiredProject
         Assert-True (-not $repeat.Conflicts -and -not $repeat.Updated) 'Retired companions must not cause a repeat conflict.'
 
         $corrupt = (New-Item -ItemType Directory -Path (Join-Path $root 'unreadable index')).FullName
@@ -838,7 +838,7 @@ try {
         & git -C $corrupt config --local core.autocrlf false
         [IO.File]::WriteAllText((Join-Path $corrupt '.git/index'), 'bad index')
         $blockedGit = $false
-        try { $null = & $apply -Path $corrupt } catch { $blockedGit = $_.Exception.Message -match 'Git.+(state|index)' }
+        try { $null = & $apply -Profile Full -Path $corrupt } catch { $blockedGit = $_.Exception.Message -match 'Git.+(state|index)' }
         Assert-True ($blockedGit -and -not (Test-Path -LiteralPath (Join-Path $corrupt 'AGENTS.md'))) 'A failed Git state check must stop setup before it writes.'
         # GitHub Actions pwsh dot-sources scripts and exits with any lingering $LASTEXITCODE.
         $global:LASTEXITCODE = 0
@@ -851,25 +851,25 @@ try {
         # .gitignore safe idempotent merge (LF + CRLF preservation, partial entries, read-only conflict)
         $giLf = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-lf')).FullName
         [IO.File]::WriteAllText((Join-Path $giLf '.gitignore'), "node_modules/`n/.efesmap/`n", [Text.UTF8Encoding]::new($false))
-        $giLfRes = & $apply -Path $giLf -Goal 'LF gitignore test.'
+        $giLfRes = & $apply -Profile Full -Path $giLf -Goal 'LF gitignore test.'
         $giLfText = [IO.File]::ReadAllText((Join-Path $giLf '.gitignore'))
         Assert-True (($giLfRes.Updated -contains '.gitignore') -and -not $giLfText.Contains("`r`n") -and
             $giLfText -match '(?m)^# EFES$' -and $giLfText -match '(?m)^/docs/memory/checkpoints/$' -and
             $giLfText -match '(?m)^/\.efes-update-\*/$' -and
             ([regex]::Matches($giLfText, '(?m)^/?\.efesmap/$').Count -eq 1)) 'LF .gitignore must append only missing entries without CRLF or duplicates.'
-        $giLfRepeat = & $apply -Path $giLf -Goal 'LF gitignore test.'
+        $giLfRepeat = & $apply -Profile Full -Path $giLf -Goal 'LF gitignore test.'
         Assert-True (($giLfRepeat.Preserved -contains '.gitignore') -and $giLfRepeat.Updated.Count -eq 0 -and $giLfRepeat.Conflicts.Count -eq 0) 'Repeat .gitignore merge must be a no-op.'
 
         $giCrlf = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-crlf')).FullName
         [IO.File]::WriteAllText((Join-Path $giCrlf '.gitignore'), "dist/`r`n*.log`r`n", [Text.UTF8Encoding]::new($false))
-        $giCrlfRes = & $apply -Path $giCrlf -Goal 'CRLF gitignore test.'
+        $giCrlfRes = & $apply -Profile Full -Path $giCrlf -Goal 'CRLF gitignore test.'
         $giCrlfText = [IO.File]::ReadAllText((Join-Path $giCrlf '.gitignore'))
         Assert-True (($giCrlfRes.Updated -contains '.gitignore') -and $giCrlfText.Contains("`r`n") -and
             ($giCrlfText -notmatch '(?<!\r)\n')) 'CRLF .gitignore must preserve CRLF line endings.'
 
         $giNoSlash = (New-Item -ItemType Directory -Path (Join-Path $root 'gi-noslash')).FullName
         [IO.File]::WriteAllText((Join-Path $giNoSlash '.gitignore'), "docs/memory/checkpoints`n.efesmap`n.efes-update-*`n", [Text.UTF8Encoding]::new($false))
-        $giNoSlashRes = & $apply -Path $giNoSlash -Goal 'No trailing slash gitignore test.'
+        $giNoSlashRes = & $apply -Profile Full -Path $giNoSlash -Goal 'No trailing slash gitignore test.'
         $giNoSlashText = [IO.File]::ReadAllText((Join-Path $giNoSlash '.gitignore'))
         Assert-True (($giNoSlashRes.Preserved -contains '.gitignore') -and -not ($giNoSlashRes.Updated -contains '.gitignore') -and
             $giNoSlashText -ceq "docs/memory/checkpoints`n.efesmap`n.efes-update-*`n") 'Pre-existing .gitignore entries without trailing slash must not be duplicated.'
@@ -879,10 +879,10 @@ try {
         [IO.File]::WriteAllText($giRoPath, "build/`n", [Text.UTF8Encoding]::new($false))
         [IO.File]::SetAttributes($giRoPath, ([IO.File]::GetAttributes($giRoPath) -bor [IO.FileAttributes]::ReadOnly))
         try {
-            $giRoDry = & $apply -Path $giRo -Goal 'Readonly gitignore test.' -DryRun
+            $giRoDry = & $apply -Profile Full -Path $giRo -Goal 'Readonly gitignore test.' -DryRun
             Assert-True (($giRoDry.Conflicts -contains '.gitignore') -and
                 (@($giRoDry.ConflictDetails | Where-Object { $_.Path -eq '.gitignore' -and $_.Kind -eq 'incompatible_path' }).Count -eq 1)) 'DryRun must report read-only .gitignore incompatible_path conflict.'
-            $giRoRes = & $apply -Path $giRo -Goal 'Readonly gitignore test.'
+            $giRoRes = & $apply -Profile Full -Path $giRo -Goal 'Readonly gitignore test.'
             Assert-True (($giRoRes.Conflicts -contains '.gitignore') -and
                 (@($giRoRes.ConflictDetails | Where-Object { $_.Path -eq '.gitignore' -and $_.Kind -eq 'incompatible_path' }).Count -eq 1)) 'Read-only .gitignore must report incompatible_path conflict.'
         } finally {
@@ -905,7 +905,7 @@ try {
         [IO.File]::Delete((Join-Path $badProj '.gitignore'))
         $null = [IO.Directory]::CreateDirectory((Join-Path $badProj '.agents/skills/ponytail'))
         [IO.File]::WriteAllText((Join-Path $badProj '.agents/skills/ponytail/SKILL.md'), 'Custom ponytail skill', [Text.UTF8Encoding]::new($false))
-        $badDry = & $apply -Path $badProj -DryRun
+        $badDry = & $apply -Profile Full -Path $badProj -DryRun
         Assert-True ($badDry.ConflictDetails -and $badDry.ConflictDetails.Count -ge 5) 'DryRun must populate structured ConflictDetails for catalog and non-catalog conflicts.'
         foreach ($d in $badDry.ConflictDetails) {
             Assert-True ($d.Id -and $d.Path -and $d.Kind -and $d.Reason -and $d.RecommendedAction -and ($null -ne $d.ResolvableWith)) 'Each ConflictDetails entry must expose all required fields.'
@@ -917,7 +917,7 @@ try {
         Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq 'GEMINI.md' -and $_.Kind -eq 'existing_custom_rules' }).Count -eq 1) 'DryRun must report custom GEMINI.md.'
         Assert-True (@($badDry.ConflictDetails | Where-Object { $_.Path -eq '.agents/skills/ponytail' -and $_.Kind -eq 'unknown_skill' }).Count -eq 1) 'DryRun must report unknown skill.'
 
-        $badApply = & $apply -Path $badProj -Goal 'Survive bad project.json'
+        $badApply = & $apply -Profile Full -Path $badProj -Goal 'Survive bad project.json'
         Assert-True ($badApply.Status -eq 'ok' -and -not $badApply.Transaction.RolledBack -and
             ($badApply.Conflicts -contains 'docs/memory/project.json') -and
             ($badApply.Conflicts -contains '.gitignore') -and
@@ -937,7 +937,7 @@ try {
         $null = [IO.Directory]::CreateDirectory((Join-Path $mergeRepo 'docs/memory'))
         [IO.File]::WriteAllText((Join-Path $mergeRepo 'docs/memory/context.md'), 'Existing context.', [Text.UTF8Encoding]::new($false))
 
-        $mergeDry = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge -DryRun
+        $mergeDry = & $apply -Profile Full -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge -DryRun
         $mergeDryDetailPaths = @($mergeDry.ConflictDetails | ForEach-Object { $_.Path } | Select-Object -Unique | Sort-Object)
         $mergeDryConflictList = @($mergeDry.Conflicts | Select-Object -Unique | Sort-Object)
         Assert-True (($mergeDryConflictList -join '|') -ceq ($mergeDryDetailPaths -join '|') -and
@@ -947,7 +947,7 @@ try {
             -not ($mergeDry.Conflicts -contains 'instructions:AGENTS.md') -and
             -not ($mergeDry.Conflicts -contains 'instructions:CLAUDE.md')) 'DryRun Merge Conflicts must match unresolved ConflictDetails without resolved instruction/skill IDs.'
 
-        $mergeRes = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        $mergeRes = & $apply -Profile Full -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
         Assert-True ($mergeRes.Status -eq 'ok' -and ($mergeRes.Updated -contains 'AGENTS.md') -and ($mergeRes.Updated -contains 'CLAUDE.md') -and
             ($mergeRes.Updated -contains 'GEMINI.md') -and ($mergeRes.Updated -contains '.gitignore') -and
             ($mergeRes.Conflicts -contains '.agents/skills/ponytail')) 'Merge must update rules and .gitignore while preserving locally modified skills.'
@@ -961,7 +961,7 @@ try {
         Assert-True (([IO.File]::ReadAllText((Join-Path $mergeRepo '.agents/skills/ponytail/SKILL.md'))) -ceq 'Local custom ponytail') 'Merge must preserve locally modified skill.'
         Assert-True (([IO.File]::ReadAllText((Join-Path $mergeRepo 'docs/memory/context.md'))) -ceq 'Existing context.') 'Merge must preserve docs/memory/context.md.'
 
-        $mergeRepeat = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        $mergeRepeat = & $apply -Profile Full -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
         Assert-True ($mergeRepeat.Added.Count -eq 0 -and $mergeRepeat.Updated.Count -eq 0 -and
             ($mergeRepeat.Preserved -contains 'AGENTS.md') -and ($mergeRepeat.Preserved -contains 'CLAUDE.md') -and
             ($mergeRepeat.Preserved -contains 'GEMINI.md') -and ($mergeRepeat.Preserved -contains '.gitignore')) 'Merge repeat run must be idempotent.'
@@ -969,7 +969,7 @@ try {
         # Mutate ONLY inside the marker block and add user footer -> Merge updates only inside markers
         $staleMarkerAgents = "# User Rules`nKeep user line 1.`n`n<!-- EFES:START -->`nOLD EFES CONTENT`n<!-- EFES:END -->`n`n# User Footer`nKeep footer.`n"
         [IO.File]::WriteAllText((Join-Path $mergeRepo 'AGENTS.md'), $staleMarkerAgents, [Text.UTF8Encoding]::new($false))
-        $markerRefresh = & $apply -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
+        $markerRefresh = & $apply -Profile Full -Path $mergeRepo -Goal 'Merge test' -ResolveConflicts Merge
         $refreshedAgents = [IO.File]::ReadAllText((Join-Path $mergeRepo 'AGENTS.md'))
         Assert-True (($markerRefresh.Updated -contains 'AGENTS.md') -and
             $refreshedAgents.StartsWith("# User Rules`nKeep user line 1.`n") -and
@@ -993,7 +993,7 @@ try {
         $null = [IO.Directory]::CreateDirectory($owExtraDir)
         [IO.File]::WriteAllText((Join-Path $owExtraDir 'orphan.txt'), 'Nested orphan', [Text.UTF8Encoding]::new($false))
 
-        $owRes = & $apply -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
+        $owRes = & $apply -Profile Full -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
         Assert-True ($owRes.Status -eq 'ok' -and $owRes.Conflicts.Count -eq 0 -and $owRes.Transaction.Backup -and
             ($owRes.Updated -contains 'AGENTS.md') -and ($owRes.Updated -contains 'CLAUDE.md') -and
             ($owRes.Updated -contains '.agents/skills/ponytail')) 'Overwrite must replace conflicting rules/skills cleanly with backup.'
@@ -1004,7 +1004,7 @@ try {
             ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/progress.md'))) -ceq 'Keep progress!' -and
             ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/decisions.md'))) -ceq 'Keep decisions!' -and
             ([IO.File]::ReadAllText((Join-Path $owRepo 'docs/memory/project.json'))) -match 'commercial_product') 'Overwrite must NEVER overwrite docs/memory/*.'
-        $owRepeat = & $apply -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
+        $owRepeat = & $apply -Profile Full -Path $owRepo -Goal 'Overwrite test' -ResolveConflicts Overwrite
         Assert-True ($owRepeat.Added.Count -eq 0 -and $owRepeat.Updated.Count -eq 0 -and $owRepeat.Conflicts.Count -eq 0) 'Overwrite repeat run must be idempotent.'
         $restoredOw = & (Join-Path $source 'scripts/Restore-Efes.ps1') -Path $owRepo -Backup $owRes.Transaction.Backup -Apply
         Assert-True ($restoredOw.Applied -and
@@ -1018,9 +1018,9 @@ try {
 
         # Overwrite + Restore when 0 new directories are created (verifies empty createdDirectories serializes as JSON array [], not {} or null)
         $owNoDir = (New-Item -ItemType Directory -Path (Join-Path $root 'resolve-overwrite-nodirs')).FullName
-        $null = & $apply -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Merge
+        $null = & $apply -Profile Full -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Merge
         [IO.File]::WriteAllText((Join-Path $owNoDir 'AGENTS.md'), 'Custom AGENTS on existing layout', [Text.UTF8Encoding]::new($false))
-        $owNoDirRes = & $apply -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Overwrite
+        $owNoDirRes = & $apply -Profile Full -Path $owNoDir -Goal 'Seed baseline' -ResolveConflicts Overwrite
         Assert-True ($owNoDirRes.Status -eq 'ok' -and $owNoDirRes.Transaction.Backup -and ($owNoDirRes.Updated -contains 'AGENTS.md')) 'Overwrite on existing layout must succeed with backup.'
         $owNoDirJson = [IO.File]::ReadAllText((Join-Path $owNoDirRes.Transaction.Backup 'recovery.json')) | ConvertFrom-Json
         Assert-True ($owNoDirJson.createdDirectories -is [array] -and $owNoDirJson.createdDirectories.Count -eq 0 -and $owNoDirJson.items -is [array]) 'recovery.json must serialize empty createdDirectories and items as JSON arrays.'
@@ -1043,11 +1043,17 @@ try {
     }
     }
 
-    if ($Scope -in @('Safety','All')) { $env:PATH=$originalPath; & (Join-Path $PSScriptRoot 'Test-EfesContinuity.ps1') }
+    if ($Scope -in @('Safety','All')) {
+        $env:PATH=$originalPath
+        & (Join-Path $PSScriptRoot 'Test-EfesContinuity.ps1')
+        & (Join-Path $PSScriptRoot 'Test-Portable.ps1')
+        & (Join-Path $PSScriptRoot 'Test-InterruptedPlan.ps1')
+    }
     if ($WithEfesMap -or $Scope -eq 'EfesMap') {
         $env:PATH = $originalPath
         & cargo test --locked --release --manifest-path (Join-Path $source 'tools/efesmap/Cargo.toml')
         if ($LASTEXITCODE) { throw 'Native map regression' }
+        & (Join-Path $PSScriptRoot 'Test-Advice.ps1')
     }
     $global:LASTEXITCODE = 0
 } finally {

@@ -3,6 +3,10 @@ param(
     [ValidateSet('Resume','Save','Finish')][string] $Action='Resume',
     [ValidatePattern('^[a-zA-Z0-9_-]{1,80}$')][string] $Task,
     [string] $Next,
+    [ValidateLength(0,240)][string] $Objective,
+    [ValidateLength(0,400)][string] $Completed,
+    [ValidateLength(0,240)][string] $Verified,
+    [ValidateLength(0,240)][string] $Blockers,
     [string[]] $Files=@(),
     [string] $Path='.'
 )
@@ -97,10 +101,12 @@ if ($Action -eq 'Resume') {
                 $saved=[IO.File]::ReadAllText($fObj.FullName) | ConvertFrom-Json
                 if ($saved.schema_version -eq 1 -and $saved.identity -eq $id -and -not $seen.ContainsKey($saved.task)) {
                     $drift=[string]$saved.revision -cne [string]$rev
+                    $changed = @()
                     foreach ($f in $saved.files) {
                         $actual=Get-EfesCheckpointFingerprint $f
-                        if (-not $actual -or $actual -cne $saved.fingerprints.$f) { $drift=$true }
+                        if (-not $actual -or $actual -cne $saved.fingerprints.$f) { $drift=$true; $changed += $f }
                     }
+                    $saved | Add-Member NoteProperty changedFiles $changed
                     $seen[$saved.task]=$true
                     $results+=$saved | Add-Member NoteProperty stale $drift -PassThru
                     if ($results.Count -ge 4) { return $results }
@@ -125,7 +131,7 @@ if ($Action -eq 'Finish') {
 }
 $target=Join-Path $dir "$Task.json"
 if (-not $Next -or $Next.Length -gt 600 -or $Files.Count -gt 15 -or
-    "$Task $Next $Files" -match '(?i)(\.env\b|bearer\s|password|token\s*[:=]|api[_-]?key|private key|://|sk-[a-z0-9]{12})') { throw 'Use a short non-sensitive next step.' }
+    "$Task $Next $Files $Objective $Completed $Verified $Blockers" -match '(?i)(\.env\b|bearer\s|password|token\s*[:=]|api[_-]?key|private key|://|sk-[a-z0-9]{12})') { throw 'Use a short non-sensitive next step.' }
 $fingerprints=[ordered]@{}
 foreach ($f in $Files) {
     $fingerprints[$f]=Get-EfesCheckpointFingerprint $f
@@ -133,6 +139,9 @@ foreach ($f in $Files) {
 }
 $null=[IO.Directory]::CreateDirectory($dir)
 $data=[ordered]@{schema_version=1;identity=$id;task=$Task;revision=$rev;files=$Files;fingerprints=$fingerprints;next=$Next}
+foreach ($key in 'Objective','Completed','Verified','Blockers') {
+    if ($PSBoundParameters[$key]) { $data[$key.ToLowerInvariant()] = $PSBoundParameters[$key] }
+}
 $json=$data | ConvertTo-Json -Compress
 if ([IO.File]::Exists($target) -and [IO.File]::ReadAllText($target) -ceq $json) { return }
 $tmp=Join-Path $dir ([IO.Path]::GetRandomFileName())
