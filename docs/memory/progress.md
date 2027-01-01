@@ -56,6 +56,10 @@ Both Windows shells passed the full local starter suite with efesmap and the glo
 
 Hosted run 52990904541 rejected advice JSON on Windows PowerShell. The wrapper now sends explicit UTF-8 bytes and decodes redirected output with UTF-8. Added legacy code-page roundtrip coverage and a Rust UTF-8 preamble test. Local release tests, Clippy and both shell wrappers passed.
 
+## 2027-01-01 - EVREN on hold
+
+Moved the disabled worker, tests and contract to [the archive](../../archive/evren-worker/README.md). Removed the two CI steps and excluded the prototype from efesmap. Resume only on explicit request.
+
 ## Other pending work
 
-Keep the EVREN provider adapter disabled. The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.
+The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.

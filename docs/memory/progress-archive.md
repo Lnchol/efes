@@ -8,7 +8,7 @@ Resume from the local checkpoint at docs/memory/checkpoints/efesmap.md. Start wi
 
 ## 2026-12-18 - Disabled EVREN worker
 
-Added the [EVREN text worker](../features/evren-worker.md) with scoped approval, short-window quota checks, and mocked request and billing safeguards. All 11 offline Rust tests, formatting and Clippy checks, and the PowerShell 7 EFES Core suite passed. No provider request ran.
+Added the [EVREN text worker](../../archive/evren-worker/README.md) with scoped approval, short-window quota checks, and mocked request and billing safeguards. All 11 offline Rust tests, formatting and Clippy checks, and the PowerShell 7 EFES Core suite passed. No provider request ran.
 
 Next step: Keep live use blocked pending verified provider terms, account-level no-paid controls, and a separately approved synthetic pilot.
 

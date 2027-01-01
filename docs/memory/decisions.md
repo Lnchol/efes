@@ -4,7 +4,7 @@
 
 - [ADR-0028](../architecture/adr/0028-local-evidence.md) keeps the shared transaction plan in PowerShell, defaults portable installs to two skills, and makes Rust evidence and routing advisory.
 - [ADR-0027](../architecture/adr/0027-efesmap.md) records efesmap and hybrid memory. Build the mapper before the broader audit. The main agent decides delegation.
-- [ADR-0026](../architecture/adr/0026-evren-worker.md) records the opt-in EVREN worker, scoped approval, and the provider evidence required before live use.
+- [ADR-0026](../architecture/adr/0026-evren-worker.md) is on hold. EVREN is archived until the owner asks to resume it.
 - [ADR-0025](../architecture/adr/0025-project-skill-selection.md) keeps the optional shortlist in existing project context and gives Head Ants task-level selection through Smart Routing.
 - [ADR-0023](../architecture/adr/0023-smart-office.md) replaces earlier stock effort and inline defaults with Smart Office Intake on every command and conditional Assembly, QA and Desk Ops. Keep high+ for complex documents and Terra first reads under Astra or Sol.
 

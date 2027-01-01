@@ -1,4 +1,8 @@
-# Opt-in EVREN worker
+# EVREN worker (archived)
+
+On hold since 2027-01-01. Keep this prototype out of routing, installation, indexing and CI until the owner explicitly requests reactivation. The original contract below is historical.
+
+To resume development, restore the crate to `tools/evren-worker/`, move this contract to `docs/features/evren-worker.md`, update the links and restore the two CI checks from commit `3cec4ad`. Validate the mocked tests before considering any live integration. See [ADR-0026](../../docs/architecture/adr/0026-evren-worker.md).
 
 ## Contract
 
