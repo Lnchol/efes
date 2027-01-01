@@ -4,6 +4,18 @@ Versions of the **skeleton itself**, so a forked project knows what it diverged
 from and can cherry-pick upstream improvements. Forks: keep this file as-is (or
 delete it); your own history lives in `docs/memory/progress.md`.
 
+## v2.1.0 — 2027-01-01
+
+New portable installations now default to **Standard**, with two local skills per client layout. Existing installations retain their profile. Projects installed before profiles were introduced retain Full.
+
+- Preview exact file changes, choose how to resolve individual conflicts, and apply the reviewed plan by hash. Interrupted recovery stops if it detects newer edits.
+- Choose from seven installation profiles, inspect project health with `scripts/Efes.ps1 doctor`, and preview removal or rollback before changing files.
+- Use efesmap to detect same-day changes, suggest related tests from Git changes, and recall branch-local notes whose source files still match. Search now ranks exact paths first and reports partial results.
+- Preserve Unicode text in Windows PowerShell advice requests and track verification details in session checkpoints.
+- Archived the inactive EVREN worker and removed its CI steps.
+
+**Upgrading** — Preview your project update first. If you use efesmap, run `./scripts/Install-EfesMap.ps1` from the reviewed release checkout to update the local binary. The next daily or explicit index refresh rebuilds older caches. Host manifest schema 1 remains supported.
+
 ## v2.0.0 — 2026-12-23
 
 - Added the `<= 85%` customization token-budget rule (`<= 17,000 / 20,000` tokens) and `Check-SkillBudget.ps1` (run automatically by `Start-Session.ps1` every 5 commits, or `-Force` anytime) to keep only project-required skills local (`efes-code-map`, `smart-routing`), exclude globally provided or unused skills in `docs/efes/manifest.json`, flag duplicate loose skills, and retire obsolete plugins (such as Netlify or Graphify).

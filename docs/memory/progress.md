@@ -60,6 +60,10 @@ Hosted run 52990904541 rejected advice JSON on Windows PowerShell. The wrapper n
 
 Moved the disabled worker, tests and contract to [the archive](../../archive/evren-worker/README.md). Removed the two CI steps and excluded the prototype from efesmap. Resume only on explicit request.
 
+## 2027-01-01 - EFES v2.1.0 release preparation
+
+Aligned the stable release descriptor, efesmap crate, lockfile and changelog at 2.1.0. Host manifest schema 1 remains supported. The first index refresh rebuilds older efesmap caches.
+
 ## Other pending work
 
 The prior pinned bootstrap client trial remains unverified beyond local fixtures. See the [earlier handoff](../features/efes-v1-release-candidate.md) before any further publication changes.
